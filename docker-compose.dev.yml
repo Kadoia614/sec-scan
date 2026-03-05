@@ -58,7 +58,7 @@ services:
     container_name: secmatrix-frontend-dev
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "3001:3000"
     volumes:
       - ./frontend/src:/app/src
       - ./frontend/public:/app/public
