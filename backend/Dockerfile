@@ -17,9 +17,6 @@ RUN pip install --no-cache-dir wheel uWSGI && \
 
 COPY . .
 
-# Desabilitar DEBUG em produção
-RUN sed -i 's/DEBUG = True/DEBUG = False/g' ./stratasec/settings.py
-
 # Tornar entrypoint executável
 RUN chmod +x entrypoint.sh
 

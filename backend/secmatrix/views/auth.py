@@ -1,6 +1,7 @@
 import time
 
 import pyotp
+from django.conf import settings
 from django.contrib.auth import login
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -35,6 +36,11 @@ class EmailStepView(APIView):
 
         # Store email in session
         request.session['login_email'] = email
+
+        # In DEBUG mode, skip MFA step
+        if settings.DEBUG:
+            request.session['mfa_verified'] = True
+            return Response({'detail': 'ok', 'skip_mfa': True})
 
         # Always return 200 to avoid leaking user existence
         return Response({'detail': 'ok'})
@@ -86,7 +92,7 @@ class PasswordStepView(APIView):
                 status=400,
             )
 
-        if not request.session.get('mfa_verified'):
+        if not settings.DEBUG and not request.session.get('mfa_verified'):
             return Response(
                 {'detail': 'Etapa de MFA não concluída.'},
                 status=400,
