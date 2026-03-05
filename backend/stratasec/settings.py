@@ -248,12 +248,15 @@ CRONJOBS = [
 # Django REST Framework
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.SessionAuthentication',
+        'secmatrix.jwe_auth.JWEAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
     ],
 }
+
+# JWE Token settings
+JWE_TOKEN_LIFETIME = 20 * 60  # 20 minutes
 
 # CORS
 CORS_ALLOW_CREDENTIALS = True

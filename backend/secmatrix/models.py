@@ -9,6 +9,8 @@ from django.contrib.auth.models import (
 import uuid
 
 from secmatrix.dbmodels.abstract_user import AbstractUser
+from secmatrix.dbmodels.company import Company
+from secmatrix.dbmodels.company_member import CompanyMember
 
 
 class UserManager(BaseUserManager):

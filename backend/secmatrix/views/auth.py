@@ -2,11 +2,11 @@ import time
 
 import pyotp
 from django.conf import settings
-from django.contrib.auth import login
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from secmatrix.jwe_auth import create_token
 from secmatrix.models import User
 from secmatrix.serializers import (
     EmailStepSerializer,
@@ -22,6 +22,7 @@ LOCKOUT_SECONDS = 15 * 60  # 15 minutes
 
 class EmailStepView(APIView):
     permission_classes = [AllowAny]
+    authentication_classes = []
 
     def post(self, request):
         serializer = EmailStepSerializer(data=request.data)
@@ -48,6 +49,7 @@ class EmailStepView(APIView):
 
 class MfaStepView(APIView):
     permission_classes = [AllowAny]
+    authentication_classes = []
 
     def post(self, request):
         email = request.session.get('login_email')
@@ -83,6 +85,7 @@ class MfaStepView(APIView):
 
 class PasswordStepView(APIView):
     permission_classes = [AllowAny]
+    authentication_classes = []
 
     def post(self, request):
         email = request.session.get('login_email')
@@ -135,18 +138,28 @@ class PasswordStepView(APIView):
                 status=400,
             )
 
-        # Successful login - clear auth state and log user in
+        # Successful login - clear auth state
         request.session.pop('login_email', None)
         request.session.pop('mfa_verified', None)
         request.session.pop('password_attempts', None)
         request.session.pop('lockout_until', None)
-
-        login(request, user)
 
         return Response({
             'user': {
                 'email': user.email,
                 'first_name': user.first_name,
                 'last_name': user.last_name,
-            }
+                'is_admin': user.is_admin,
+            },
+            'token': create_token(user),
+        })
+
+
+class TokenRefreshView(APIView):
+    """Authenticated endpoint: exchange current valid token for a fresh one."""
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        return Response({
+            'token': create_token(request.user),
         })

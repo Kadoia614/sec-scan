@@ -18,7 +18,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.html import format_html
 
-from .models import User
+from .models import User, Company, CompanyMember
 
 logger = logging.getLogger(__name__)
 
@@ -193,3 +193,24 @@ class UserAdmin(BaseUserAdmin):
 
 
 admin.site.register(User, UserAdmin)
+
+
+class CompanyMemberInline(admin.TabularInline):
+    model = CompanyMember
+    extra = 1
+    autocomplete_fields = ['user']
+
+
+@admin.register(Company)
+class CompanyAdmin(admin.ModelAdmin):
+    list_display = ('name', 'cnpj', 'enabled', 'created')
+    search_fields = ('name', 'cnpj')
+    list_filter = ('enabled',)
+    inlines = [CompanyMemberInline]
+
+
+@admin.register(CompanyMember)
+class CompanyMemberAdmin(admin.ModelAdmin):
+    list_display = ('user', 'company', 'is_admin', 'created')
+    list_filter = ('is_admin', 'company')
+    autocomplete_fields = ['user', 'company']

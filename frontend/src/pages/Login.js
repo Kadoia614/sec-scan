@@ -1,22 +1,12 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
-import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
 import { Card, CardHeader, CardContent, CardFooter } from "components/ui/card";
 import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
 import { Label } from "components/ui/label";
-
-const API_BASE_URL =
-  process.env.REACT_APP_BACKEND_URL || "http://localhost:8000";
-
-const api = axios.create({
-  baseURL: API_BASE_URL,
-  withCredentials: true,
-  headers: {
-    "Content-Type": "application/json",
-  },
-});
+import { useAuth } from "contexts/AuthContext";
+import api from "lib/api";
 
 function EmailStep({ email, setEmail, onSubmit, loading, error }) {
   return (
@@ -260,6 +250,7 @@ function PasswordStep({
 
 export default function Login() {
   const navigate = useNavigate();
+  const { user, loginUser } = useAuth();
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState("");
   const [mfaCode, setMfaCode] = useState(["", "", "", "", "", ""]);
@@ -267,19 +258,28 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (user) navigate("/dashboard", { replace: true });
+  }, [user, navigate]);
+
   const handleEmailSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setLoading(true);
 
     try {
-      await api.post("/api/auth/email/", { email });
+      const res = await api.post("/api/auth/email/", { email });
+      if (res.data?.skip_mfa) {
+        setLoading(false);
+        setStep(3);
+        return;
+      }
     } catch (err) {
       // Always proceed to step 2 regardless of response
     } finally {
       setLoading(false);
-      setStep(2);
     }
+    if (step === 1) setStep(2);
   };
 
   const handleMfaSubmit = async (e) => {
@@ -315,16 +315,10 @@ export default function Login() {
 
     try {
       const response = await api.post("/api/auth/password/", { password });
-      const { access, refresh } = response.data;
-
-      if (access) {
-        localStorage.setItem("access_token", access);
+      if (response.data?.user && response.data?.token) {
+        loginUser(response.data.user, response.data.token);
       }
-      if (refresh) {
-        localStorage.setItem("refresh_token", refresh);
-      }
-
-      navigate("/");
+      navigate("/dashboard");
     } catch (err) {
       const message =
         err.response?.data?.detail ||

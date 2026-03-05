@@ -6,6 +6,7 @@ Pillow>=7
 qrcode[pil]
 python-dotenv==1.1.1
 cryptography==45.0.7
+jwcrypto>=1.5
 
 #DJANGO LIBS
 django-cors-headers
