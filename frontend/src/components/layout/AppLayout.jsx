@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Navigate, Outlet, Link, useLocation } from "react-router-dom";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import { Navigate, Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import {
   LayoutDashboard,
@@ -8,6 +8,8 @@ import {
   Settings,
   Users,
   UserPlus,
+  Swords,
+  Home,
   Moon,
   Sun,
   ChevronLeft,
@@ -17,6 +19,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "contexts/AuthContext";
 import { cn } from "lib/utils";
+import PentestSidebar from "./PentestSidebar";
 
 const menuStructure = [
   {
@@ -35,6 +38,13 @@ const menuStructure = [
       { id: "users-list", path: "/users", label: "Usuários", icon: Users },
       { id: "users-new", path: "/users/new", label: "Adicionar Usuário", icon: UserPlus },
     ],
+  },
+  {
+    id: "pentests",
+    path: "/pentests",
+    icon: Swords,
+    label: "Testes",
+    children: null,
   },
   {
     id: "admin",
@@ -67,8 +77,16 @@ const findActiveMenu = (pathname) => {
   return { menuId: "dashboard", subMenuId: null };
 };
 
+// Detect if we're inside a pentest context (e.g. /pentests/:id or /pentests/:id/...)
+const getPentestId = (pathname) => {
+  // Match /pentests/:id with optional trailing path
+  const match = pathname.match(/^\/pentests\/([a-f0-9-]{36})(\/|$)/);
+  return match ? match[1] : null;
+};
+
 export default function AppLayout({ darkMode, setDarkMode }) {
   const { user, loading, logout } = useAuth();
+  const navigate = useNavigate();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     const saved = localStorage.getItem("sidebarCollapsed");
     return saved === "true";
@@ -79,6 +97,9 @@ export default function AppLayout({ darkMode, setDarkMode }) {
   const [isSmallScreen, setIsSmallScreen] = useState(false);
   const hoverTimeoutRef = useRef(null);
   const location = useLocation();
+
+  const pentestId = useMemo(() => getPentestId(location.pathname), [location.pathname]);
+  const isPentestContext = !!pentestId;
 
   const { menuId: activeMenuId, subMenuId: activeSubMenuId } =
     findActiveMenu(location.pathname);
@@ -290,12 +311,21 @@ export default function AppLayout({ darkMode, setDarkMode }) {
         </div>
 
         <div className="flex items-center gap-4 flex-1 justify-end px-6 py-3">
-          {/* User info */}
-          <div className="text-sm text-[#999]">
-            <span className="font-medium text-[#f2f2f2]">
-              {user?.first_name || user?.email}
-            </span>
-          </div>
+          {isPentestContext ? (
+            <button
+              onClick={() => navigate("/dashboard")}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-[#999] hover:text-[#f2f2f2] hover:bg-[#292929] transition-colors"
+            >
+              <Home size={16} />
+              <span>Home</span>
+            </button>
+          ) : (
+            <div className="text-sm text-[#999]">
+              <span className="font-medium text-[#f2f2f2]">
+                {user?.first_name || user?.email}
+              </span>
+            </div>
+          )}
 
           <div className="h-6 w-px bg-[#333]" />
 
@@ -323,59 +353,65 @@ export default function AppLayout({ darkMode, setDarkMode }) {
       {/* Main container - Sidebar + Content */}
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar — always dark */}
-        <aside
-          className={cn(
-            "relative bg-[#1f1f1f] border-r border-[#333] transition-all duration-300 ease-in-out flex-shrink-0",
-            effectiveCollapsed ? "w-16" : "w-52"
-          )}
-        >
-          <div className="flex flex-col h-full">
-            <nav
-              className={cn(
-                "flex-1 space-y-0.5 overflow-y-auto scrollbar-thin pt-2",
-                effectiveCollapsed ? "px-2" : "px-0"
-              )}
-            >
-              {menuStructure.map(renderMenuItem)}
-            </nav>
-
-            {/* Footer with collapse toggle */}
-            <div
-              className={cn(
-                "border-t border-[#333] transition-all duration-300 flex items-end relative",
-                isSmallScreen ? "hidden" : "flex",
-                effectiveCollapsed
-                  ? "p-2 justify-center min-h-[60px]"
-                  : "p-3 justify-between min-h-[70px]"
-              )}
-            >
-              {!effectiveCollapsed && (
-                <div className="text-xs text-[#999]">
-                  <div className="text-[11px] font-medium text-[#999]">SecMatrix v1.0.0</div>
-                  <div className="text-[10px] text-[#666]">
-                    &copy; StrataSec 2026
-                  </div>
-                </div>
-              )}
-
-              <button
-                onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+        {isPentestContext ? (
+          <aside className="relative bg-[#1f1f1f] border-r border-[#333] flex-shrink-0 w-72">
+            <PentestSidebar pentestId={pentestId} />
+          </aside>
+        ) : (
+          <aside
+            className={cn(
+              "relative bg-[#1f1f1f] border-r border-[#333] transition-all duration-300 ease-in-out flex-shrink-0",
+              effectiveCollapsed ? "w-16" : "w-52"
+            )}
+          >
+            <div className="flex flex-col h-full">
+              <nav
                 className={cn(
-                  "flex items-center justify-center transition-all duration-200",
-                  effectiveCollapsed
-                    ? "w-10 h-10 rounded-full bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 hover:border-blue-500/50 shadow-sm"
-                    : "absolute right-0 bottom-[10px] w-[35px] h-[45px] rounded-l-lg bg-[#292929]/50 hover:bg-[#292929] text-[#999] hover:text-[#f2f2f2]"
+                  "flex-1 space-y-0.5 overflow-y-auto scrollbar-thin pt-2",
+                  effectiveCollapsed ? "px-2" : "px-0"
                 )}
               >
-                {effectiveCollapsed ? (
-                  <ChevronRight size={18} />
-                ) : (
-                  <ChevronLeft size={20} />
+                {menuStructure.map(renderMenuItem)}
+              </nav>
+
+              {/* Footer with collapse toggle */}
+              <div
+                className={cn(
+                  "border-t border-[#333] transition-all duration-300 flex items-end relative",
+                  isSmallScreen ? "hidden" : "flex",
+                  effectiveCollapsed
+                    ? "p-2 justify-center min-h-[60px]"
+                    : "p-3 justify-between min-h-[70px]"
                 )}
-              </button>
+              >
+                {!effectiveCollapsed && (
+                  <div className="text-xs text-[#999]">
+                    <div className="text-[11px] font-medium text-[#999]">SecMatrix v1.0.0</div>
+                    <div className="text-[10px] text-[#666]">
+                      &copy; StrataSec 2026
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+                  className={cn(
+                    "flex items-center justify-center transition-all duration-200",
+                    effectiveCollapsed
+                      ? "w-10 h-10 rounded-full bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 border border-blue-500/30 hover:border-blue-500/50 shadow-sm"
+                      : "absolute right-0 bottom-[10px] w-[35px] h-[45px] rounded-l-lg bg-[#292929]/50 hover:bg-[#292929] text-[#999] hover:text-[#f2f2f2]"
+                  )}
+                >
+                  {effectiveCollapsed ? (
+                    <ChevronRight size={18} />
+                  ) : (
+                    <ChevronLeft size={20} />
+                  )}
+                </button>
+              </div>
             </div>
-          </div>
-        </aside>
+          </aside>
+        )}
 
         {/* Page Content */}
         <main className="flex-1 overflow-y-auto p-6 bg-background relative">

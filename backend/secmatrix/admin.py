@@ -14,6 +14,7 @@ from .models import (
     User, Company, CompanyMember, PasswordPolicy, CompanyPasswordPolicy,
     MitreTactic, MitreTechnique, MitreMitigation,
     MitreGroup, MitreSoftware, MitreDataSource, MitreDataComponent,
+    Pentest, PentestMember,
 )
 from .mail import (
     generate_random_password, generate_mfa_qrcode_png, send_new_user_email,
@@ -140,6 +141,28 @@ class CompanyMemberAdmin(admin.ModelAdmin):
     list_display = ('user', 'company', 'is_admin', 'created')
     list_filter = ('is_admin', 'company')
     autocomplete_fields = ['user', 'company']
+
+
+class PentestMemberInline(admin.TabularInline):
+    model = PentestMember
+    extra = 1
+    autocomplete_fields = ['user']
+
+
+@admin.register(Pentest)
+class PentestAdmin(admin.ModelAdmin):
+    list_display = ('name', 'company', 'pentest_type', 'start_date', 'end_date', 'blue_team_enabled', 'enabled')
+    search_fields = ('name', 'company__name')
+    list_filter = ('pentest_type', 'blue_team_enabled', 'enabled')
+    autocomplete_fields = ['company']
+    inlines = [PentestMemberInline]
+
+
+@admin.register(PentestMember)
+class PentestMemberAdmin(admin.ModelAdmin):
+    list_display = ('user', 'pentest', 'team', 'created')
+    list_filter = ('team', 'pentest')
+    autocomplete_fields = ['user', 'pentest']
 
 
 @admin.register(PasswordPolicy)

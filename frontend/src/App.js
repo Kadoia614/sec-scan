@@ -9,6 +9,10 @@ import CompanyForm from "pages/admin/CompanyForm";
 import AdminSettings from "pages/admin/Settings";
 import UsersList from "pages/users/UsersList";
 import UserForm from "pages/users/UserForm";
+import PentestList from "pages/pentests/PentestList";
+import PentestForm from "pages/pentests/PentestForm";
+import PentestDashboard from "pages/pentests/PentestDashboard";
+import PentestTechnique from "pages/pentests/PentestTechnique";
 import "./App.css";
 
 function App() {
@@ -35,6 +39,11 @@ function App() {
               <Route path="/users" element={<UsersList />} />
               <Route path="/users/new" element={<UserForm />} />
               <Route path="/users/:id/edit" element={<UserForm />} />
+              <Route path="/pentests" element={<PentestList />} />
+              <Route path="/pentests/new" element={<PentestForm />} />
+              <Route path="/pentests/:id" element={<PentestDashboard />} />
+              <Route path="/pentests/:id/technique/:techniqueId" element={<PentestTechnique />} />
+              <Route path="/pentests/:id/edit" element={<PentestForm />} />
               <Route path="/admin/companies" element={<Companies />} />
               <Route path="/admin/companies/new" element={<CompanyForm />} />
               <Route path="/admin/companies/:id/edit" element={<CompanyForm />} />

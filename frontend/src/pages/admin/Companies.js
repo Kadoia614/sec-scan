@@ -132,7 +132,14 @@ export default function Companies() {
                       key={company.id}
                       className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
                     >
-                      <td className="px-4 py-3 font-medium">{company.name}</td>
+                      <td className="px-4 py-3 font-medium">
+                        <button
+                          onClick={() => navigate(`/admin/companies/${company.id}/edit`)}
+                          className="hover:text-primary hover:underline transition-colors text-left"
+                        >
+                          {company.name}
+                        </button>
+                      </td>
                       <td className="px-4 py-3 text-muted-foreground font-mono text-xs">
                         {company.cnpj}
                       </td>

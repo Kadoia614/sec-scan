@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Shield, X, Plus } from "lucide-react";
+import { ArrowLeft, Shield, X, Plus, Swords, Pencil } from "lucide-react";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
@@ -88,6 +88,10 @@ export default function CompanyForm() {
   const [policyMsg, setPolicyMsg] = useState("");
   const [newWord, setNewWord] = useState("");
 
+  // Pentests state
+  const [pentests, setPentests] = useState([]);
+  const [pentestsLoading, setPentestsLoading] = useState(false);
+
   useEffect(() => {
     if (isEditing) {
       Promise.all([
@@ -169,6 +173,19 @@ export default function CompanyForm() {
     });
   };
 
+  useEffect(() => {
+    if (isEditing && activeTab === "pentests") {
+      setPentestsLoading(true);
+      api
+        .get("/api/pentests/", { params: { company: id } })
+        .then((res) => {
+          setPentests(res.data);
+        })
+        .catch(() => {})
+        .finally(() => setPentestsLoading(false));
+    }
+  }, [activeTab, id, isEditing]);
+
   const handleSavePolicy = async () => {
     setPolicySaving(true);
     setPolicyMsg("");
@@ -200,6 +217,7 @@ export default function CompanyForm() {
 
   const tabs = [{ id: "dados", label: "Dados" }];
   if (isEditing) {
+    tabs.push({ id: "pentests", label: "Testes" });
     tabs.push({ id: "password_policy", label: "Política de Senha" });
   }
 
@@ -283,6 +301,105 @@ export default function CompanyForm() {
                 </Button>
               </div>
             </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Tab: Testes */}
+      {activeTab === "pentests" && isEditing && (
+        <Card>
+          <CardContent className="p-0">
+            {pentestsLoading ? (
+              <div className="flex justify-center py-12">
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
+              </div>
+            ) : pentests.length === 0 ? (
+              <div className="text-center py-12">
+                <Swords className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
+                <p className="text-sm text-muted-foreground">
+                  Nenhum teste de invasao cadastrado para esta empresa.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-muted/50">
+                      <th className="text-left px-4 py-3 font-medium text-muted-foreground">
+                        Nome
+                      </th>
+                      <th className="text-left px-4 py-3 font-medium text-muted-foreground">
+                        Tipo
+                      </th>
+                      <th className="text-left px-4 py-3 font-medium text-muted-foreground">
+                        Periodo
+                      </th>
+                      <th className="text-center px-4 py-3 font-medium text-muted-foreground">
+                        Membros
+                      </th>
+                      <th className="text-center px-4 py-3 font-medium text-muted-foreground">
+                        Blue Team
+                      </th>
+                      <th className="text-right px-4 py-3 font-medium text-muted-foreground">
+                        Acoes
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pentests.map((pentest) => (
+                      <tr
+                        key={pentest.id}
+                        className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
+                      >
+                        <td className="px-4 py-3 font-medium">
+                          <button
+                            onClick={() => navigate(`/pentests/${pentest.id}`)}
+                            className="hover:text-primary hover:underline transition-colors text-left"
+                          >
+                            {pentest.name}
+                          </button>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded border bg-muted text-muted-foreground">
+                            {pentest.type_display || pentest.pentest_type}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground text-xs font-mono">
+                          {new Date(pentest.start_date + "T00:00:00").toLocaleDateString("pt-BR")}
+                          {" - "}
+                          {new Date(pentest.end_date + "T00:00:00").toLocaleDateString("pt-BR")}
+                        </td>
+                        <td className="px-4 py-3 text-center text-muted-foreground">
+                          {pentest.member_count}
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded ${
+                              pentest.blue_team_enabled
+                                ? "bg-emerald-500/10 text-emerald-400"
+                                : "bg-muted text-muted-foreground"
+                            }`}
+                          >
+                            {pentest.blue_team_enabled ? "Ativo" : "Inativo"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            onClick={() =>
+                              navigate(`/pentests/${pentest.id}/edit`)
+                            }
+                            className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+                            title="Editar"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </CardContent>
         </Card>
       )}

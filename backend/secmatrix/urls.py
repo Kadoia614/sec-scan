@@ -14,6 +14,11 @@ from secmatrix.views.user import (
     UserListCreateView, UserDetailView, UserToggleActiveView,
     UserResetPasswordView,
 )
+from secmatrix.views.pentest import (
+    PentestListCreateView, PentestDetailView,
+    PentestMemberListCreateView, PentestMemberDetailView,
+    PentestMitreNavView,
+)
 from secmatrix.views.mitre import (
     MitreTacticListView, MitreTacticDetailView,
     MitreTechniqueListView, MitreTechniqueDetailView,
@@ -55,6 +60,13 @@ urlpatterns = [
     # Password Policy
     path('api/password-policy/', SystemPasswordPolicyView.as_view(), name='password-policy'),
     path('api/companies/<uuid:pk>/password-policy/', CompanyPasswordPolicyView.as_view(), name='company-password-policy'),
+
+    # Pentests
+    path('api/pentests/', PentestListCreateView.as_view(), name='pentest-list'),
+    path('api/pentests/<uuid:pk>/', PentestDetailView.as_view(), name='pentest-detail'),
+    path('api/pentests/<uuid:pk>/members/', PentestMemberListCreateView.as_view(), name='pentest-member-list'),
+    path('api/pentests/<uuid:pk>/members/<uuid:member_pk>/', PentestMemberDetailView.as_view(), name='pentest-member-detail'),
+    path('api/pentests/<uuid:pk>/mitre-nav/', PentestMitreNavView.as_view(), name='pentest-mitre-nav'),
 
     # MITRE ATT&CK
     path('api/mitre/stats/', MitreStatsView.as_view(), name='mitre-stats'),
