@@ -63,10 +63,17 @@ export function AuthProvider({ children }) {
     return stopRenewal;
   }, [fetchUser, stopRenewal]);
 
-  const loginUser = useCallback((userData, newToken) => {
+  const loginUser = useCallback(async (userData, newToken) => {
     setToken(newToken);
     setUser(userData);
     startRenewal();
+    // Fetch full user data (includes is_company_admin) from /api/auth/me/
+    try {
+      const res = await api.get("/api/auth/me/");
+      setUser(res.data);
+    } catch {
+      // keep userData from login if fetch fails
+    }
   }, [startRenewal]);
 
   const logout = useCallback(() => {
