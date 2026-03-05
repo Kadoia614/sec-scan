@@ -44,7 +44,6 @@ class UserManager(BaseUserManager):
 
 
 class User(AbstractUser, AbstractBaseUser, PermissionsMixin):
-
     is_admin = models.BooleanField(default=False)
     otp_key = models.CharField(max_length=50, blank=True, null=True, editable=False)
     last_login = models.DateTimeField(blank=True, null=True)
@@ -56,10 +55,10 @@ class User(AbstractUser, AbstractBaseUser, PermissionsMixin):
     objects = UserManager()
 
     def __str__(self):
-      return f'{self.email}'
+        return f'{self.email}'
 
     def __repr__(self):
-      return str(self)
+        return str(self)
 
     def save(self, *args, **kwargs):
         if self.otp_key is None or self.otp_key == "":
@@ -82,4 +81,3 @@ class User(AbstractUser, AbstractBaseUser, PermissionsMixin):
         "Is the user a member of staff?"
         # Simplest possible answer: All admins are staff
         return self.is_admin
-

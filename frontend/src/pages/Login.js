@@ -1,0 +1,385 @@
+import React, { useState, useRef, useCallback, useEffect } from "react";
+import axios from "axios";
+import { useNavigate } from "react-router-dom";
+import { Eye, EyeOff } from "lucide-react";
+import { Card, CardHeader, CardContent, CardFooter } from "components/ui/card";
+import { Button } from "components/ui/button";
+import { Input } from "components/ui/input";
+import { Label } from "components/ui/label";
+
+const API_BASE_URL =
+  process.env.REACT_APP_BACKEND_URL || "http://localhost:8000";
+
+const api = axios.create({
+  baseURL: API_BASE_URL,
+  withCredentials: true,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
+
+function EmailStep({ email, setEmail, onSubmit, loading, error }) {
+  return (
+    <div className="animate-fade-in">
+      <CardHeader className="text-center pb-2">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          Acessar o sistema
+        </h1>
+        <p className="text-sm text-muted-foreground mt-2">
+          Entre com o e-mail cadastrado no sistema.
+        </p>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={onSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="email">E-mail</Label>
+            <Input
+              id="email"
+              type="email"
+              placeholder="voce@exemplo.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              error={!!error}
+              required
+              autoFocus
+              autoComplete="email"
+            />
+            {error && (
+              <p className="text-xs text-red-500 mt-1">{error}</p>
+            )}
+          </div>
+          <Button type="submit" className="w-full" size="lg" loading={loading}>
+            Continuar
+          </Button>
+        </form>
+      </CardContent>
+      <CardFooter className="justify-center">
+        <p className="text-xs text-center text-muted-foreground leading-relaxed max-w-[280px]">
+          Caso não lembre seu e-mail cadastrado entre em contato
+          através do nosso e-mail{" "}
+          <a
+            href="mailto:contato@stratasec.com.br"
+            className="text-primary hover:underline font-medium"
+          >
+            contato@stratasec.com.br
+          </a>
+        </p>
+      </CardFooter>
+    </div>
+  );
+}
+
+function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
+  const inputRefs = useRef([]);
+
+  useEffect(() => {
+    if (inputRefs.current[0]) {
+      inputRefs.current[0].focus();
+    }
+  }, []);
+
+  const handleChange = useCallback(
+    (index, value) => {
+      if (!/^\d*$/.test(value)) return;
+
+      const newCode = [...code];
+      newCode[index] = value.slice(-1);
+      setCode(newCode);
+
+      if (value && index < 5) {
+        inputRefs.current[index + 1]?.focus();
+      }
+    },
+    [code, setCode]
+  );
+
+  const handleKeyDown = useCallback(
+    (index, e) => {
+      if (e.key === "Backspace" && !code[index] && index > 0) {
+        inputRefs.current[index - 1]?.focus();
+      }
+    },
+    [code]
+  );
+
+  const handlePaste = useCallback(
+    (e) => {
+      e.preventDefault();
+      const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
+      if (pasted.length > 0) {
+        const newCode = [...code];
+        for (let i = 0; i < pasted.length && i < 6; i++) {
+          newCode[i] = pasted[i];
+        }
+        setCode(newCode);
+        const focusIndex = Math.min(pasted.length, 5);
+        inputRefs.current[focusIndex]?.focus();
+      }
+    },
+    [code, setCode]
+  );
+
+  return (
+    <div className="animate-fade-in">
+      <CardHeader className="text-center pb-2">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          Acessar o sistema
+        </h1>
+        <p className="text-sm text-muted-foreground mt-2">
+          Digite o código de 6 dígitos enviado ao seu e-mail.
+        </p>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={onSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <div className="flex justify-center gap-3" onPaste={handlePaste}>
+              {[0, 1, 2, 3, 4, 5].map((index) => (
+                <input
+                  key={index}
+                  ref={(el) => (inputRefs.current[index] = el)}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={code[index]}
+                  onChange={(e) => handleChange(index, e.target.value)}
+                  onKeyDown={(e) => handleKeyDown(index, e)}
+                  className={`w-12 h-14 text-center text-xl font-semibold rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary ${
+                    error
+                      ? "border-red-400 bg-red-50"
+                      : code[index]
+                      ? "border-primary/40 bg-white"
+                      : "border-gray-200 bg-gray-100"
+                  }`}
+                  autoComplete="one-time-code"
+                />
+              ))}
+            </div>
+            {error && (
+              <p className="text-xs text-red-500 text-center mt-2">{error}</p>
+            )}
+          </div>
+          <Button type="submit" className="w-full" size="lg" loading={loading}>
+            Validar código
+          </Button>
+        </form>
+      </CardContent>
+      <CardFooter className="flex-col items-center gap-3">
+        <button
+          type="button"
+          onClick={onBack}
+          className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+        >
+          ← Voltar
+        </button>
+        <p className="text-xs text-muted-foreground">
+          Não recebeu o código?{" "}
+          <button
+            type="button"
+            className="text-primary hover:underline font-medium"
+            onClick={onBack}
+          >
+            Reenviar
+          </button>
+        </p>
+      </CardFooter>
+    </div>
+  );
+}
+
+function PasswordStep({
+  password,
+  setPassword,
+  onSubmit,
+  onBack,
+  loading,
+  error,
+}) {
+  const [showPassword, setShowPassword] = useState(false);
+
+  return (
+    <div className="animate-fade-in">
+      <CardHeader className="text-center pb-2">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          Acessar o sistema
+        </h1>
+        <p className="text-sm text-muted-foreground mt-2">
+          Informe a senha da sua conta para continuar.
+        </p>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={onSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="password">Senha</Label>
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Digite sua senha"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                error={!!error}
+                required
+                autoFocus
+                autoComplete="current-password"
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                tabIndex={-1}
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
+            {error && (
+              <p className="text-xs text-red-500 mt-1">{error}</p>
+            )}
+          </div>
+          <Button type="submit" className="w-full" size="lg" loading={loading}>
+            Entrar
+          </Button>
+        </form>
+      </CardContent>
+      <CardFooter className="justify-center">
+        <button
+          type="button"
+          onClick={onBack}
+          className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+        >
+          ← Voltar
+        </button>
+      </CardFooter>
+    </div>
+  );
+}
+
+export default function Login() {
+  const navigate = useNavigate();
+  const [step, setStep] = useState(1);
+  const [email, setEmail] = useState("");
+  const [mfaCode, setMfaCode] = useState(["", "", "", "", "", ""]);
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleEmailSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      await api.post("/api/auth/email/", { email });
+    } catch (err) {
+      // Always proceed to step 2 regardless of response
+    } finally {
+      setLoading(false);
+      setStep(2);
+    }
+  };
+
+  const handleMfaSubmit = async (e) => {
+    e.preventDefault();
+    const codeString = mfaCode.join("");
+
+    if (codeString.length !== 6) {
+      setError("Digite o código completo de 6 dígitos.");
+      return;
+    }
+
+    setError("");
+    setLoading(true);
+
+    try {
+      await api.post("/api/auth/mfa/", { code: codeString });
+      setStep(3);
+    } catch (err) {
+      const message =
+        err.response?.data?.detail ||
+        err.response?.data?.error ||
+        "Código inválido. Tente novamente.";
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      const response = await api.post("/api/auth/password/", { password });
+      const { access, refresh } = response.data;
+
+      if (access) {
+        localStorage.setItem("access_token", access);
+      }
+      if (refresh) {
+        localStorage.setItem("refresh_token", refresh);
+      }
+
+      navigate("/");
+    } catch (err) {
+      const message =
+        err.response?.data?.detail ||
+        err.response?.data?.error ||
+        "Senha incorreta. Tente novamente.";
+      setError(message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const goToStep = (targetStep) => {
+    setError("");
+    if (targetStep < step) {
+      if (targetStep <= 2) setPassword("");
+      if (targetStep <= 1) setMfaCode(["", "", "", "", "", ""]);
+    }
+    setStep(targetStep);
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#f5f5f7] px-4 py-8">
+      <div className="w-full max-w-[420px]">
+        <Card className="shadow-lg border-0 bg-white rounded-2xl">
+          {step === 1 && (
+            <EmailStep
+              email={email}
+              setEmail={setEmail}
+              onSubmit={handleEmailSubmit}
+              loading={loading}
+              error={error}
+            />
+          )}
+          {step === 2 && (
+            <MfaStep
+              code={mfaCode}
+              setCode={setMfaCode}
+              onSubmit={handleMfaSubmit}
+              onBack={() => goToStep(1)}
+              loading={loading}
+              error={error}
+            />
+          )}
+          {step === 3 && (
+            <PasswordStep
+              password={password}
+              setPassword={setPassword}
+              onSubmit={handlePasswordSubmit}
+              onBack={() => goToStep(2)}
+              loading={loading}
+              error={error}
+            />
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

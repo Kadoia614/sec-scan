@@ -1,45 +1,17 @@
-import os
-import shutil
-import tempfile
-
-import py7zr
-from django.contrib import messages
-from django.core.files.base import ContentFile
-from django.db.models import Sum
-from django.contrib import admin
-from django.contrib.admin import display
-from django.contrib.auth import login
-from django.http import HttpResponseRedirect, Http404, HttpResponse, FileResponse
-from django.urls import path, reverse
-from django.utils.html import format_html
-from django.contrib.admin.utils import unquote
-from django.utils.html import escape
-from django.utils.translation import gettext_lazy as _
 from django import forms
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import ReadOnlyPasswordHashField
-from django.core.exceptions import ValidationError, PermissionDenied
-from django.conf import settings as conf_settings
+from django.core.exceptions import ValidationError
 
-from .dbmodels.user_token import UserToken
 from .models import User
-from .tools import format_bytes, decrypt_string
 
 
-@admin.register(UserToken)
-class UserTokenAdmin(admin.ModelAdmin):
-    list_display = ('user', 'token', 'check_count', 'user_ip', 'updated', 'created', 'enabled')
-    search_fields = ('user__email', 'user__first_name', 'user__last_name',)
-    list_filter = ('enabled', )
-
-
-#####
-## Authentication
+# Authentication
 
 class UserCreationForm(forms.ModelForm):
     """A form for creating new users. Includes all the required
-  fields, plus a repeated password."""
+    fields, plus a repeated password."""
     password1 = forms.CharField(label='Password', widget=forms.PasswordInput)
     password2 = forms.CharField(label='Password confirmation', widget=forms.PasswordInput)
 
@@ -67,9 +39,9 @@ class UserCreationForm(forms.ModelForm):
 
 class UserChangeForm(forms.ModelForm):
     """A form for updating users. Includes all the fields on
-  the user, but replaces the password field with admin's
-  disabled password hash display field.
-  """
+    the user, but replaces the password field with admin's
+    disabled password hash display field.
+    """
     password = ReadOnlyPasswordHashField()
 
     class Meta:
@@ -86,7 +58,7 @@ class UserAdmin(BaseUserAdmin):
     # These override the definitions on the base UserAdmin
     # that reference specific fields on auth.User.
     list_display = (
-    'email', 'first_name', 'last_name', 'is_admin')
+        'email', 'first_name', 'last_name', 'is_admin')
     list_filter = ('is_admin',)
     fieldsets = (
         (None, {'fields': ('first_name', 'last_name', 'email')}),

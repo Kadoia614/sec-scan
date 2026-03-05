@@ -56,7 +56,6 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
 lib64/
 parts/
 sdist/
@@ -148,6 +147,12 @@ GitHub.sublime-settings
 
 #Reinclude all static files
 !backend/secmatrix/static/**
+
+# Data volumes
+secmatrix_data/
+
+# Node
+node_modules/
 
 # Project files
 TODO.md
