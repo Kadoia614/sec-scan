@@ -1,0 +1,74 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: secmatrix-postgres
+    restart: unless-stopped
+    environment:
+      TZ: "America/Sao_Paulo"
+      POSTGRES_USER: secmatrix
+      POSTGRES_PASSWORD: secmatrix
+      POSTGRES_DB: secmatrix
+    volumes:
+      - ./secmatrix_data/postgres_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U secmatrix -d secmatrix"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - secmatrix-net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: secmatrix-backend
+    restart: unless-stopped
+    extra_hosts:
+      - "proxy.local:host-gateway"
+    volumes:
+      - ./secmatrix_data:/app/data
+    environment:
+      TZ: "America/Sao_Paulo"
+      CORS_ORIGINS: "*"
+      POSTGRES_URL: "postgresql://secmatrix:secmatrix@postgres:5432/secmatrix"
+    command:
+      - uwsgi
+      - --http
+      - 0.0.0.0:8001
+      - --module
+      - stratasec.wsgi
+      - --env
+      - DJANGO_SETTINGS_MODULE=stratasec.settings
+      - --reload-mercy=1
+      - --worker-reload-mercy=1
+      - --req-logger
+      - file:/dev/null
+      - --touch-reload
+      - ./stratasec/settings.py
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - secmatrix-net
+
+  nginx:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+      args:
+        REACT_APP_BACKEND_URL: ""
+    container_name: secmatrix-nginx
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    environment:
+      TZ: "America/Sao_Paulo"
+    depends_on:
+      - backend
+    networks:
+      - secmatrix-net
+
+networks:
+  secmatrix-net:
+    driver: bridge
