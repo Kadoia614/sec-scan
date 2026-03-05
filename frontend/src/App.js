@@ -6,6 +6,7 @@ import Login from "pages/Login";
 import Dashboard from "pages/Dashboard";
 import Companies from "pages/admin/Companies";
 import CompanyForm from "pages/admin/CompanyForm";
+import AdminSettings from "pages/admin/Settings";
 import "./App.css";
 
 function App() {
@@ -32,6 +33,7 @@ function App() {
               <Route path="/admin/companies" element={<Companies />} />
               <Route path="/admin/companies/new" element={<CompanyForm />} />
               <Route path="/admin/companies/:id/edit" element={<CompanyForm />} />
+              <Route path="/admin/settings" element={<AdminSettings />} />
             </Route>
 
             <Route path="/" element={<Navigate to="/dashboard" replace />} />

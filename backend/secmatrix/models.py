@@ -11,6 +11,8 @@ import uuid
 from secmatrix.dbmodels.abstract_user import AbstractUser
 from secmatrix.dbmodels.company import Company
 from secmatrix.dbmodels.company_member import CompanyMember
+from secmatrix.dbmodels.password_policy import PasswordPolicy
+from secmatrix.dbmodels.company_password_policy import CompanyPasswordPolicy
 
 
 class UserManager(BaseUserManager):
@@ -48,6 +50,7 @@ class UserManager(BaseUserManager):
 class User(AbstractUser, AbstractBaseUser, PermissionsMixin):
     is_admin = models.BooleanField(default=False)
     otp_key = models.CharField(max_length=50, blank=True, null=True, editable=False)
+    change_password_next_login = models.BooleanField(default=False)
     last_login = models.DateTimeField(blank=True, null=True)
 
     USERNAME_FIELD = 'email'

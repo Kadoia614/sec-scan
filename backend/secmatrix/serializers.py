@@ -1,6 +1,8 @@
 from rest_framework import serializers
 
 from secmatrix.models import Company, CompanyMember
+from secmatrix.dbmodels.password_policy import PasswordPolicy
+from secmatrix.dbmodels.company_password_policy import CompanyPasswordPolicy
 
 
 class EmailStepSerializer(serializers.Serializer):
@@ -18,6 +20,16 @@ class MfaStepSerializer(serializers.Serializer):
 
 class PasswordStepSerializer(serializers.Serializer):
     password = serializers.CharField()
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    new_password = serializers.CharField(min_length=8)
+    confirm_password = serializers.CharField(min_length=8)
+
+    def validate(self, data):
+        if data['new_password'] != data['confirm_password']:
+            raise serializers.ValidationError({'confirm_password': 'As senhas não coincidem.'})
+        return data
 
 
 class UserSerializer(serializers.Serializer):
@@ -42,3 +54,19 @@ class CompanyMemberSerializer(serializers.ModelSerializer):
         model = CompanyMember
         fields = ['id', 'company', 'user', 'user_email', 'user_name', 'is_admin', 'created']
         read_only_fields = ['id', 'created']
+
+
+class PasswordPolicySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PasswordPolicy
+        fields = ['id', 'min_length', 'require_uppercase', 'require_lowercase',
+                  'require_special_char', 'blacklist_words']
+        read_only_fields = ['id']
+
+
+class CompanyPasswordPolicySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CompanyPasswordPolicy
+        fields = ['id', 'company', 'min_length', 'require_uppercase', 'require_lowercase',
+                  'require_special_char', 'blacklist_words']
+        read_only_fields = ['id', 'company']

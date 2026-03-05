@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Shield,
   Building2,
+  Settings,
   Moon,
   Sun,
   ChevronLeft,
@@ -30,6 +31,7 @@ const menuStructure = [
     adminOnly: true,
     children: [
       { id: "companies", path: "/admin/companies", label: "Empresas", icon: Building2 },
+      { id: "settings", path: "/admin/settings", label: "Configurações", icon: Settings },
     ],
   },
 ];

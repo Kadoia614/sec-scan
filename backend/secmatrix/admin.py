@@ -18,7 +18,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.html import format_html
 
-from .models import User, Company, CompanyMember
+from .models import User, Company, CompanyMember, PasswordPolicy, CompanyPasswordPolicy
 
 logger = logging.getLogger(__name__)
 
@@ -127,6 +127,7 @@ class UserAdmin(BaseUserAdmin):
     fieldsets = (
         (None, {'fields': ('first_name', 'last_name', 'email')}),
         ('Permissions', {'fields': ('is_admin',)}),
+        ('Password', {'fields': ('change_password_next_login',)}),
     )
     add_fieldsets = (
         (None, {
@@ -140,9 +141,10 @@ class UserAdmin(BaseUserAdmin):
 
     def save_model(self, request, obj, form, change):
         if not change:
-            # New user: generate random password and send welcome email
+            # New user: generate random password, set change_password flag, send welcome email
             plain_password = generate_random_password()
             obj.set_password(plain_password)
+            obj.change_password_next_login = True
             obj.save()
             send_new_user_email(obj, plain_password)
         else:
@@ -214,3 +216,14 @@ class CompanyMemberAdmin(admin.ModelAdmin):
     list_display = ('user', 'company', 'is_admin', 'created')
     list_filter = ('is_admin', 'company')
     autocomplete_fields = ['user', 'company']
+
+
+@admin.register(PasswordPolicy)
+class PasswordPolicyAdmin(admin.ModelAdmin):
+    list_display = ('min_length', 'require_uppercase', 'require_lowercase', 'require_special_char', 'enabled')
+
+
+@admin.register(CompanyPasswordPolicy)
+class CompanyPasswordPolicyAdmin(admin.ModelAdmin):
+    list_display = ('company', 'min_length', 'require_uppercase', 'require_lowercase', 'require_special_char', 'enabled')
+    list_filter = ('company',)

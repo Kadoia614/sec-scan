@@ -7,13 +7,16 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from secmatrix.decorators import require_scope
 from secmatrix.jwe_auth import create_token
 from secmatrix.models import User
 from secmatrix.serializers import (
     EmailStepSerializer,
     MfaStepSerializer,
     PasswordStepSerializer,
+    ChangePasswordSerializer,
 )
+from secmatrix.password_validation import get_effective_policy, validate_password
 from secmatrix.tools import sanitize_email
 
 # Lockout settings
@@ -146,8 +149,21 @@ class PasswordStepView(APIView):
                 status=400,
             )
 
-        # Successful login - clear session state, issue JWE token
+        # Successful login - clear session state
         request.session.flush()
+
+        # Check if user must change password
+        if user.change_password_next_login:
+            return Response({
+                'user': {
+                    'email': user.email,
+                    'first_name': user.first_name,
+                    'last_name': user.last_name,
+                    'is_admin': user.is_admin,
+                },
+                'token': create_token(user, scope='password_change'),
+                'must_change_password': True,
+            })
 
         return Response({
             'user': {
@@ -157,6 +173,40 @@ class PasswordStepView(APIView):
                 'is_admin': user.is_admin,
             },
             'token': create_token(user),
+        })
+
+
+class ChangePasswordView(APIView):
+    """Change password endpoint. Only accepts password_change scope tokens."""
+    permission_classes = [IsAuthenticated]
+
+    @require_scope(required_scope='password_change')
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        new_password = serializer.validated_data['new_password']
+
+        # Validate against password policy
+        policy = get_effective_policy(request.user)
+        errors = validate_password(new_password, policy)
+        if errors:
+            return Response({'detail': errors}, status=400)
+
+        # Set the new password and clear the flag
+        request.user.set_password(new_password)
+        request.user.change_password_next_login = False
+        request.user.save(update_fields=['password', 'change_password_next_login'])
+
+        # Issue a normal auth token
+        return Response({
+            'user': {
+                'email': request.user.email,
+                'first_name': request.user.first_name,
+                'last_name': request.user.last_name,
+                'is_admin': request.user.is_admin,
+            },
+            'token': create_token(request.user),
         })
 
 

@@ -1,12 +1,13 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, Check, X } from "lucide-react";
 import { Card, CardHeader, CardContent, CardFooter } from "components/ui/card";
 import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
 import { Label } from "components/ui/label";
 import { useAuth } from "contexts/AuthContext";
 import api from "lib/api";
+import { setToken } from "lib/api";
 
 function EmailStep({ email, setEmail, onSubmit, loading, error }) {
   return (
@@ -69,7 +70,6 @@ function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
     }
   }, []);
 
-  // Auto-submit when all 6 digits are filled
   useEffect(() => {
     if (code.every((d) => d !== "") && !autoSubmitRef.current && !loading) {
       autoSubmitRef.current = true;
@@ -83,11 +83,9 @@ function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
   const handleChange = useCallback(
     (index, value) => {
       if (!/^\d*$/.test(value)) return;
-
       const newCode = [...code];
       newCode[index] = value.slice(-1);
       setCode(newCode);
-
       if (value && index < 5) {
         inputRefs.current[index + 1]?.focus();
       }
@@ -188,14 +186,7 @@ function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
   );
 }
 
-function PasswordStep({
-  password,
-  setPassword,
-  onSubmit,
-  onBack,
-  loading,
-  error,
-}) {
+function PasswordStep({ password, setPassword, onSubmit, onBack, loading, error }) {
   const [showPassword, setShowPassword] = useState(false);
 
   return (
@@ -231,16 +222,10 @@ function PasswordStep({
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                 tabIndex={-1}
               >
-                {showPassword ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
-            {error && (
-              <p className="text-xs text-red-500 mt-1">{error}</p>
-            )}
+            {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
           </div>
           <Button type="submit" className="w-full" size="lg" loading={loading}>
             Entrar
@@ -260,6 +245,150 @@ function PasswordStep({
   );
 }
 
+function ChangePasswordStep({ tempToken, onSuccess }) {
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState([]);
+
+  // Inline password strength checks
+  const checks = [
+    { label: "Mínimo 8 caracteres", ok: newPassword.length >= 8 },
+    { label: "Letra maiúscula", ok: /[A-Z]/.test(newPassword) },
+    { label: "Letra minúscula", ok: /[a-z]/.test(newPassword) },
+    { label: "Caractere especial", ok: /[^a-zA-Z0-9]/.test(newPassword) },
+    { label: "Senhas coincidem", ok: newPassword && newPassword === confirmPassword },
+  ];
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrors([]);
+
+    if (newPassword !== confirmPassword) {
+      setErrors(["As senhas não coincidem."]);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await api.post(
+        "/api/auth/change-password/",
+        { new_password: newPassword, confirm_password: confirmPassword },
+        { headers: { Authorization: `Bearer ${tempToken}` } }
+      );
+      onSuccess(res.data);
+    } catch (err) {
+      const detail = err.response?.data?.detail;
+      if (Array.isArray(detail)) {
+        setErrors(detail);
+      } else if (typeof detail === "string") {
+        setErrors([detail]);
+      } else {
+        setErrors(["Erro ao alterar a senha."]);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="animate-fade-in">
+      <CardHeader className="text-center pb-2">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          Alterar Senha
+        </h1>
+        <p className="text-sm text-muted-foreground mt-2">
+          Sua senha precisa ser alterada antes de continuar.
+        </p>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="new-password">Nova Senha</Label>
+            <div className="relative">
+              <Input
+                id="new-password"
+                type={showNew ? "text" : "password"}
+                placeholder="Digite a nova senha"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                autoFocus
+                autoComplete="new-password"
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNew(!showNew)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                tabIndex={-1}
+              >
+                {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="confirm-password">Confirmar Nova Senha</Label>
+            <div className="relative">
+              <Input
+                id="confirm-password"
+                type={showConfirm ? "text" : "password"}
+                placeholder="Confirme a nova senha"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+                autoComplete="new-password"
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirm(!showConfirm)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                tabIndex={-1}
+              >
+                {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Password strength indicators */}
+          {newPassword && (
+            <div className="space-y-1.5 pt-1">
+              {checks.map((check, i) => (
+                <div key={i} className="flex items-center gap-2 text-xs">
+                  {check.ok ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-500" />
+                  ) : (
+                    <X className="h-3.5 w-3.5 text-muted-foreground/40" />
+                  )}
+                  <span className={check.ok ? "text-emerald-500" : "text-muted-foreground"}>
+                    {check.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {errors.length > 0 && (
+            <div className="space-y-1 pt-1">
+              {errors.map((err, i) => (
+                <p key={i} className="text-xs text-red-500">{err}</p>
+              ))}
+            </div>
+          )}
+
+          <Button type="submit" className="w-full" size="lg" loading={loading}>
+            Alterar Senha
+          </Button>
+        </form>
+      </CardContent>
+    </div>
+  );
+}
+
 export default function Login() {
   const navigate = useNavigate();
   const { user, loginUser } = useAuth();
@@ -269,6 +398,10 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // For change password flow
+  const [mustChangePassword, setMustChangePassword] = useState(false);
+  const [tempToken, setTempToken] = useState(null);
 
   useEffect(() => {
     if (user) navigate("/dashboard", { replace: true });
@@ -295,7 +428,6 @@ export default function Login() {
   };
 
   const handleMfaSubmit = async (codeOrEvent) => {
-    // Accept either a code string (auto-submit) or a form event
     let codeString;
     if (typeof codeOrEvent === "string") {
       codeString = codeOrEvent;
@@ -333,6 +465,15 @@ export default function Login() {
 
     try {
       const response = await api.post("/api/auth/password/", { password });
+
+      if (response.data?.must_change_password) {
+        // User must change password — show change password form
+        setTempToken(response.data.token);
+        setMustChangePassword(true);
+        setLoading(false);
+        return;
+      }
+
       if (response.data?.user && response.data?.token) {
         loginUser(response.data.user, response.data.token);
       }
@@ -348,6 +489,13 @@ export default function Login() {
     }
   };
 
+  const handlePasswordChanged = (data) => {
+    if (data?.user && data?.token) {
+      loginUser(data.user, data.token);
+    }
+    navigate("/dashboard");
+  };
+
   const goToStep = (targetStep) => {
     setError("");
     if (targetStep < step) {
@@ -361,34 +509,43 @@ export default function Login() {
     <div className="min-h-screen flex items-center justify-center bg-[#f5f5f7] px-4 py-8">
       <div className="w-full max-w-[420px]">
         <Card className="shadow-lg border-0 bg-white rounded-2xl">
-          {step === 1 && (
-            <EmailStep
-              email={email}
-              setEmail={setEmail}
-              onSubmit={handleEmailSubmit}
-              loading={loading}
-              error={error}
+          {mustChangePassword ? (
+            <ChangePasswordStep
+              tempToken={tempToken}
+              onSuccess={handlePasswordChanged}
             />
-          )}
-          {step === 2 && (
-            <MfaStep
-              code={mfaCode}
-              setCode={setMfaCode}
-              onSubmit={handleMfaSubmit}
-              onBack={() => goToStep(1)}
-              loading={loading}
-              error={error}
-            />
-          )}
-          {step === 3 && (
-            <PasswordStep
-              password={password}
-              setPassword={setPassword}
-              onSubmit={handlePasswordSubmit}
-              onBack={() => goToStep(2)}
-              loading={loading}
-              error={error}
-            />
+          ) : (
+            <>
+              {step === 1 && (
+                <EmailStep
+                  email={email}
+                  setEmail={setEmail}
+                  onSubmit={handleEmailSubmit}
+                  loading={loading}
+                  error={error}
+                />
+              )}
+              {step === 2 && (
+                <MfaStep
+                  code={mfaCode}
+                  setCode={setMfaCode}
+                  onSubmit={handleMfaSubmit}
+                  onBack={() => goToStep(1)}
+                  loading={loading}
+                  error={error}
+                />
+              )}
+              {step === 3 && (
+                <PasswordStep
+                  password={password}
+                  setPassword={setPassword}
+                  onSubmit={handlePasswordSubmit}
+                  onBack={() => goToStep(2)}
+                  loading={loading}
+                  error={error}
+                />
+              )}
+            </>
           )}
         </Card>
       </div>

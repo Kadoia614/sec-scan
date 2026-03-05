@@ -9,6 +9,7 @@ from rest_framework.exceptions import AuthenticationFailed
 
 # Token lifetime (seconds)
 TOKEN_LIFETIME = getattr(settings, 'JWE_TOKEN_LIFETIME', 20 * 60)  # 20 minutes
+PASSWORD_CHANGE_TOKEN_LIFETIME = 3 * 60  # 3 minutes
 
 
 def _get_key():
@@ -18,9 +19,15 @@ def _get_key():
     return jwk.JWK(kty='oct', k=jwk.base64url_encode(raw))
 
 
-def create_token(user):
-    """Create an encrypted JWE auth token for the given user."""
+def create_token(user, scope='auth'):
+    """Create an encrypted JWE auth token for the given user.
+
+    Args:
+        user: User instance
+        scope: 'auth' for normal tokens, 'password_change' for restricted tokens
+    """
     now = time.time()
+    lifetime = PASSWORD_CHANGE_TOKEN_LIFETIME if scope == 'password_change' else TOKEN_LIFETIME
     payload = {
         'jti': str(uuid.uuid4()),
         'sub': str(user.pk),
@@ -28,8 +35,9 @@ def create_token(user):
         'first_name': user.first_name,
         'last_name': user.last_name,
         'is_admin': user.is_admin,
+        'scope': scope,
         'iat': int(now),
-        'exp': int(now + TOKEN_LIFETIME),
+        'exp': int(now + lifetime),
     }
     token = jwe.JWE(
         plaintext=json.dumps(payload).encode('utf-8'),
