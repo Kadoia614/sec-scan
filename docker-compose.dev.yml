@@ -38,6 +38,20 @@ services:
       TZ: "America/Sao_Paulo"
       CORS_ORIGINS: "*"
       POSTGRES_URL: "postgresql://secmatrix:secmatrix@postgres:5432/secmatrix"
+    command:
+      - uwsgi
+      - --http
+      - 0.0.0.0:8001
+      - --module
+      - stratasec.wsgi
+      - --env
+      - DJANGO_SETTINGS_MODULE=stratasec.settings
+      - --reload-mercy=1
+      - --worker-reload-mercy=1
+      - --req-logger
+      - file:/dev/null
+      - --touch-reload
+      - ./stratasec/settings.py
     depends_on:
       postgres:
         condition: service_healthy
@@ -54,6 +68,9 @@ services:
     restart: unless-stopped
     ports:
       - "3000:3000"
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
     environment:
       TZ: "America/Sao_Paulo"
       REACT_APP_BACKEND_URL: "${REACT_APP_BACKEND_URL:-http://localhost:8000}"
