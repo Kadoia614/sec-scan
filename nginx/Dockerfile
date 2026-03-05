@@ -16,15 +16,16 @@ RUN yarn build
 FROM debian:bookworm-slim
 
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends nginx-extras && \
+    apt-get install -y --no-install-recommends nginx-extras openssl && \
     rm -rf /var/lib/apt/lists/*
 
 # Remove default config
 RUN rm -f /etc/nginx/sites-enabled/default
 
 COPY nginx/nginx.conf /etc/nginx/nginx.conf
+COPY nginx/docker-entrypoint.sh /docker-entrypoint.sh
 COPY --from=builder /app/build /usr/share/nginx/html
 
-EXPOSE 80
+EXPOSE 80 443
 
-CMD ["nginx", "-g", "daemon off;"]
+ENTRYPOINT ["/docker-entrypoint.sh"]
