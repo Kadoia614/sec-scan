@@ -10,7 +10,11 @@ from django.http import HttpResponse
 from django.urls import reverse
 from django.utils.html import format_html
 
-from .models import User, Company, CompanyMember, PasswordPolicy, CompanyPasswordPolicy
+from .models import (
+    User, Company, CompanyMember, PasswordPolicy, CompanyPasswordPolicy,
+    MitreTactic, MitreTechnique, MitreMitigation,
+    MitreGroup, MitreSoftware, MitreDataSource, MitreDataComponent,
+)
 from .mail import (
     generate_random_password, generate_mfa_qrcode_png, send_new_user_email,
 )
@@ -147,3 +151,59 @@ class PasswordPolicyAdmin(admin.ModelAdmin):
 class CompanyPasswordPolicyAdmin(admin.ModelAdmin):
     list_display = ('company', 'min_length', 'require_uppercase', 'require_lowercase', 'require_special_char', 'enabled')
     list_filter = ('company',)
+
+
+# MITRE ATT&CK Admin
+
+@admin.register(MitreTactic)
+class MitreTacticAdmin(admin.ModelAdmin):
+    list_display = ('mitre_id', 'name', 'name_pt', 'order', 'enabled')
+    search_fields = ('mitre_id', 'name', 'name_pt')
+    list_filter = ('enabled',)
+    ordering = ('order', 'mitre_id')
+
+
+@admin.register(MitreTechnique)
+class MitreTechniqueAdmin(admin.ModelAdmin):
+    list_display = ('mitre_id', 'name', 'name_pt', 'is_subtechnique', 'deprecated', 'enabled')
+    search_fields = ('mitre_id', 'name', 'name_pt')
+    list_filter = ('is_subtechnique', 'deprecated', 'revoked', 'enabled')
+    filter_horizontal = ('tactics', 'data_sources')
+    raw_id_fields = ('parent',)
+
+
+@admin.register(MitreMitigation)
+class MitreMitigationAdmin(admin.ModelAdmin):
+    list_display = ('mitre_id', 'name', 'name_pt', 'enabled')
+    search_fields = ('mitre_id', 'name', 'name_pt')
+    list_filter = ('enabled',)
+    filter_horizontal = ('techniques',)
+
+
+@admin.register(MitreGroup)
+class MitreGroupAdmin(admin.ModelAdmin):
+    list_display = ('mitre_id', 'name', 'enabled')
+    search_fields = ('mitre_id', 'name')
+    list_filter = ('enabled',)
+    filter_horizontal = ('techniques', 'software')
+
+
+@admin.register(MitreSoftware)
+class MitreSoftwareAdmin(admin.ModelAdmin):
+    list_display = ('mitre_id', 'name', 'software_type', 'enabled')
+    search_fields = ('mitre_id', 'name')
+    list_filter = ('software_type', 'enabled')
+    filter_horizontal = ('techniques',)
+
+
+class MitreDataComponentInline(admin.TabularInline):
+    model = MitreDataComponent
+    extra = 0
+
+
+@admin.register(MitreDataSource)
+class MitreDataSourceAdmin(admin.ModelAdmin):
+    list_display = ('mitre_id', 'name', 'name_pt', 'enabled')
+    search_fields = ('mitre_id', 'name', 'name_pt')
+    list_filter = ('enabled',)
+    inlines = [MitreDataComponentInline]

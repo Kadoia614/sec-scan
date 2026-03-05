@@ -14,6 +14,14 @@ from secmatrix.views.user import (
     UserListCreateView, UserDetailView, UserToggleActiveView,
     UserResetPasswordView,
 )
+from secmatrix.views.mitre import (
+    MitreTacticListView, MitreTacticDetailView,
+    MitreTechniqueListView, MitreTechniqueDetailView,
+    MitreMitigationListView, MitreMitigationDetailView,
+    MitreGroupListView, MitreGroupDetailView,
+    MitreSoftwareListView, MitreSoftwareDetailView,
+    MitreSearchView, MitreStatsView,
+)
 
 
 app_name = 'secmatrix'
@@ -47,5 +55,19 @@ urlpatterns = [
     # Password Policy
     path('api/password-policy/', SystemPasswordPolicyView.as_view(), name='password-policy'),
     path('api/companies/<uuid:pk>/password-policy/', CompanyPasswordPolicyView.as_view(), name='company-password-policy'),
+
+    # MITRE ATT&CK
+    path('api/mitre/stats/', MitreStatsView.as_view(), name='mitre-stats'),
+    path('api/mitre/search/', MitreSearchView.as_view(), name='mitre-search'),
+    path('api/mitre/tactics/', MitreTacticListView.as_view(), name='mitre-tactic-list'),
+    path('api/mitre/tactics/<uuid:pk>/', MitreTacticDetailView.as_view(), name='mitre-tactic-detail'),
+    path('api/mitre/techniques/', MitreTechniqueListView.as_view(), name='mitre-technique-list'),
+    path('api/mitre/techniques/<uuid:pk>/', MitreTechniqueDetailView.as_view(), name='mitre-technique-detail'),
+    path('api/mitre/mitigations/', MitreMitigationListView.as_view(), name='mitre-mitigation-list'),
+    path('api/mitre/mitigations/<uuid:pk>/', MitreMitigationDetailView.as_view(), name='mitre-mitigation-detail'),
+    path('api/mitre/groups/', MitreGroupListView.as_view(), name='mitre-group-list'),
+    path('api/mitre/groups/<uuid:pk>/', MitreGroupDetailView.as_view(), name='mitre-group-detail'),
+    path('api/mitre/software/', MitreSoftwareListView.as_view(), name='mitre-software-list'),
+    path('api/mitre/software/<uuid:pk>/', MitreSoftwareDetailView.as_view(), name='mitre-software-detail'),
 
 ]

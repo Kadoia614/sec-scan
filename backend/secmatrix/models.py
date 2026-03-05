@@ -13,6 +13,12 @@ from secmatrix.dbmodels.company import Company
 from secmatrix.dbmodels.company_member import CompanyMember
 from secmatrix.dbmodels.password_policy import PasswordPolicy
 from secmatrix.dbmodels.company_password_policy import CompanyPasswordPolicy
+from secmatrix.dbmodels.mitre_tactic import MitreTactic
+from secmatrix.dbmodels.mitre_technique import MitreTechnique
+from secmatrix.dbmodels.mitre_mitigation import MitreMitigation
+from secmatrix.dbmodels.mitre_group import MitreGroup
+from secmatrix.dbmodels.mitre_software import MitreSoftware
+from secmatrix.dbmodels.mitre_data_source import MitreDataSource, MitreDataComponent
 
 
 class UserManager(BaseUserManager):
