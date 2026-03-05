@@ -16,6 +16,27 @@ const formatCnpj = (value) => {
     .replace(/(\d{4})(\d)/, "$1-$2");
 };
 
+const validateCnpj = (value) => {
+  const digits = value.replace(/\D/g, "");
+  if (digits.length !== 14) return false;
+  if (/^(\d)\1{13}$/.test(digits)) return false;
+
+  const weights1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  const weights2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+
+  let total = 0;
+  for (let i = 0; i < 12; i++) total += parseInt(digits[i]) * weights1[i];
+  let rem = total % 11;
+  if (parseInt(digits[12]) !== (rem < 2 ? 0 : 11 - rem)) return false;
+
+  total = 0;
+  for (let i = 0; i < 13; i++) total += parseInt(digits[i]) * weights2[i];
+  rem = total % 11;
+  if (parseInt(digits[13]) !== (rem < 2 ? 0 : 11 - rem)) return false;
+
+  return true;
+};
+
 function Toggle({ checked, onChange, label, description }) {
   return (
     <div className="flex items-center justify-between rounded-lg border border-border p-4">
@@ -88,6 +109,12 @@ export default function CompanyForm() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+
+    if (!validateCnpj(cnpj)) {
+      setError("CNPJ inválido.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -216,29 +243,31 @@ export default function CompanyForm() {
 
       {/* Tab: Dados */}
       {activeTab === "dados" && (
-        <Card className="max-w-lg">
+        <Card>
           <CardContent className="pt-6">
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="company-name">Nome</Label>
-                <Input
-                  id="company-name"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Nome da empresa"
-                  required
-                  autoFocus
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="company-cnpj">CNPJ</Label>
-                <Input
-                  id="company-cnpj"
-                  value={cnpj}
-                  onChange={(e) => setCnpj(formatCnpj(e.target.value))}
-                  placeholder="00.000.000/0000-00"
-                  required
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="company-name">Nome</Label>
+                  <Input
+                    id="company-name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Nome da empresa"
+                    required
+                    autoFocus
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="company-cnpj">CNPJ</Label>
+                  <Input
+                    id="company-cnpj"
+                    value={cnpj}
+                    onChange={(e) => setCnpj(formatCnpj(e.target.value))}
+                    placeholder="00.000.000/0000-00"
+                    required
+                  />
+                </div>
               </div>
               {error && <p className="text-sm text-red-500">{error}</p>}
               <div className="flex justify-end gap-3 pt-2">

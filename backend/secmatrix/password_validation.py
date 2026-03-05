@@ -1,14 +1,22 @@
 import re
 
 
+def _parse_blacklist(raw):
+    return {w.strip().lower() for w in raw.split(',') if w.strip()}
+
+
 def get_effective_policy(user):
     """
     Return the effective password policy for a user.
-    Company policy takes precedence over system policy.
+    Company policy takes precedence over system policy for rules,
+    but blacklist words are always merged (system + company).
     Returns a dict with policy fields.
     """
     from secmatrix.dbmodels.password_policy import PasswordPolicy
     from secmatrix.dbmodels.company_password_policy import CompanyPasswordPolicy
+
+    sp = PasswordPolicy.get_active()
+    system_blacklist = _parse_blacklist(sp.blacklist_words)
 
     # Check if user belongs to a company with a custom policy
     membership = user.company_memberships.select_related('company__password_policy').first()
@@ -16,24 +24,24 @@ def get_effective_policy(user):
         try:
             cp = membership.company.password_policy
             if cp and cp.enabled:
+                merged_blacklist = system_blacklist | _parse_blacklist(cp.blacklist_words)
                 return {
                     'min_length': cp.min_length,
                     'require_uppercase': cp.require_uppercase,
                     'require_lowercase': cp.require_lowercase,
                     'require_special_char': cp.require_special_char,
-                    'blacklist_words': [w.strip().lower() for w in cp.blacklist_words.split(',') if w.strip()],
+                    'blacklist_words': sorted(merged_blacklist),
                 }
         except CompanyPasswordPolicy.DoesNotExist:
             pass
 
     # Fall back to system policy
-    sp = PasswordPolicy.get_active()
     return {
         'min_length': sp.min_length,
         'require_uppercase': sp.require_uppercase,
         'require_lowercase': sp.require_lowercase,
         'require_special_char': sp.require_special_char,
-        'blacklist_words': [w.strip().lower() for w in sp.blacklist_words.split(',') if w.strip()],
+        'blacklist_words': sorted(system_blacklist),
     }
 
 

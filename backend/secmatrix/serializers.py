@@ -45,6 +45,36 @@ class CompanySerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'cnpj', 'enabled', 'created', 'updated']
         read_only_fields = ['id', 'created', 'updated']
 
+    def validate_cnpj(self, value):
+        digits = ''.join(c for c in value if c.isdigit())
+
+        if len(digits) != 14:
+            raise serializers.ValidationError('CNPJ deve conter 14 dígitos.')
+
+        # Reject all-same-digit CNPJs (11.111.111/1111-11, etc.)
+        if len(set(digits)) == 1:
+            raise serializers.ValidationError('CNPJ inválido.')
+
+        # Validate check digits
+        weights_1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+        weights_2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+
+        total = sum(int(digits[i]) * weights_1[i] for i in range(12))
+        remainder = total % 11
+        check_1 = 0 if remainder < 2 else 11 - remainder
+
+        if int(digits[12]) != check_1:
+            raise serializers.ValidationError('CNPJ inválido.')
+
+        total = sum(int(digits[i]) * weights_2[i] for i in range(13))
+        remainder = total % 11
+        check_2 = 0 if remainder < 2 else 11 - remainder
+
+        if int(digits[13]) != check_2:
+            raise serializers.ValidationError('CNPJ inválido.')
+
+        return value
+
 
 class CompanyMemberSerializer(serializers.ModelSerializer):
     user_email = serializers.EmailField(source='user.email', read_only=True)
