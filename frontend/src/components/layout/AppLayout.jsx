@@ -151,7 +151,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
                 : "justify-start gap-3 px-4 py-2.5",
               isActive
                 ? "text-emerald-400 font-medium"
-                : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
+                : "text-gray-400 hover:text-white hover:bg-white/10"
             )}
           >
             <Icon size={18} />
@@ -178,8 +178,8 @@ export default function AppLayout({ darkMode, setDarkMode }) {
               ? "justify-center p-2.5"
               : "justify-between px-4 py-2.5",
             isActive
-              ? "text-foreground"
-              : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
+              ? "text-white"
+              : "text-gray-400 hover:text-white hover:bg-white/10"
           )}
         >
           <div className="flex items-center gap-3">
@@ -212,10 +212,10 @@ export default function AppLayout({ darkMode, setDarkMode }) {
               onMouseEnter={(e) => handleMenuHover(item.id, e)}
               onMouseLeave={handleMenuLeave}
             >
-              <div className="absolute left-0 top-3 -ml-1.5 w-3 h-3 bg-popover border-l border-t border-border rotate-[-45deg]" style={{ zIndex: 99999 }} />
-              <div className="bg-popover border border-border rounded-lg shadow-2xl py-2 ml-1">
-                <div className="px-3 py-2 border-b border-border">
-                  <span className="font-semibold text-sm">{item.label}</span>
+              <div className="absolute left-0 top-3 -ml-1.5 w-3 h-3 bg-[#1a1a2e] border-l border-t border-white/10 rotate-[-45deg]" style={{ zIndex: 99999 }} />
+              <div className="bg-[#1a1a2e] border border-white/10 rounded-lg shadow-2xl py-2 ml-1">
+                <div className="px-3 py-2 border-b border-white/10">
+                  <span className="font-semibold text-sm text-white">{item.label}</span>
                 </div>
                 {item.children.map((child) => {
                   const isChildActive = child.id === activeSubMenuId;
@@ -227,7 +227,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
                         "block px-4 py-2 text-sm transition-colors",
                         isChildActive
                           ? "text-emerald-400 bg-emerald-400/10 font-medium"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                          : "text-gray-400 hover:bg-white/10 hover:text-white"
                       )}
                       onClick={() => setHoveredMenu(null)}
                     >
@@ -252,7 +252,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
                     "block w-full pl-11 pr-4 py-2 text-sm transition-colors",
                     isChildActive
                       ? "text-emerald-400 font-medium"
-                      : "text-muted-foreground/70 hover:text-foreground hover:bg-white/5"
+                      : "text-gray-500 hover:text-white hover:bg-white/5"
                   )}
                 >
                   {child.label}
@@ -279,9 +279,9 @@ export default function AppLayout({ darkMode, setDarkMode }) {
 
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-background">
-      {/* Top Header */}
-      <header className="flex items-center justify-between bg-card border-b border-border z-50">
-        <div className="flex items-center justify-center px-4 py-3 border-r border-border w-52">
+      {/* Top Header — always dark */}
+      <header className="flex items-center justify-between bg-[#1a1a2e] border-b border-white/10 z-50">
+        <div className="flex items-center justify-center px-4 py-3 border-r border-white/10 w-52">
           <img
             src="/assets/stratasec_light.png"
             alt="StrataSec"
@@ -291,28 +291,28 @@ export default function AppLayout({ darkMode, setDarkMode }) {
 
         <div className="flex items-center gap-4 flex-1 justify-end px-6 py-3">
           {/* User info */}
-          <div className="text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">
+          <div className="text-sm text-gray-400">
+            <span className="font-medium text-white">
               {user?.first_name || user?.email}
             </span>
           </div>
 
-          <div className="h-6 w-px bg-border" />
+          <div className="h-6 w-px bg-white/10" />
 
           {/* Dark Mode Toggle */}
           <button
             onClick={() => setDarkMode(!darkMode)}
-            className="p-2 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="p-2 rounded-full text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
           >
             {darkMode ? <Sun size={20} /> : <Moon size={20} />}
           </button>
 
-          <div className="h-6 w-px bg-border" />
+          <div className="h-6 w-px bg-white/10" />
 
           {/* Logout */}
           <button
             onClick={logout}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-gray-400 hover:text-white hover:bg-white/10 transition-colors"
           >
             <LogOut size={16} />
             <span>Sair</span>
@@ -322,10 +322,10 @@ export default function AppLayout({ darkMode, setDarkMode }) {
 
       {/* Main container - Sidebar + Content */}
       <div className="flex flex-1 overflow-hidden">
-        {/* Sidebar */}
+        {/* Sidebar — always dark */}
         <aside
           className={cn(
-            "relative bg-card border-r border-border transition-all duration-300 ease-in-out flex-shrink-0",
+            "relative bg-[#16213e] border-r border-white/10 transition-all duration-300 ease-in-out flex-shrink-0",
             effectiveCollapsed ? "w-16" : "w-52"
           )}
         >
@@ -342,7 +342,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
             {/* Footer with collapse toggle */}
             <div
               className={cn(
-                "border-t border-border transition-all duration-300 flex items-end relative",
+                "border-t border-white/10 transition-all duration-300 flex items-end relative",
                 isSmallScreen ? "hidden" : "flex",
                 effectiveCollapsed
                   ? "p-2 justify-center min-h-[60px]"
@@ -350,9 +350,9 @@ export default function AppLayout({ darkMode, setDarkMode }) {
               )}
             >
               {!effectiveCollapsed && (
-                <div className="text-xs text-muted-foreground">
-                  <div className="text-[11px] font-medium">SecMatrix v1.0.0</div>
-                  <div className="text-[10px] text-muted-foreground/60">
+                <div className="text-xs text-gray-500">
+                  <div className="text-[11px] font-medium text-gray-400">SecMatrix v1.0.0</div>
+                  <div className="text-[10px] text-gray-600">
                     &copy; StrataSec 2026
                   </div>
                 </div>
@@ -363,8 +363,8 @@ export default function AppLayout({ darkMode, setDarkMode }) {
                 className={cn(
                   "flex items-center justify-center transition-all duration-200",
                   effectiveCollapsed
-                    ? "w-10 h-10 rounded-full bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 hover:border-primary/50 shadow-sm"
-                    : "absolute right-0 bottom-[10px] w-[35px] h-[45px] rounded-l-lg bg-muted/50 hover:bg-muted text-muted-foreground hover:text-foreground"
+                    ? "w-10 h-10 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:border-emerald-500/50 shadow-sm"
+                    : "absolute right-0 bottom-[10px] w-[35px] h-[45px] rounded-l-lg bg-white/5 hover:bg-white/10 text-gray-400 hover:text-white"
                 )}
               >
                 {effectiveCollapsed ? (
