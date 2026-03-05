@@ -13,17 +13,17 @@ function EmailStep({ email, setEmail, onSubmit, loading, error }) {
   return (
     <div className="animate-fade-in">
       <CardHeader className="text-center pb-2">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="text-2xl font-bold tracking-tight text-gray-900">
           Acessar o sistema
         </h1>
-        <p className="text-sm text-muted-foreground mt-2">
+        <p className="text-sm text-gray-500 mt-2">
           Entre com o e-mail cadastrado no sistema.
         </p>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="email">E-mail</Label>
+            <Label htmlFor="email" className="text-gray-700">E-mail</Label>
             <Input
               id="email"
               type="email"
@@ -34,6 +34,7 @@ function EmailStep({ email, setEmail, onSubmit, loading, error }) {
               required
               autoFocus
               autoComplete="email"
+              className="bg-white text-gray-900 border-gray-300 placeholder:text-gray-400"
             />
             {error && (
               <p className="text-xs text-red-500 mt-1">{error}</p>
@@ -45,12 +46,12 @@ function EmailStep({ email, setEmail, onSubmit, loading, error }) {
         </form>
       </CardContent>
       <CardFooter className="justify-center">
-        <p className="text-xs text-center text-muted-foreground leading-relaxed max-w-[280px]">
+        <p className="text-xs text-center text-gray-500 leading-relaxed max-w-[280px]">
           Caso não lembre seu e-mail cadastrado entre em contato
           através do nosso e-mail{" "}
           <a
             href="mailto:contato@stratasec.com.br"
-            className="text-primary hover:underline font-medium"
+            className="text-blue-600 hover:underline font-medium"
           >
             contato@stratasec.com.br
           </a>
@@ -122,10 +123,10 @@ function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
   return (
     <div className="animate-fade-in">
       <CardHeader className="text-center pb-2">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="text-2xl font-bold tracking-tight text-gray-900">
           Acessar o sistema
         </h1>
-        <p className="text-sm text-muted-foreground mt-2">
+        <p className="text-sm text-gray-500 mt-2">
           Digite o código de 6 dígitos enviado ao seu e-mail.
         </p>
       </CardHeader>
@@ -143,11 +144,11 @@ function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
                   value={code[index]}
                   onChange={(e) => handleChange(index, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(index, e)}
-                  className={`w-12 h-14 text-center text-xl font-semibold rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary ${
+                  className={`w-12 h-14 text-center text-xl font-semibold text-gray-900 rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
                     error
                       ? "border-red-400 bg-red-50"
                       : code[index]
-                      ? "border-primary/40 bg-white"
+                      ? "border-blue-400 bg-white"
                       : "border-gray-200 bg-gray-100"
                   }`}
                   autoComplete="one-time-code"
@@ -167,15 +168,15 @@ function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
         <button
           type="button"
           onClick={onBack}
-          className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+          className="text-sm text-gray-500 hover:text-gray-900 transition-colors"
         >
           ← Voltar
         </button>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-gray-500">
           Não recebeu o código?{" "}
           <button
             type="button"
-            className="text-primary hover:underline font-medium"
+            className="text-blue-600 hover:underline font-medium"
             onClick={onBack}
           >
             Reenviar
@@ -192,17 +193,17 @@ function PasswordStep({ password, setPassword, onSubmit, onBack, loading, error 
   return (
     <div className="animate-fade-in">
       <CardHeader className="text-center pb-2">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="text-2xl font-bold tracking-tight text-gray-900">
           Acessar o sistema
         </h1>
-        <p className="text-sm text-muted-foreground mt-2">
+        <p className="text-sm text-gray-500 mt-2">
           Informe a senha da sua conta para continuar.
         </p>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="password">Senha</Label>
+            <Label htmlFor="password" className="text-gray-700">Senha</Label>
             <div className="relative">
               <Input
                 id="password"
@@ -214,12 +215,12 @@ function PasswordStep({ password, setPassword, onSubmit, onBack, loading, error 
                 required
                 autoFocus
                 autoComplete="current-password"
-                className="pr-10"
+                className="pr-10 bg-white text-gray-900 border-gray-300 placeholder:text-gray-400"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-900 transition-colors"
                 tabIndex={-1}
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -236,7 +237,7 @@ function PasswordStep({ password, setPassword, onSubmit, onBack, loading, error 
         <button
           type="button"
           onClick={onBack}
-          className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+          className="text-sm text-gray-500 hover:text-gray-900 transition-colors"
         >
           ← Voltar
         </button>
@@ -296,17 +297,17 @@ function ChangePasswordStep({ tempToken, onSuccess }) {
   return (
     <div className="animate-fade-in">
       <CardHeader className="text-center pb-2">
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+        <h1 className="text-2xl font-bold tracking-tight text-gray-900">
           Alterar Senha
         </h1>
-        <p className="text-sm text-muted-foreground mt-2">
+        <p className="text-sm text-gray-500 mt-2">
           Sua senha precisa ser alterada antes de continuar.
         </p>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="new-password">Nova Senha</Label>
+            <Label htmlFor="new-password" className="text-gray-700">Nova Senha</Label>
             <div className="relative">
               <Input
                 id="new-password"
@@ -317,12 +318,12 @@ function ChangePasswordStep({ tempToken, onSuccess }) {
                 required
                 autoFocus
                 autoComplete="new-password"
-                className="pr-10"
+                className="pr-10 bg-white text-gray-900 border-gray-300 placeholder:text-gray-400"
               />
               <button
                 type="button"
                 onClick={() => setShowNew(!showNew)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-900 transition-colors"
                 tabIndex={-1}
               >
                 {showNew ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -331,7 +332,7 @@ function ChangePasswordStep({ tempToken, onSuccess }) {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="confirm-password">Confirmar Nova Senha</Label>
+            <Label htmlFor="confirm-password" className="text-gray-700">Confirmar Nova Senha</Label>
             <div className="relative">
               <Input
                 id="confirm-password"
@@ -341,12 +342,12 @@ function ChangePasswordStep({ tempToken, onSuccess }) {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
                 autoComplete="new-password"
-                className="pr-10"
+                className="pr-10 bg-white text-gray-900 border-gray-300 placeholder:text-gray-400"
               />
               <button
                 type="button"
                 onClick={() => setShowConfirm(!showConfirm)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-900 transition-colors"
                 tabIndex={-1}
               >
                 {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -362,9 +363,9 @@ function ChangePasswordStep({ tempToken, onSuccess }) {
                   {check.ok ? (
                     <Check className="h-3.5 w-3.5 text-emerald-500" />
                   ) : (
-                    <X className="h-3.5 w-3.5 text-muted-foreground/40" />
+                    <X className="h-3.5 w-3.5 text-gray-300" />
                   )}
-                  <span className={check.ok ? "text-emerald-500" : "text-muted-foreground"}>
+                  <span className={check.ok ? "text-emerald-500" : "text-gray-400"}>
                     {check.label}
                   </span>
                 </div>
