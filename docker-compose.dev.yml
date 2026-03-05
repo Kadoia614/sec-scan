@@ -35,11 +35,13 @@ services:
     volumes:
       - ./secmatrix_data:/app/data
       - ./backend:/app
+    env_file:
+      - .env
     environment:
       TZ: "America/Sao_Paulo"
       DEBUG: "True"
-      CORS_ORIGINS: "*"
       POSTGRES_URL: "postgresql://secmatrix:secmatrix@postgres:5432/secmatrix"
+      EMAIL_BACKEND: "django.core.mail.backends.console.EmailBackend"
     command: ["python", "manage.py", "runserver", "0.0.0.0:8001"]
     depends_on:
       postgres:

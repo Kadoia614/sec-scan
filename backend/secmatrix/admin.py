@@ -1,5 +1,9 @@
 import base64
 import io
+import logging
+import secrets
+import string
+from datetime import datetime
 
 import pyotp
 import qrcode
@@ -8,48 +12,104 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import ReadOnlyPasswordHashField
 from django.core.exceptions import ValidationError
+from django.core.mail import EmailMultiAlternatives
 from django.http import HttpResponse
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.html import format_html
 
 from .models import User
 
+logger = logging.getLogger(__name__)
 
-# Authentication
+
+def generate_random_password(length=20):
+    upper = string.ascii_uppercase
+    lower = string.ascii_lowercase
+    digits = string.digits
+    symbols = "!@#$%&*+-_=?"
+    # Guarantee at least one of each category
+    password = [
+        secrets.choice(upper),
+        secrets.choice(lower),
+        secrets.choice(digits),
+        secrets.choice(symbols),
+    ]
+    all_chars = upper + lower + digits + symbols
+    password += [secrets.choice(all_chars) for _ in range(length - 4)]
+    # Shuffle to avoid predictable positions
+    result = list(password)
+    secrets.SystemRandom().shuffle(result)
+    return ''.join(result)
+
+
+def generate_mfa_qrcode_png(user):
+    issuer = user._meta.app_config.verbose_name
+    totp = pyotp.TOTP(user.otp_key)
+    uri = totp.provisioning_uri(name=user.email, issuer_name=issuer)
+    img = qrcode.make(uri, box_size=8, border=2)
+    buf = io.BytesIO()
+    img.save(buf, format='PNG')
+    buf.seek(0)
+    return buf.getvalue()
+
+
+def send_new_user_email(user, plain_password):
+    issuer = user._meta.app_config.verbose_name
+    qr_png = generate_mfa_qrcode_png(user)
+
+    context = {
+        'issuer': issuer,
+        'user_name': user.first_name or user.email,
+        'email': user.email,
+        'password': plain_password,
+        'otp_key': user.otp_key,
+        'year': datetime.now().year,
+    }
+
+    html_body = render_to_string('new_user.html', context)
+    text_body = (
+        f"Bem-vindo ao {issuer}!\n\n"
+        f"E-mail: {user.email}\n"
+        f"Senha: {plain_password}\n"
+        f"Chave MFA: {user.otp_key}\n"
+    )
+
+    msg = EmailMultiAlternatives(
+        subject=f'Bem-vindo ao {issuer} - Suas credenciais de acesso',
+        body=text_body,
+        to=[user.email],
+    )
+    msg.attach_alternative(html_body, 'text/html')
+    msg.attach('mfa_qrcode.png', qr_png, 'image/png')
+    msg.mixed_subtype = 'related'
+
+    # Inline image for the HTML template (cid:mfa_qrcode)
+    from email.mime.image import MIMEImage
+    mime_img = MIMEImage(qr_png, _subtype='png')
+    mime_img.add_header('Content-ID', '<mfa_qrcode>')
+    mime_img.add_header('Content-Disposition', 'inline', filename='mfa_qrcode.png')
+    msg.attach(mime_img)
+
+    try:
+        msg.send()
+        logger.info(f"Welcome email sent to {user.email}")
+    except Exception:
+        logger.exception(f"Failed to send welcome email to {user.email}")
+
+
+# Forms
 
 class UserCreationForm(forms.ModelForm):
-    """A form for creating new users. Includes all the required
-    fields, plus a repeated password."""
-    password1 = forms.CharField(label='Password', widget=forms.PasswordInput)
-    password2 = forms.CharField(label='Password confirmation', widget=forms.PasswordInput)
+    """Form for creating new users with auto-generated password."""
 
     class Meta:
         model = User
-        fields = ('email',)
+        fields = ('first_name', 'last_name', 'email', 'mobile_phone')
         USERNAME_FIELD = 'email'
-
-    def clean_password2(self):
-        # Check that the two password entries match
-        password1 = self.cleaned_data.get("password1")
-        password2 = self.cleaned_data.get("password2")
-        if password1 and password2 and password1 != password2:
-            raise ValidationError("Passwords don't match")
-        return password2
-
-    def save(self, commit=True):
-        # Save the provided password in hashed format
-        user = super().save(commit=False)
-        user.set_password(self.cleaned_data["password1"])
-        if commit:
-            user.save()
-        return user
 
 
 class UserChangeForm(forms.ModelForm):
-    """A form for updating users. Includes all the fields on
-    the user, but replaces the password field with admin's
-    disabled password hash display field.
-    """
     password = ReadOnlyPasswordHashField()
 
     class Meta:
@@ -58,13 +118,9 @@ class UserChangeForm(forms.ModelForm):
 
 
 class UserAdmin(BaseUserAdmin):
-    # The forms to add and change user instances
     form = UserChangeForm
     add_form = UserCreationForm
 
-    # The fields to be used in displaying the User model.
-    # These override the definitions on the base UserAdmin
-    # that reference specific fields on auth.User.
     list_display = (
         'email', 'first_name', 'last_name', 'is_admin', 'mfa_qrcode_link')
     list_filter = ('is_admin',)
@@ -72,17 +128,25 @@ class UserAdmin(BaseUserAdmin):
         (None, {'fields': ('first_name', 'last_name', 'email')}),
         ('Permissions', {'fields': ('is_admin',)}),
     )
-    # add_fieldsets is not a standard ModelAdmin attribute. UserAdmin
-    # overrides get_fieldsets to use this attribute when creating a user.
     add_fieldsets = (
         (None, {
             'classes': ('wide',),
-            'fields': ('first_name', 'last_name', 'email', 'mobile_phone', 'password1', 'password2'),
+            'fields': ('first_name', 'last_name', 'email', 'mobile_phone'),
         }),
     )
     search_fields = ('first_name', 'last_name', 'email')
     ordering = ('first_name', 'last_name', 'email',)
     filter_horizontal = ()
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            # New user: generate random password and send welcome email
+            plain_password = generate_random_password()
+            obj.set_password(plain_password)
+            obj.save()
+            send_new_user_email(obj, plain_password)
+        else:
+            obj.save()
 
     @admin.display(description='MFA QR Code')
     def mfa_qrcode_link(self, obj):
@@ -109,14 +173,8 @@ class UserAdmin(BaseUserAdmin):
             return HttpResponse('User not found', status=404)
 
         issuer = user._meta.app_config.verbose_name
-        totp = pyotp.TOTP(user.otp_key)
-        uri = totp.provisioning_uri(name=user.email, issuer_name=issuer)
-
-        img = qrcode.make(uri, box_size=8, border=2)
-        buf = io.BytesIO()
-        img.save(buf, format='PNG')
-        buf.seek(0)
-        img_b64 = base64.b64encode(buf.read()).decode()
+        qr_png = generate_mfa_qrcode_png(user)
+        img_b64 = base64.b64encode(qr_png).decode()
 
         html = f"""<!DOCTYPE html>
 <html>

@@ -28,10 +28,11 @@ services:
       - "proxy.local:host-gateway"
     volumes:
       - ./secmatrix_data:/app/data
+    env_file:
+      - .env
     environment:
       TZ: "America/Sao_Paulo"
       DEBUG: "False"
-      CORS_ORIGINS: "*"
       POSTGRES_URL: "postgresql://secmatrix:secmatrix@postgres:5432/secmatrix"
     command:
       - uwsgi
