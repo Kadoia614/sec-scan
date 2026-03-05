@@ -12,6 +12,7 @@ from secmatrix.views.password_policy import (
 )
 from secmatrix.views.user import (
     UserListCreateView, UserDetailView, UserToggleActiveView,
+    UserResetPasswordView,
 )
 
 
@@ -41,6 +42,7 @@ urlpatterns = [
     path('api/users/', UserListCreateView.as_view(), name='user-list'),
     path('api/users/<uuid:pk>/', UserDetailView.as_view(), name='user-detail'),
     path('api/users/<uuid:pk>/toggle-active/', UserToggleActiveView.as_view(), name='user-toggle-active'),
+    path('api/users/<uuid:pk>/reset-password/', UserResetPasswordView.as_view(), name='user-reset-password'),
 
     # Password Policy
     path('api/password-policy/', SystemPasswordPolicyView.as_view(), name='password-policy'),

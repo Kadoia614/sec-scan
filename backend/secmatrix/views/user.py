@@ -3,7 +3,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+import pyotp
+
 from secmatrix.decorators import require_scope
+from secmatrix.mail import generate_random_password, send_new_user_email, send_password_reset_email
 from secmatrix.models import User, CompanyMember
 from secmatrix.serializers import UserManagementSerializer, UserCreateSerializer
 
@@ -71,15 +74,18 @@ class UserListCreateView(UserBaseView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
+        plain_password = generate_random_password()
         user = User.objects.create_user(
             email=data['email'],
-            password=data['password'],
+            password=plain_password,
         )
         user.first_name = data.get('first_name', '')
         user.last_name = data.get('last_name', '')
         user.is_admin = is_admin_flag
         user.change_password_next_login = True
         user.save()
+
+        send_new_user_email(user, plain_password)
 
         # Link user to company
         company_id = data.get('company_id')
@@ -226,3 +232,40 @@ class UserToggleActiveView(UserBaseView):
 
         serializer = UserManagementSerializer(target)
         return Response(serializer.data)
+
+
+class UserResetPasswordView(UserBaseView):
+
+    @require_scope(required_scope='auth')
+    def post(self, request, pk):
+        if not self._can_manage(request.user):
+            return Response(
+                {'detail': 'Acesso negado.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        try:
+            target = User.objects.get(pk=pk)
+        except User.DoesNotExist:
+            return Response(
+                {'detail': 'Usuário não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        managed = self._get_managed_users(request.user)
+        if not managed.filter(pk=pk).exists():
+            return Response(
+                {'detail': 'Acesso negado.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        # Generate new password and reset MFA
+        plain_password = generate_random_password()
+        target.set_password(plain_password)
+        target.otp_key = pyotp.random_base32()
+        target.change_password_next_login = True
+        target.save()
+
+        send_password_reset_email(target, plain_password)
+
+        return Response({'detail': 'Senha redefinida e e-mail enviado com sucesso.'})

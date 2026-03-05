@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, KeyRound } from "lucide-react";
 import { Card, CardContent } from "components/ui/card";
 import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
@@ -34,6 +34,45 @@ function Toggle({ checked, onChange, label, description }) {
   );
 }
 
+function ConfirmModal({ icon: Icon, iconBg, iconColor, title, message, confirmLabel, confirmVariant, onClose, onConfirm }) {
+  const [loading, setLoading] = useState(false);
+
+  const handleConfirm = async () => {
+    setLoading(true);
+    try {
+      await onConfirm();
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+      <div className="bg-card rounded-2xl shadow-xl w-full max-w-sm mx-4 animate-fade-in border border-border">
+        <div className="p-6 text-center">
+          <div className={`mx-auto w-12 h-12 rounded-full ${iconBg} flex items-center justify-center mb-4`}>
+            <Icon className={`h-5 w-5 ${iconColor}`} />
+          </div>
+          <h2 className="text-lg font-semibold mb-2">{title}</h2>
+          <p className="text-sm text-muted-foreground mb-6">{message}</p>
+          <div className="flex justify-center gap-3">
+            <Button variant="outline" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button
+              variant={confirmVariant || "default"}
+              onClick={handleConfirm}
+              loading={loading}
+            >
+              {confirmLabel}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function UserForm() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -43,7 +82,6 @@ export default function UserForm() {
   const [email, setEmail] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
-  const [password, setPassword] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
   const [companyId, setCompanyId] = useState("");
   const [isCompanyAdmin, setIsCompanyAdmin] = useState(false);
@@ -51,6 +89,8 @@ export default function UserForm() {
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(isEditing);
   const [error, setError] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
 
   useEffect(() => {
     const promises = [];
@@ -81,6 +121,7 @@ export default function UserForm() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setSuccessMsg("");
     setLoading(true);
 
     try {
@@ -93,7 +134,6 @@ export default function UserForm() {
       } else {
         const data = {
           email,
-          password,
           first_name: firstName,
           last_name: lastName,
           is_admin: isAdmin,
@@ -108,13 +148,34 @@ export default function UserForm() {
     } catch (err) {
       const detail = err.response?.data;
       if (typeof detail === "object") {
-        const messages = Object.values(detail).flat().join(" ");
+        const messages = Object.entries(detail)
+          .map(([key, val]) => {
+            const msgs = Array.isArray(val) ? val.join(", ") : val;
+            if (key === "detail" || key === "non_field_errors") return msgs;
+            return `${key}: ${msgs}`;
+          })
+          .join(" | ");
         setError(messages);
       } else {
         setError("Erro ao salvar usuário.");
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    setError("");
+    setSuccessMsg("");
+    try {
+      const res = await api.post(`/api/users/${id}/reset-password/`);
+      setSuccessMsg(res.data.detail || "Senha redefinida com sucesso.");
+      setShowResetConfirm(false);
+      setTimeout(() => setSuccessMsg(""), 5000);
+    } catch (err) {
+      setShowResetConfirm(false);
+      const detail = err.response?.data?.detail;
+      setError(detail || "Erro ao redefinir senha.");
     }
   };
 
@@ -136,14 +197,39 @@ export default function UserForm() {
         Voltar para Usuários
       </button>
 
-      <h1 className="text-2xl font-bold tracking-tight mb-1">
-        {isEditing ? "Editar Usuário" : "Novo Usuário"}
-      </h1>
-      <p className="text-sm text-muted-foreground mb-6">
-        {isEditing
-          ? "Altere os dados do usuário."
-          : "Preencha os dados para cadastrar um novo usuário."}
-      </p>
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight mb-1">
+            {isEditing ? "Editar Usuário" : "Novo Usuário"}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {isEditing
+              ? "Altere os dados do usuário."
+              : "Preencha os dados para cadastrar um novo usuário. A senha será gerada automaticamente e enviada por e-mail."}
+          </p>
+        </div>
+        {isEditing && (
+          <Button
+            variant="outline"
+            onClick={() => setShowResetConfirm(true)}
+          >
+            <KeyRound className="h-4 w-4 mr-2" />
+            Resetar Senha
+          </Button>
+        )}
+      </div>
+
+      {successMsg && (
+        <div className="rounded-lg p-3 text-sm mb-4 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
+          {successMsg}
+        </div>
+      )}
+
+      {error && (
+        <div className="rounded-lg p-3 text-sm mb-4 bg-red-500/10 border border-red-500/30 text-red-400">
+          {error}
+        </div>
+      )}
 
       <Card>
         <CardContent className="pt-6">
@@ -181,25 +267,12 @@ export default function UserForm() {
                 required
                 disabled={isEditing}
               />
-            </div>
-
-            {!isEditing && (
-              <div className="space-y-2">
-                <Label htmlFor="user-password">Senha</Label>
-                <Input
-                  id="user-password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Mínimo 8 caracteres"
-                  required
-                  minLength={8}
-                />
+              {!isEditing && (
                 <p className="text-xs text-muted-foreground">
-                  O usuário será solicitado a alterar a senha no primeiro login.
+                  A senha e o QR Code MFA serão enviados para este e-mail.
                 </p>
-              </div>
-            )}
+              )}
+            </div>
 
             {currentUser?.is_admin && (
               <Toggle
@@ -240,8 +313,6 @@ export default function UserForm() {
               </>
             )}
 
-            {error && <p className="text-sm text-red-500">{error}</p>}
-
             <div className="flex justify-end gap-3 pt-2">
               <Button
                 type="button"
@@ -257,6 +328,24 @@ export default function UserForm() {
           </form>
         </CardContent>
       </Card>
+
+      {showResetConfirm && (
+        <ConfirmModal
+          icon={KeyRound}
+          iconBg="bg-amber-100 dark:bg-amber-900/30"
+          iconColor="text-amber-600 dark:text-amber-400"
+          title="Resetar senha?"
+          message={
+            <>
+              Uma nova senha e um novo QR Code MFA serão gerados para <strong>{email}</strong> e enviados por e-mail. O usuário precisará trocar a senha no próximo login.
+            </>
+          }
+          confirmLabel="Resetar"
+          confirmVariant="destructive"
+          onClose={() => setShowResetConfirm(false)}
+          onConfirm={handleResetPassword}
+        />
+      )}
     </div>
   );
 }

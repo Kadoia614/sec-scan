@@ -131,7 +131,6 @@ class UserManagementSerializer(serializers.Serializer):
 
 class UserCreateSerializer(serializers.Serializer):
     email = serializers.EmailField()
-    password = serializers.CharField(min_length=8)
     first_name = serializers.CharField(required=False, default='')
     last_name = serializers.CharField(required=False, default='')
     is_admin = serializers.BooleanField(required=False, default=False)

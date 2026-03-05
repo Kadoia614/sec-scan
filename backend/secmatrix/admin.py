@@ -1,101 +1,21 @@
 import base64
-import io
 import logging
-import secrets
-import string
-from datetime import datetime
 
 import pyotp
-import qrcode
 from django import forms
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import ReadOnlyPasswordHashField
-from django.core.exceptions import ValidationError
-from django.core.mail import EmailMultiAlternatives
 from django.http import HttpResponse
-from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.html import format_html
 
 from .models import User, Company, CompanyMember, PasswordPolicy, CompanyPasswordPolicy
+from .mail import (
+    generate_random_password, generate_mfa_qrcode_png, send_new_user_email,
+)
 
 logger = logging.getLogger(__name__)
-
-
-def generate_random_password(length=20):
-    upper = string.ascii_uppercase
-    lower = string.ascii_lowercase
-    digits = string.digits
-    symbols = "!@#$%&*+-_=?"
-    # Guarantee at least one of each category
-    password = [
-        secrets.choice(upper),
-        secrets.choice(lower),
-        secrets.choice(digits),
-        secrets.choice(symbols),
-    ]
-    all_chars = upper + lower + digits + symbols
-    password += [secrets.choice(all_chars) for _ in range(length - 4)]
-    # Shuffle to avoid predictable positions
-    result = list(password)
-    secrets.SystemRandom().shuffle(result)
-    return ''.join(result)
-
-
-def generate_mfa_qrcode_png(user):
-    issuer = user._meta.app_config.verbose_name
-    totp = pyotp.TOTP(user.otp_key)
-    uri = totp.provisioning_uri(name=user.email, issuer_name=issuer)
-    img = qrcode.make(uri, box_size=8, border=2)
-    buf = io.BytesIO()
-    img.save(buf, format='PNG')
-    buf.seek(0)
-    return buf.getvalue()
-
-
-def send_new_user_email(user, plain_password):
-    issuer = user._meta.app_config.verbose_name
-    qr_png = generate_mfa_qrcode_png(user)
-
-    context = {
-        'issuer': issuer,
-        'user_name': user.first_name or user.email,
-        'email': user.email,
-        'password': plain_password,
-        'otp_key': user.otp_key,
-        'year': datetime.now().year,
-    }
-
-    html_body = render_to_string('new_user.html', context)
-    text_body = (
-        f"Bem-vindo ao {issuer}!\n\n"
-        f"E-mail: {user.email}\n"
-        f"Senha: {plain_password}\n"
-        f"Chave MFA: {user.otp_key}\n"
-    )
-
-    msg = EmailMultiAlternatives(
-        subject=f'Bem-vindo ao {issuer} - Suas credenciais de acesso',
-        body=text_body,
-        to=[user.email],
-    )
-    msg.attach_alternative(html_body, 'text/html')
-    msg.attach('mfa_qrcode.png', qr_png, 'image/png')
-    msg.mixed_subtype = 'related'
-
-    # Inline image for the HTML template (cid:mfa_qrcode)
-    from email.mime.image import MIMEImage
-    mime_img = MIMEImage(qr_png, _subtype='png')
-    mime_img.add_header('Content-ID', '<mfa_qrcode>')
-    mime_img.add_header('Content-Disposition', 'inline', filename='mfa_qrcode.png')
-    msg.attach(mime_img)
-
-    try:
-        msg.send()
-        logger.info(f"Welcome email sent to {user.email}")
-    except Exception:
-        logger.exception(f"Failed to send welcome email to {user.email}")
 
 
 # Forms
