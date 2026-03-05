@@ -507,7 +507,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#f5f5f7] px-4 py-8">
+    <div className="min-h-screen flex items-center justify-center bg-[#f5f5f7] px-4 py-8 login-page">
       <div className="w-full max-w-[420px]">
         <Card className="shadow-lg border-0 bg-white rounded-2xl">
           {mustChangePassword ? (
