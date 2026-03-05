@@ -6,6 +6,8 @@ import {
   Shield,
   Building2,
   Settings,
+  Users,
+  UserPlus,
   Moon,
   Sun,
   ChevronLeft,
@@ -23,6 +25,16 @@ const menuStructure = [
     icon: LayoutDashboard,
     label: "Dashboard",
     children: null,
+  },
+  {
+    id: "users",
+    icon: Users,
+    label: "Usuários",
+    requireUserAdmin: true,
+    children: [
+      { id: "users-list", path: "/users", label: "Usuários", icon: Users },
+      { id: "users-new", path: "/users/new", label: "Adicionar Usuário", icon: UserPlus },
+    ],
   },
   {
     id: "admin",
@@ -119,6 +131,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
 
   const renderMenuItem = (item) => {
     if (item.adminOnly && !user?.is_admin) return null;
+    if (item.requireUserAdmin && !user?.is_admin && !user?.is_company_admin) return null;
 
     const Icon = item.icon;
     const hasChildren = item.children && item.children.length > 0;

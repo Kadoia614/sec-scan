@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from secmatrix.models import Company, CompanyMember
+from secmatrix.models import Company, CompanyMember, User
 from secmatrix.dbmodels.password_policy import PasswordPolicy
 from secmatrix.dbmodels.company_password_policy import CompanyPasswordPolicy
 
@@ -33,6 +33,7 @@ class ChangePasswordSerializer(serializers.Serializer):
 
 
 class UserSerializer(serializers.Serializer):
+    user_id = serializers.UUIDField(read_only=True)
     email = serializers.EmailField()
     first_name = serializers.CharField()
     last_name = serializers.CharField()
@@ -100,3 +101,44 @@ class CompanyPasswordPolicySerializer(serializers.ModelSerializer):
         fields = ['id', 'company', 'min_length', 'require_uppercase', 'require_lowercase',
                   'require_special_char', 'blacklist_words']
         read_only_fields = ['id', 'company']
+
+
+class UserManagementSerializer(serializers.Serializer):
+    user_id = serializers.UUIDField(read_only=True)
+    email = serializers.EmailField(read_only=True)
+    first_name = serializers.CharField(read_only=True)
+    last_name = serializers.CharField(read_only=True)
+    is_admin = serializers.BooleanField(read_only=True)
+    is_active = serializers.BooleanField(read_only=True)
+    is_company_admin = serializers.SerializerMethodField()
+    companies = serializers.SerializerMethodField()
+
+    def get_is_company_admin(self, obj):
+        return obj.company_memberships.filter(is_admin=True).exists()
+
+    def get_companies(self, obj):
+        memberships = obj.company_memberships.select_related('company').all()
+        return [
+            {
+                'id': str(m.company.id),
+                'name': m.company.name,
+                'is_admin': m.is_admin,
+            }
+            for m in memberships
+            if m.company.enabled
+        ]
+
+
+class UserCreateSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(min_length=8)
+    first_name = serializers.CharField(required=False, default='')
+    last_name = serializers.CharField(required=False, default='')
+    is_admin = serializers.BooleanField(required=False, default=False)
+    company_id = serializers.UUIDField(required=False, allow_null=True)
+    is_company_admin = serializers.BooleanField(required=False, default=False)
+
+    def validate_email(self, value):
+        if User.objects.filter(email=value).exists():
+            raise serializers.ValidationError('Este e-mail já está cadastrado.')
+        return value

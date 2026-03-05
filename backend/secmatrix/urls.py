@@ -10,6 +10,9 @@ from secmatrix.views.me import MeView
 from secmatrix.views.password_policy import (
     SystemPasswordPolicyView, CompanyPasswordPolicyView,
 )
+from secmatrix.views.user import (
+    UserListCreateView, UserDetailView, UserToggleActiveView,
+)
 
 
 app_name = 'secmatrix'
@@ -33,6 +36,11 @@ urlpatterns = [
     # Company CRUD
     path('api/companies/', CompanyListCreateView.as_view(), name='company-list'),
     path('api/companies/<uuid:pk>/', CompanyDetailView.as_view(), name='company-detail'),
+
+    # Users
+    path('api/users/', UserListCreateView.as_view(), name='user-list'),
+    path('api/users/<uuid:pk>/', UserDetailView.as_view(), name='user-detail'),
+    path('api/users/<uuid:pk>/toggle-active/', UserToggleActiveView.as_view(), name='user-toggle-active'),
 
     # Password Policy
     path('api/password-policy/', SystemPasswordPolicyView.as_view(), name='password-policy'),
