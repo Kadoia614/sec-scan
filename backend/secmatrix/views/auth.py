@@ -2,6 +2,7 @@ import time
 
 import pyotp
 from django.conf import settings
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -20,9 +21,16 @@ MAX_PASSWORD_ATTEMPTS = 5
 LOCKOUT_SECONDS = 15 * 60  # 15 minutes
 
 
+class CsrfExemptSessionAuth(SessionAuthentication):
+    """SessionAuthentication without CSRF enforcement (login flow only)."""
+
+    def enforce_csrf(self, request):
+        return
+
+
 class EmailStepView(APIView):
     permission_classes = [AllowAny]
-    authentication_classes = []
+    authentication_classes = [CsrfExemptSessionAuth]
 
     def post(self, request):
         serializer = EmailStepSerializer(data=request.data)
@@ -49,7 +57,7 @@ class EmailStepView(APIView):
 
 class MfaStepView(APIView):
     permission_classes = [AllowAny]
-    authentication_classes = []
+    authentication_classes = [CsrfExemptSessionAuth]
 
     def post(self, request):
         email = request.session.get('login_email')
@@ -85,7 +93,7 @@ class MfaStepView(APIView):
 
 class PasswordStepView(APIView):
     permission_classes = [AllowAny]
-    authentication_classes = []
+    authentication_classes = [CsrfExemptSessionAuth]
 
     def post(self, request):
         email = request.session.get('login_email')
@@ -138,11 +146,8 @@ class PasswordStepView(APIView):
                 status=400,
             )
 
-        # Successful login - clear auth state
-        request.session.pop('login_email', None)
-        request.session.pop('mfa_verified', None)
-        request.session.pop('password_attempts', None)
-        request.session.pop('lockout_until', None)
+        # Successful login - clear session state, issue JWE token
+        request.session.flush()
 
         return Response({
             'user': {

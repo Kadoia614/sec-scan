@@ -29,6 +29,7 @@
       "react-app"
     ]
   },
+  "proxy": "http://backend:8001",
   "browserslist": {
     "production": [
       ">0.2%",

@@ -61,12 +61,24 @@ function EmailStep({ email, setEmail, onSubmit, loading, error }) {
 
 function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
   const inputRefs = useRef([]);
+  const autoSubmitRef = useRef(false);
 
   useEffect(() => {
     if (inputRefs.current[0]) {
       inputRefs.current[0].focus();
     }
   }, []);
+
+  // Auto-submit when all 6 digits are filled
+  useEffect(() => {
+    if (code.every((d) => d !== "") && !autoSubmitRef.current && !loading) {
+      autoSubmitRef.current = true;
+      onSubmit(code.join(""));
+    }
+    if (code.some((d) => d === "")) {
+      autoSubmitRef.current = false;
+    }
+  }, [code, onSubmit, loading]);
 
   const handleChange = useCallback(
     (index, value) => {
@@ -282,9 +294,15 @@ export default function Login() {
     if (step === 1) setStep(2);
   };
 
-  const handleMfaSubmit = async (e) => {
-    e.preventDefault();
-    const codeString = mfaCode.join("");
+  const handleMfaSubmit = async (codeOrEvent) => {
+    // Accept either a code string (auto-submit) or a form event
+    let codeString;
+    if (typeof codeOrEvent === "string") {
+      codeString = codeOrEvent;
+    } else {
+      codeOrEvent.preventDefault();
+      codeString = mfaCode.join("");
+    }
 
     if (codeString.length !== 6) {
       setError("Digite o código completo de 6 dígitos.");

@@ -19,9 +19,8 @@ def _get_key():
 
 
 def create_token(user):
-    """Create an encrypted JWE token for the given user."""
+    """Create an encrypted JWE auth token for the given user."""
     now = time.time()
-
     payload = {
         'jti': str(uuid.uuid4()),
         'sub': str(user.pk),
@@ -32,7 +31,6 @@ def create_token(user):
         'iat': int(now),
         'exp': int(now + TOKEN_LIFETIME),
     }
-
     token = jwe.JWE(
         plaintext=json.dumps(payload).encode('utf-8'),
         protected={
@@ -45,7 +43,7 @@ def create_token(user):
 
 
 def decode_token(token_str):
-    """Decrypt and validate a JWE token. Returns the payload dict."""
+    """Decrypt and validate a JWE auth token. Returns the payload dict."""
     try:
         token = jwe.JWE()
         token.deserialize(token_str, key=_get_key())
