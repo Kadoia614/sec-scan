@@ -29,7 +29,7 @@ config.ini
 *.iws /out/
 
 # Backend static files
-backend/secmatrix/static/**
+backend/secmatrix/static/
 
 # Python #
 __pycache__/
