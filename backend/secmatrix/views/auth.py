@@ -214,6 +214,7 @@ class TokenRefreshView(APIView):
     """Authenticated endpoint: exchange current valid token for a fresh one."""
     permission_classes = [IsAuthenticated]
 
+    @require_scope(required_scope='auth')
     def post(self, request):
         return Response({
             'token': create_token(request.user),

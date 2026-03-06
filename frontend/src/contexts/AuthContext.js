@@ -4,8 +4,8 @@ import api, { setToken, clearToken, getToken } from "lib/api";
 
 const AuthContext = createContext(null);
 
-// Renew token every 15 minutes (token lasts 20 min)
-const RENEW_INTERVAL_MS = 15 * 60 * 1000;
+// Renew token every 10 minutes (token lasts 20 min — extra buffer for throttled tabs)
+const RENEW_INTERVAL_MS = 10 * 60 * 1000;
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -32,8 +32,9 @@ export function AuthProvider({ children }) {
       stopRenewal();
       clearToken();
       setUser(null);
+      navigate("/login");
     }
-  }, [stopRenewal]);
+  }, [stopRenewal, navigate]);
 
   const startRenewal = useCallback(() => {
     stopRenewal();
@@ -62,6 +63,17 @@ export function AuthProvider({ children }) {
     fetchUser();
     return stopRenewal;
   }, [fetchUser, stopRenewal]);
+
+  // Renew token immediately when the tab becomes visible again (handles sleep/inactive)
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible" && getToken()) {
+        renewToken();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => document.removeEventListener("visibilitychange", handleVisibility);
+  }, [renewToken]);
 
   const loginUser = useCallback(async (userData, newToken) => {
     setToken(newToken);

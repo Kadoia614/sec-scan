@@ -32,17 +32,59 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Response interceptor — on 401, clear token and redirect to login
+// Response interceptor — on 401, try refreshing the token once before redirecting
+let isRefreshing = false;
+let refreshSubscribers = [];
+
+function onTokenRefreshed(newToken) {
+  refreshSubscribers.forEach((cb) => cb(newToken));
+  refreshSubscribers = [];
+}
+
+function addRefreshSubscriber(cb) {
+  refreshSubscribers.push(cb);
+}
+
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
+  async (error) => {
+    const originalRequest = error.config;
+
     if (
       error.response?.status === 401 &&
-      !error.config.url?.includes("/api/auth/")
+      !originalRequest.url?.includes("/api/auth/") &&
+      !originalRequest._retry
     ) {
-      clearToken();
-      window.location.href = "/login";
+      if (isRefreshing) {
+        // Another request is already refreshing — queue this one
+        return new Promise((resolve) => {
+          addRefreshSubscriber((newToken) => {
+            originalRequest.headers["Authorization"] = `Bearer ${newToken}`;
+            resolve(api(originalRequest));
+          });
+        });
+      }
+
+      originalRequest._retry = true;
+      isRefreshing = true;
+
+      try {
+        const res = await api.post("/api/auth/refresh/");
+        const newToken = res.data?.token;
+        if (newToken) {
+          setToken(newToken);
+          onTokenRefreshed(newToken);
+          originalRequest.headers["Authorization"] = `Bearer ${newToken}`;
+          return api(originalRequest);
+        }
+      } catch {
+        clearToken();
+        window.location.href = "/login";
+      } finally {
+        isRefreshing = false;
+      }
     }
+
     return Promise.reject(error);
   }
 );
