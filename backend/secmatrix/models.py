@@ -21,6 +21,8 @@ from secmatrix.dbmodels.mitre_software import MitreSoftware
 from secmatrix.dbmodels.mitre_data_source import MitreDataSource, MitreDataComponent
 from secmatrix.dbmodels.pentest import Pentest
 from secmatrix.dbmodels.pentest_member import PentestMember
+from secmatrix.dbmodels.activity import Activity
+from secmatrix.dbmodels.activity_evidence import ActivityEvidence
 
 
 class UserManager(BaseUserManager):

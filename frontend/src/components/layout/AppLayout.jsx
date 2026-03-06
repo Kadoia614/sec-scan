@@ -302,7 +302,10 @@ export default function AppLayout({ darkMode, setDarkMode }) {
     <div className="flex flex-col h-screen overflow-hidden bg-background">
       {/* Top Header — always dark */}
       <header className="flex items-center justify-between bg-[#1f1f1f] border-b border-[#333] z-50">
-        <div className="flex items-center justify-center px-4 py-3 border-r border-[#333] w-52">
+        <div className={cn(
+          "flex items-center justify-center px-4 py-3 border-r border-[#333] transition-all duration-300",
+          isPentestContext ? "w-72" : effectiveCollapsed ? "w-16" : "w-52"
+        )}>
           <img
             src="/assets/stratasec_light.png"
             alt="StrataSec"

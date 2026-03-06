@@ -1,0 +1,49 @@
+from django.db import models
+
+from secmatrix.dbmodels.base import Base
+
+
+class Activity(Base):
+    STATUS_CHOICES = [
+        ('running', 'Em execucao'),
+        ('finished', 'Finalizado'),
+        ('success', 'Executado com sucesso'),
+        ('failure', 'Executado sem sucesso'),
+        ('caveat', 'Executado com ressalvas'),
+    ]
+
+    pentest = models.ForeignKey(
+        'secmatrix.Pentest',
+        on_delete=models.CASCADE,
+        related_name='activities',
+    )
+    technique = models.ForeignKey(
+        'secmatrix.MitreTechnique',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='activities',
+    )
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default='')
+    start_datetime = models.DateTimeField(null=True, blank=True)
+    end_datetime = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='running')
+    caveat_description = models.TextField(blank=True, default='')
+    origin = models.JSONField(default=list, blank=True)
+    destination = models.JSONField(default=list, blank=True)
+    depends_on = models.ForeignKey(
+        'self',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='dependents',
+    )
+
+    class Meta:
+        verbose_name = 'Activity'
+        verbose_name_plural = 'Activities'
+        ordering = ['-created']
+
+    def __str__(self):
+        return f'{self.name} ({self.pentest})'
