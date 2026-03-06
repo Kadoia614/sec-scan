@@ -18,6 +18,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { useAuth } from "contexts/AuthContext";
+import { SidebarProvider } from "contexts/SidebarContext";
 import { cn } from "lib/utils";
 import PentestSidebar from "./PentestSidebar";
 
@@ -299,6 +300,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
   }
 
   return (
+    <SidebarProvider>
     <div className="flex flex-col h-screen overflow-hidden bg-background">
       {/* Top Header — always dark */}
       <header className="flex items-center justify-between bg-[#1f1f1f] border-b border-[#333] z-50">
@@ -422,5 +424,6 @@ export default function AppLayout({ darkMode, setDarkMode }) {
         </main>
       </div>
     </div>
+    </SidebarProvider>
   );
 }

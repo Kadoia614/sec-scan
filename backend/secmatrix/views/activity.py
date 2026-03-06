@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from secmatrix.decorators import require_scope
-from secmatrix.models import Activity, ActivityEvidence, Pentest, MitreTechnique
+from secmatrix.models import Activity, ActivityEvidence, ActivityShare, Pentest, MitreTechnique, User
 from secmatrix.activity_serializers import (
     ActivityListSerializer,
     ActivityDetailSerializer,
@@ -82,7 +82,10 @@ class ActivityListCreateView(ActivityBaseView):
 
         technique_id = request.query_params.get('technique')
         if technique_id:
-            activities = activities.filter(technique_id=technique_id)
+            from django.db.models import Q as DQ
+            activities = activities.filter(
+                DQ(technique_id=technique_id) | DQ(technique__parent_id=technique_id)
+            )
 
         serializer = ActivityListSerializer(activities, many=True)
         return Response(serializer.data)
@@ -240,9 +243,34 @@ class ActivityEvidenceListCreateView(ActivityBaseView):
         )
 
         # Save file to storage
-        saved_path = default_storage.save(file_path, ContentFile(uploaded_file.read()))
+        file_content = uploaded_file.read()
+        saved_path = default_storage.save(file_path, ContentFile(file_content))
         evidence.file = saved_path
-        evidence.save(update_fields=['file'])
+
+        # Generate thumbnail for images
+        thumbnail_extensions = {'.jpg', '.jpeg', '.gif', '.png'}
+        if ext in thumbnail_extensions:
+            try:
+                from PIL import Image as PILImage
+                from io import BytesIO
+
+                img = PILImage.open(BytesIO(file_content))
+                img.thumbnail((200, 200))
+
+                if img.mode in ('RGBA', 'P'):
+                    img = img.convert('RGB')
+
+                thumb_io = BytesIO()
+                img.save(thumb_io, format='JPEG', quality=80)
+                thumb_io.seek(0)
+
+                thumb_path = file_path + '_thumb'
+                saved_thumb = default_storage.save(thumb_path, ContentFile(thumb_io.read()))
+                evidence.thumbnail = saved_thumb
+            except Exception:
+                pass
+
+        evidence.save(update_fields=['file', 'thumbnail'])
 
         serializer = ActivityEvidenceSerializer(evidence, context={'request': request})
         return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -271,4 +299,116 @@ class ActivityEvidenceDeleteView(ActivityBaseView):
 
         evidence.enabled = False
         evidence.save()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ActivityShareListCreateView(ActivityBaseView):
+
+    @require_scope(required_scope='auth')
+    def get(self, request, pk, activity_pk):
+        pentest, error = self.get_pentest(pk, request.user, manage=True)
+        if error:
+            return error
+
+        try:
+            activity = Activity.objects.get(
+                pk=activity_pk, pentest=pentest, enabled=True
+            )
+        except Activity.DoesNotExist:
+            return Response(
+                {'detail': 'Cenario nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        shares = activity.shares.filter(enabled=True).select_related('user')
+        data = [
+            {
+                'id': str(s.id),
+                'user_id': str(s.user_id),
+                'user_name': f'{s.user.first_name} {s.user.last_name}'.strip() or s.user.email,
+                'user_email': s.user.email,
+                'created': s.created,
+            }
+            for s in shares
+        ]
+        return Response(data)
+
+    @require_scope(required_scope='auth')
+    def post(self, request, pk, activity_pk):
+        pentest, error = self.get_pentest(pk, request.user, manage=True)
+        if error:
+            return error
+
+        try:
+            activity = Activity.objects.get(
+                pk=activity_pk, pentest=pentest, enabled=True
+            )
+        except Activity.DoesNotExist:
+            return Response(
+                {'detail': 'Cenario nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        user_id = request.data.get('user_id')
+        if not user_id:
+            return Response(
+                {'detail': 'user_id e obrigatorio.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            target_user = User.objects.get(pk=user_id)
+        except User.DoesNotExist:
+            return Response(
+                {'detail': 'Usuario nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if ActivityShare.objects.filter(
+            activity=activity, user=target_user, enabled=True
+        ).exists():
+            return Response(
+                {'detail': 'Este cenario ja esta compartilhado com este usuario.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        share = ActivityShare.objects.create(
+            activity=activity,
+            user=target_user,
+        )
+        return Response(
+            {
+                'id': str(share.id),
+                'user_id': str(share.user_id),
+                'user_name': f'{target_user.first_name} {target_user.last_name}'.strip() or target_user.email,
+                'user_email': target_user.email,
+                'created': share.created,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ActivityShareDeleteView(ActivityBaseView):
+
+    @require_scope(required_scope='auth')
+    def delete(self, request, pk, activity_pk, share_pk):
+        pentest, error = self.get_pentest(pk, request.user, manage=True)
+        if error:
+            return error
+
+        try:
+            share = ActivityShare.objects.get(
+                pk=share_pk,
+                activity__pk=activity_pk,
+                activity__pentest=pentest,
+                enabled=True,
+            )
+        except ActivityShare.DoesNotExist:
+            return Response(
+                {'detail': 'Compartilhamento nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        share.enabled = False
+        share.save()
         return Response(status=status.HTTP_204_NO_CONTENT)

@@ -32,6 +32,7 @@ class Activity(Base):
     caveat_description = models.TextField(blank=True, default='')
     origin = models.JSONField(default=list, blank=True)
     destination = models.JSONField(default=list, blank=True)
+    recommendation = models.TextField(blank=True, default='')
     depends_on = models.ForeignKey(
         'self',
         on_delete=models.SET_NULL,

@@ -18,10 +18,12 @@ from secmatrix.views.pentest import (
     PentestListCreateView, PentestDetailView,
     PentestMemberListCreateView, PentestMemberDetailView,
     PentestMitreNavView,
+    PentestMitreHeatmapView,
 )
 from secmatrix.views.activity import (
     ActivityListCreateView, ActivityDetailView,
     ActivityEvidenceListCreateView, ActivityEvidenceDeleteView,
+    ActivityShareListCreateView, ActivityShareDeleteView,
 )
 from secmatrix.views.mitre import (
     MitreTacticListView, MitreTacticDetailView,
@@ -71,12 +73,15 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/members/', PentestMemberListCreateView.as_view(), name='pentest-member-list'),
     path('api/pentests/<uuid:pk>/members/<uuid:member_pk>/', PentestMemberDetailView.as_view(), name='pentest-member-detail'),
     path('api/pentests/<uuid:pk>/mitre-nav/', PentestMitreNavView.as_view(), name='pentest-mitre-nav'),
+    path('api/pentests/<uuid:pk>/mitre-heatmap/', PentestMitreHeatmapView.as_view(), name='pentest-mitre-heatmap'),
 
     # Activities
     path('api/pentests/<uuid:pk>/activities/', ActivityListCreateView.as_view(), name='activity-list'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/', ActivityDetailView.as_view(), name='activity-detail'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/', ActivityEvidenceListCreateView.as_view(), name='activity-evidence-list'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/<uuid:evidence_pk>/', ActivityEvidenceDeleteView.as_view(), name='activity-evidence-delete'),
+    path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/shares/', ActivityShareListCreateView.as_view(), name='activity-share-list'),
+    path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/shares/<uuid:share_pk>/', ActivityShareDeleteView.as_view(), name='activity-share-delete'),
 
     # MITRE ATT&CK
     path('api/mitre/stats/', MitreStatsView.as_view(), name='mitre-stats'),

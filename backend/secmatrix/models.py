@@ -23,6 +23,7 @@ from secmatrix.dbmodels.pentest import Pentest
 from secmatrix.dbmodels.pentest_member import PentestMember
 from secmatrix.dbmodels.activity import Activity
 from secmatrix.dbmodels.activity_evidence import ActivityEvidence
+from secmatrix.dbmodels.activity_share import ActivityShare
 
 
 class UserManager(BaseUserManager):
