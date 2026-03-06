@@ -22,7 +22,7 @@ from secmatrix.views.pentest import (
 )
 from secmatrix.views.activity import (
     ActivityListCreateView, ActivityDetailView,
-    ActivityEvidenceListCreateView, ActivityEvidenceDeleteView,
+    ActivityEvidenceListCreateView, ActivityEvidenceDetailView,
     ActivityShareListCreateView, ActivityShareDeleteView,
 )
 from secmatrix.views.mitre import (
@@ -79,7 +79,7 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/activities/', ActivityListCreateView.as_view(), name='activity-list'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/', ActivityDetailView.as_view(), name='activity-detail'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/', ActivityEvidenceListCreateView.as_view(), name='activity-evidence-list'),
-    path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/<uuid:evidence_pk>/', ActivityEvidenceDeleteView.as_view(), name='activity-evidence-delete'),
+    path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/<uuid:evidence_pk>/', ActivityEvidenceDetailView.as_view(), name='activity-evidence-detail'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/shares/', ActivityShareListCreateView.as_view(), name='activity-share-list'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/shares/<uuid:share_pk>/', ActivityShareDeleteView.as_view(), name='activity-share-delete'),
 

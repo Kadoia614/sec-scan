@@ -276,13 +276,13 @@ class ActivityEvidenceListCreateView(ActivityBaseView):
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
-class ActivityEvidenceDeleteView(ActivityBaseView):
+class ActivityEvidenceDetailView(ActivityBaseView):
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
-    @require_scope(required_scope='auth')
-    def delete(self, request, pk, activity_pk, evidence_pk):
+    def _get_evidence(self, request, pk, activity_pk, evidence_pk):
         pentest, error = self.get_pentest(pk, request.user)
         if error:
-            return error
+            return None, error
 
         try:
             evidence = ActivityEvidence.objects.select_related('activity').get(
@@ -292,10 +292,31 @@ class ActivityEvidenceDeleteView(ActivityBaseView):
                 enabled=True,
             )
         except ActivityEvidence.DoesNotExist:
-            return Response(
+            return None, Response(
                 {'detail': 'Evidencia nao encontrada.'},
                 status=status.HTTP_404_NOT_FOUND,
             )
+        return evidence, None
+
+    @require_scope(required_scope='auth')
+    def patch(self, request, pk, activity_pk, evidence_pk):
+        evidence, error = self._get_evidence(request, pk, activity_pk, evidence_pk)
+        if error:
+            return error
+
+        name = request.data.get('name')
+        if name is not None:
+            evidence.name = name.strip()
+            evidence.save(update_fields=['name'])
+
+        serializer = ActivityEvidenceSerializer(evidence, context={'request': request})
+        return Response(serializer.data)
+
+    @require_scope(required_scope='auth')
+    def delete(self, request, pk, activity_pk, evidence_pk):
+        evidence, error = self._get_evidence(request, pk, activity_pk, evidence_pk)
+        if error:
+            return error
 
         evidence.enabled = False
         evidence.save()

@@ -15,7 +15,7 @@ class ActivityEvidenceSerializer(serializers.ModelSerializer):
     class Meta:
         model = ActivityEvidence
         fields = [
-            'id', 'file', 'file_name', 'file_type', 'file_type_display',
+            'id', 'name', 'file', 'file_name', 'file_type', 'file_type_display',
             'file_base64', 'thumbnail_base64', 'created',
         ]
         read_only_fields = ['id', 'created']
@@ -45,6 +45,7 @@ class ActivityEvidenceSerializer(serializers.ModelSerializer):
 
 class ActivityListSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source='get_status_display', read_only=True)
+    risk_display = serializers.CharField(source='get_risk_display', read_only=True, default=None)
     technique_name = serializers.SerializerMethodField()
     technique_mitre_id = serializers.CharField(source='technique.mitre_id', read_only=True, default=None)
     evidence_count = serializers.SerializerMethodField()
@@ -53,7 +54,8 @@ class ActivityListSerializer(serializers.ModelSerializer):
         model = Activity
         fields = [
             'id', 'name', 'description', 'start_datetime', 'end_datetime',
-            'status', 'status_display', 'origin', 'destination',
+            'status', 'status_display', 'risk', 'risk_display',
+            'origin', 'destination',
             'technique', 'technique_name', 'technique_mitre_id',
             'depends_on', 'evidence_count',
             'created', 'updated',
@@ -71,6 +73,7 @@ class ActivityListSerializer(serializers.ModelSerializer):
 
 class ActivityDetailSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source='get_status_display', read_only=True)
+    risk_display = serializers.CharField(source='get_risk_display', read_only=True, default=None)
     technique_name = serializers.SerializerMethodField()
     depends_on_name = serializers.CharField(source='depends_on.name', read_only=True, default=None)
     evidences = serializers.SerializerMethodField()
@@ -80,7 +83,8 @@ class ActivityDetailSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'pentest', 'technique', 'technique_name',
             'name', 'description', 'start_datetime', 'end_datetime',
-            'status', 'status_display', 'caveat_description', 'recommendation',
+            'status', 'status_display', 'risk', 'risk_display',
+            'caveat_description', 'recommendation',
             'origin', 'destination', 'depends_on', 'depends_on_name',
             'evidences',
             'created', 'updated',
@@ -105,7 +109,7 @@ class ActivityCreateUpdateSerializer(serializers.ModelSerializer):
         model = Activity
         fields = [
             'name', 'description', 'start_datetime', 'end_datetime',
-            'status', 'caveat_description', 'recommendation',
+            'status', 'risk', 'caveat_description', 'recommendation',
             'origin', 'destination', 'technique', 'depends_on',
         ]
 

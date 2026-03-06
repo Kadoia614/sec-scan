@@ -12,6 +12,14 @@ class Activity(Base):
         ('caveat', 'Executado com ressalvas'),
     ]
 
+    RISK_CHOICES = [
+        ('critical', 'Critico'),
+        ('high', 'Alto'),
+        ('medium', 'Medio'),
+        ('low', 'Baixo'),
+        ('info', 'Informacional'),
+    ]
+
     pentest = models.ForeignKey(
         'secmatrix.Pentest',
         on_delete=models.CASCADE,
@@ -29,6 +37,7 @@ class Activity(Base):
     start_datetime = models.DateTimeField(null=True, blank=True)
     end_datetime = models.DateTimeField(null=True, blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='running')
+    risk = models.CharField(max_length=20, choices=RISK_CHOICES, null=True, blank=True)
     caveat_description = models.TextField(blank=True, default='')
     origin = models.JSONField(default=list, blank=True)
     destination = models.JSONField(default=list, blank=True)

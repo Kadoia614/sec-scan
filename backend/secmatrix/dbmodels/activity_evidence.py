@@ -18,6 +18,7 @@ class ActivityEvidence(Base):
     )
     file = models.FileField(upload_to='evidences', max_length=500)
     thumbnail = models.FileField(upload_to='evidences', max_length=500, blank=True, default='')
+    name = models.CharField(max_length=255, blank=True, default='')
     file_name = models.CharField(max_length=255)
     file_type = models.CharField(max_length=20, choices=TYPE_CHOICES, default='other')
 
