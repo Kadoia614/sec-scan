@@ -24,6 +24,7 @@ from secmatrix.dbmodels.pentest_member import PentestMember
 from secmatrix.dbmodels.activity import Activity
 from secmatrix.dbmodels.activity_evidence import ActivityEvidence
 from secmatrix.dbmodels.activity_share import ActivityShare
+from secmatrix.dbmodels.download_token import DownloadToken
 
 
 class UserManager(BaseUserManager):

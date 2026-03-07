@@ -24,6 +24,7 @@ from secmatrix.views.activity import (
     ActivityListCreateView, ActivityDetailView,
     ActivityEvidenceListCreateView, ActivityEvidenceDetailView,
     ActivityShareListCreateView, ActivityShareDeleteView,
+    EvidenceDownloadTokenView, EvidenceDownloadView,
 )
 from secmatrix.views.mitre import (
     MitreTacticListView, MitreTacticDetailView,
@@ -82,6 +83,10 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/<uuid:evidence_pk>/', ActivityEvidenceDetailView.as_view(), name='activity-evidence-detail'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/shares/', ActivityShareListCreateView.as_view(), name='activity-share-list'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/shares/<uuid:share_pk>/', ActivityShareDeleteView.as_view(), name='activity-share-delete'),
+    path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/<uuid:evidence_pk>/download-token/', EvidenceDownloadTokenView.as_view(), name='evidence-download-token'),
+
+    # Evidence download (public, uses single-use token)
+    path('api/evidences/download/', EvidenceDownloadView.as_view(), name='evidence-download'),
 
     # MITRE ATT&CK
     path('api/mitre/stats/', MitreStatsView.as_view(), name='mitre-stats'),

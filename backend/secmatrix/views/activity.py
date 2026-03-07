@@ -1,16 +1,18 @@
+import mimetypes
 import os
 
 from django.conf import settings as django_settings
 from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
+from django.http import FileResponse
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from secmatrix.decorators import require_scope
-from secmatrix.models import Activity, ActivityEvidence, ActivityShare, Pentest, MitreTechnique, User
+from secmatrix.models import Activity, ActivityEvidence, ActivityShare, DownloadToken, Pentest, MitreTechnique, User
 from secmatrix.activity_serializers import (
     ActivityListSerializer,
     ActivityDetailSerializer,
@@ -433,3 +435,79 @@ class ActivityShareDeleteView(ActivityBaseView):
         share.enabled = False
         share.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class EvidenceDownloadTokenView(ActivityBaseView):
+    """Generates a single-use download token for an evidence file."""
+
+    @require_scope(required_scope='auth')
+    def post(self, request, pk, activity_pk, evidence_pk):
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        try:
+            evidence = ActivityEvidence.objects.select_related('activity').get(
+                pk=evidence_pk,
+                activity__pk=activity_pk,
+                activity__pentest=pentest,
+                enabled=True,
+            )
+        except ActivityEvidence.DoesNotExist:
+            return Response(
+                {'detail': 'Evidencia nao encontrada.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        download_token = DownloadToken.create_for(user=request.user, evidence=evidence)
+        return Response({'token': download_token.token})
+
+
+class EvidenceDownloadView(APIView):
+    """Serves an evidence file via streaming using a single-use token."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        token_str = request.query_params.get('token')
+        if not token_str:
+            return Response(
+                {'detail': 'Token nao fornecido.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            download_token = DownloadToken.objects.select_related('evidence').get(
+                token=token_str,
+            )
+        except DownloadToken.DoesNotExist:
+            return Response(
+                {'detail': 'Token invalido.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if not download_token.is_valid():
+            return Response(
+                {'detail': 'Token expirado ou ja utilizado.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        # Mark as used immediately
+        download_token.used = True
+        download_token.save(update_fields=['used'])
+
+        evidence = download_token.evidence
+        if not evidence.file or not default_storage.exists(evidence.file.name):
+            return Response(
+                {'detail': 'Arquivo nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        file_handle = default_storage.open(evidence.file.name, 'rb')
+        mime, _ = mimetypes.guess_type(evidence.file_name)
+        if not mime:
+            mime = 'application/octet-stream'
+
+        response = FileResponse(file_handle, content_type=mime)
+        response['Content-Disposition'] = f'inline; filename="{evidence.file_name}"'
+        return response

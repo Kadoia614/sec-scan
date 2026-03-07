@@ -9,38 +9,29 @@ from secmatrix.models import Activity, ActivityEvidence
 
 class ActivityEvidenceSerializer(serializers.ModelSerializer):
     file_type_display = serializers.CharField(source='get_file_type_display', read_only=True)
-    file_base64 = serializers.SerializerMethodField()
     thumbnail_base64 = serializers.SerializerMethodField()
 
     class Meta:
         model = ActivityEvidence
         fields = [
             'id', 'name', 'file', 'file_name', 'file_type', 'file_type_display',
-            'file_base64', 'thumbnail_base64', 'created',
+            'thumbnail_base64', 'created',
         ]
         read_only_fields = ['id', 'created']
 
-    def _read_file_as_data_uri(self, file_field, fallback_name='file'):
-        if not file_field:
+    def get_thumbnail_base64(self, obj):
+        if not obj.thumbnail:
             return None
         try:
-            mime, _ = mimetypes.guess_type(fallback_name)
+            mime, _ = mimetypes.guess_type('thumb.jpg')
             if not mime:
                 mime = 'application/octet-stream'
-            with default_storage.open(file_field.name, 'rb') as f:
+            with default_storage.open(obj.thumbnail.name, 'rb') as f:
                 content = f.read()
             b64 = base64.b64encode(content).decode('ascii')
             return f'data:{mime};base64,{b64}'
         except Exception:
             return None
-
-    def get_file_base64(self, obj):
-        return self._read_file_as_data_uri(obj.file, obj.file_name)
-
-    def get_thumbnail_base64(self, obj):
-        if not obj.thumbnail:
-            return None
-        return self._read_file_as_data_uri(obj.thumbnail, 'thumb.jpg')
 
 
 class ActivityListSerializer(serializers.ModelSerializer):
