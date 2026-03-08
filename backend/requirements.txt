@@ -1,4 +1,5 @@
 requests
+azure-communication-email
 py7zr==1.0.0
 pyotp
 bcrypt
