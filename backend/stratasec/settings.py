@@ -85,20 +85,11 @@ RSA_PUB_KEY = ""
 
 
 # Email
-# If AZURE_EMAIL connection string is set, use Azure Communication Services.
-# Otherwise fall back to SMTP.
-AZURE_EMAIL = os.environ.get('AZURE_EMAIL', '')
-if AZURE_EMAIL:
-    EMAIL_BACKEND = 'secmatrix.azure_email_backend.AzureEmailBackend'
-else:
-    EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
-    EMAIL_HOST = os.environ.get('EMAIL_HOST', 'localhost')
-    EMAIL_PORT = int(os.environ.get('EMAIL_PORT', 587))
-    EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() in ('true', '1', 'yes')
-    EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'False').lower() in ('true', '1', 'yes')
-    EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
-    EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
-DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'noreply@secmatrix.local')
+# If MAILGUN_TOKEN is set, use Mailgun API. Otherwise fall back to SMTP.
+MAILGUN_TOKEN = os.environ.get('MAILGUN_TOKEN', '')
+MAILGUN_DOMAIN = os.environ.get('MAILGUN_DOMAIN', 'stratasec.com.br')
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'noreply@stratasec.com.br')
+DEFAULT_FROM_NAME = os.environ.get('DEFAULT_FROM_NAME', 'SecMatrix - StrataSec')
 
 # 1) Carrega o .env
 _env = dotenv_values(DATA_DIR / ".env")  # não polui os.environ
@@ -114,8 +105,12 @@ for key, val in (_env or {}).items():
     if key in os.environ:
         continue  # SO manda mais que o .env
     # Keys that must remain raw strings (no smart casting)
-    _RAW_KEYS = {"SECRET_KEY", "EMAIL_HOST_PASSWORD", "AZURE_EMAIL"}
+    _RAW_KEYS = {"SECRET_KEY", "MAILGUN_TOKEN"}
     globals()[key] = val if key in _RAW_KEYS else _smart_cast(val)
+
+# Email backend — resolved after .env so MAILGUN_TOKEN is available
+if MAILGUN_TOKEN:
+    EMAIL_BACKEND = 'secmatrix.mailgun_backend.MailgunBackend'
 
 # Load Public key
 try:
