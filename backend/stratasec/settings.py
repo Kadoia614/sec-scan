@@ -60,7 +60,7 @@ VERSION = 'v0.1'
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = "/app/data"
+DATA_DIR = Path("/app/data")
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
@@ -83,8 +83,19 @@ TIME_ZONE = 'America/Sao_Paulo'
 
 RSA_PUB_KEY = ""
 
+
+# Email / SMTP
+EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
+EMAIL_HOST = os.environ.get('EMAIL_HOST', 'localhost')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', 587))
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() in ('true', '1', 'yes')
+EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'False').lower() in ('true', '1', 'yes')
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'noreply@secmatrix.local')
+
 # 1) Carrega o .env
-_env = dotenv_values(BASE_DIR / ".env")  # não polui os.environ
+_env = dotenv_values(DATA_DIR / ".env")  # não polui os.environ
 
 # 2) Promove apenas variáveis MAIÚSCULAS do .env que ainda não existem no módulo
 for key, val in (_env or {}).items():
@@ -96,7 +107,9 @@ for key, val in (_env or {}).items():
         continue
     if key in os.environ:
         continue  # SO manda mais que o .env
-    globals()[key] = _smart_cast(val)
+    # Keys that must remain raw strings (no smart casting)
+    _RAW_KEYS = {"SECRET_KEY", "EMAIL_HOST_PASSWORD"}
+    globals()[key] = val if key in _RAW_KEYS else _smart_cast(val)
 
 # Load Public key
 try:
@@ -105,7 +118,7 @@ try:
         )
 except Exception as e:
     print("Error loading RSA public KEY")
-    if os.path.isfile(BASE_DIR / ".env"):
+    if os.path.isfile(DATA_DIR / ".env"):
         raise e
 
 # Automatically add the current machine's local IP address to ALLOWED_HOSTS
@@ -269,12 +282,3 @@ if _cors_origins.strip() == '*':
 else:
     CORS_ALLOWED_ORIGINS = [o.strip() for o in _cors_origins.split(',') if o.strip()]
 
-# Email / SMTP
-EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
-EMAIL_HOST = os.environ.get('EMAIL_HOST', 'localhost')
-EMAIL_PORT = int(os.environ.get('EMAIL_PORT', 587))
-EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() in ('true', '1', 'yes')
-EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'False').lower() in ('true', '1', 'yes')
-EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
-EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
-DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'noreply@secmatrix.local')
