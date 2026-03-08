@@ -60,6 +60,7 @@ services:
       dockerfile: nginx/Dockerfile
       args:
         REACT_APP_BACKEND_URL: ""
+        EMAIL_BACKEND: "django.core.mail.backends.smtp.EmailBackend"
     container_name: secmatrix-nginx
     restart: unless-stopped
     ports:
