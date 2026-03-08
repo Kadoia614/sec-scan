@@ -63,8 +63,7 @@ services:
     container_name: secmatrix-nginx
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      - "10443:443"
     volumes:
       - ./secmatrix_data/tls:/etc/nginx/tls
     environment:
