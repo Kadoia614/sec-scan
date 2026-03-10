@@ -12,6 +12,7 @@ import matplotlib.pyplot as plt
 import markdown as md
 
 from django.conf import settings
+from django.db import models
 from django.core.files.base import ContentFile
 from django.template.loader import render_to_string
 
@@ -235,22 +236,17 @@ def generate_pentest_report(report):
         pentest = report.pentest
         company = pentest.company
 
-        # Get activities ordered by risk severity
+        # Get activities ordered by start_datetime (nulls last)
         activities = Activity.objects.filter(
             pentest=pentest, enabled=True,
-        ).select_related('technique').prefetch_related('evidences').order_by('created')
-
-        # Sort by risk order
-        risk_priority = {r: i for i, r in enumerate(RISK_ORDER)}
-        sorted_activities = sorted(
-            activities,
-            key=lambda a: risk_priority.get(a.risk or 'info', 99),
+        ).select_related('technique').prefetch_related('evidences').order_by(
+            models.F('start_datetime').asc(nulls_last=True), 'created',
         )
 
         # Build findings data
         findings = []
         figure_counter = 0
-        for act in sorted_activities:
+        for act in activities:
             finding_data, figure_counter = _build_finding_data(act, figure_counter)
             findings.append(finding_data)
 
