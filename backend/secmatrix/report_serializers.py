@@ -12,6 +12,8 @@ class ReportListSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'pentest', 'pentest_name', 'status', 'classification',
             'version', 'generated_by', 'generated_by_name',
+            'overview', 'scope', 'methodology', 'observations',
+            'final_considerations',
             'created', 'updated',
         ]
         read_only_fields = ['id', 'status', 'generated_by', 'created', 'updated']
