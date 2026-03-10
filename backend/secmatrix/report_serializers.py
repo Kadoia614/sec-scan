@@ -1,0 +1,64 @@
+from rest_framework import serializers
+
+from secmatrix.models import Report
+
+
+class ReportListSerializer(serializers.ModelSerializer):
+    generated_by_name = serializers.SerializerMethodField()
+    pentest_name = serializers.CharField(source='pentest.name', read_only=True)
+
+    class Meta:
+        model = Report
+        fields = [
+            'id', 'pentest', 'pentest_name', 'status', 'classification',
+            'version', 'generated_by', 'generated_by_name',
+            'created', 'updated',
+        ]
+        read_only_fields = ['id', 'status', 'generated_by', 'created', 'updated']
+
+    def get_generated_by_name(self, obj):
+        if obj.generated_by:
+            name = f'{obj.generated_by.first_name} {obj.generated_by.last_name}'.strip()
+            return name or obj.generated_by.email
+        return None
+
+
+class ReportDetailSerializer(serializers.ModelSerializer):
+    generated_by_name = serializers.SerializerMethodField()
+    pentest_name = serializers.CharField(source='pentest.name', read_only=True)
+    has_file = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Report
+        fields = [
+            'id', 'pentest', 'pentest_name', 'status', 'classification',
+            'version', 'generated_by', 'generated_by_name',
+            'overview', 'scope', 'methodology', 'observations',
+            'final_considerations', 'error_message', 'has_file',
+            'created', 'updated',
+        ]
+        read_only_fields = [
+            'id', 'status', 'generated_by', 'error_message',
+            'created', 'updated',
+        ]
+
+    def get_generated_by_name(self, obj):
+        if obj.generated_by:
+            name = f'{obj.generated_by.first_name} {obj.generated_by.last_name}'.strip()
+            return name or obj.generated_by.email
+        return None
+
+    def get_has_file(self, obj):
+        return bool(obj.file)
+
+
+class ReportCreateSerializer(serializers.Serializer):
+    classification = serializers.ChoiceField(
+        choices=Report.CLASSIFICATION_CHOICES, default='tlp_red',
+    )
+    version = serializers.CharField(max_length=20, default='v1.0')
+    overview = serializers.CharField(required=False, allow_blank=True, default='')
+    scope = serializers.CharField(required=False, allow_blank=True, default='')
+    methodology = serializers.CharField(required=False, allow_blank=True, default='')
+    observations = serializers.CharField(required=False, allow_blank=True, default='')
+    final_considerations = serializers.CharField(required=False, allow_blank=True, default='')

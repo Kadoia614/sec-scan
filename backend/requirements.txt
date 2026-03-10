@@ -20,3 +20,6 @@ djangorestframework-simplejwt
 django-recaptcha
 psycopg2-binary
 dj-database-url
+weasyprint
+matplotlib
+markdown

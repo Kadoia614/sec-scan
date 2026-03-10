@@ -26,6 +26,10 @@ from secmatrix.views.activity import (
     ActivityShareListCreateView, ActivityShareDeleteView,
     EvidenceDownloadTokenView, EvidenceDownloadView,
 )
+from secmatrix.views.report import (
+    ReportListCreateView, ReportDetailView,
+    ReportDownloadView, ReportRegenerateView,
+)
 from secmatrix.views.mitre import (
     MitreTacticListView, MitreTacticDetailView,
     MitreTechniqueListView, MitreTechniqueDetailView,
@@ -84,6 +88,12 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/shares/', ActivityShareListCreateView.as_view(), name='activity-share-list'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/shares/<uuid:share_pk>/', ActivityShareDeleteView.as_view(), name='activity-share-delete'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/<uuid:evidence_pk>/download-token/', EvidenceDownloadTokenView.as_view(), name='evidence-download-token'),
+
+    # Reports
+    path('api/pentests/<uuid:pk>/reports/', ReportListCreateView.as_view(), name='report-list'),
+    path('api/pentests/<uuid:pk>/reports/<uuid:report_pk>/', ReportDetailView.as_view(), name='report-detail'),
+    path('api/pentests/<uuid:pk>/reports/<uuid:report_pk>/download/', ReportDownloadView.as_view(), name='report-download'),
+    path('api/pentests/<uuid:pk>/reports/<uuid:report_pk>/regenerate/', ReportRegenerateView.as_view(), name='report-regenerate'),
 
     # Evidence download (public, uses single-use token)
     path('api/evidences/download/', EvidenceDownloadView.as_view(), name='evidence-download'),

@@ -1,0 +1,192 @@
+import mimetypes
+
+from django.http import FileResponse
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from secmatrix.decorators import require_scope
+from secmatrix.models import Pentest, Report
+from secmatrix.report_serializers import (
+    ReportCreateSerializer,
+    ReportDetailSerializer,
+    ReportListSerializer,
+)
+from secmatrix.services.report_generator import generate_pentest_report
+from secmatrix.views.pentest import PentestBaseView
+
+
+class ReportListCreateView(PentestBaseView):
+
+    @require_scope(required_scope='auth')
+    def get(self, request, pk):
+        """List all reports for a pentest."""
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        reports = Report.objects.filter(
+            pentest=pentest, enabled=True,
+        ).select_related('generated_by', 'pentest')
+        serializer = ReportListSerializer(reports, many=True)
+        return Response(serializer.data)
+
+    @require_scope(required_scope='auth')
+    def post(self, request, pk):
+        """Generate a new report for a pentest."""
+        pentest, error = self.get_pentest(pk, request.user, manage=True)
+        if error:
+            return error
+
+        serializer = ReportCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        report = Report.objects.create(
+            pentest=pentest,
+            generated_by=request.user,
+            classification=serializer.validated_data.get('classification', 'tlp_red'),
+            version=serializer.validated_data.get('version', 'v1.0'),
+            overview=serializer.validated_data.get('overview', ''),
+            scope=serializer.validated_data.get('scope', ''),
+            methodology=serializer.validated_data.get('methodology', ''),
+            observations=serializer.validated_data.get('observations', ''),
+            final_considerations=serializer.validated_data.get('final_considerations', ''),
+        )
+
+        try:
+            generate_pentest_report(report)
+        except Exception:
+            pass
+
+        report.refresh_from_db()
+        return Response(
+            ReportDetailSerializer(report).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ReportDetailView(PentestBaseView):
+
+    @require_scope(required_scope='auth')
+    def get(self, request, pk, report_pk):
+        """Get report details."""
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        try:
+            report = Report.objects.select_related(
+                'generated_by', 'pentest',
+            ).get(pk=report_pk, pentest=pentest, enabled=True)
+        except Report.DoesNotExist:
+            return Response(
+                {'detail': 'Relatorio nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        serializer = ReportDetailSerializer(report)
+        return Response(serializer.data)
+
+    @require_scope(required_scope='auth')
+    def delete(self, request, pk, report_pk):
+        """Soft delete a report."""
+        pentest, error = self.get_pentest(pk, request.user, manage=True)
+        if error:
+            return error
+
+        try:
+            report = Report.objects.get(pk=report_pk, pentest=pentest, enabled=True)
+        except Report.DoesNotExist:
+            return Response(
+                {'detail': 'Relatorio nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        report.enabled = False
+        report.save()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ReportDownloadView(PentestBaseView):
+
+    @require_scope(required_scope='auth')
+    def get(self, request, pk, report_pk):
+        """Download the generated PDF report."""
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        try:
+            report = Report.objects.get(pk=report_pk, pentest=pentest, enabled=True)
+        except Report.DoesNotExist:
+            return Response(
+                {'detail': 'Relatorio nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if report.status != 'completed' or not report.file:
+            return Response(
+                {'detail': 'Relatorio ainda nao foi gerado ou falhou na geracao.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            report.file.open('rb')
+            filename = report.file.name.split('/')[-1]
+            content_type = mimetypes.guess_type(filename)[0] or 'application/pdf'
+            response = FileResponse(
+                report.file,
+                content_type=content_type,
+                as_attachment=True,
+                filename=filename,
+            )
+            return response
+        except Exception:
+            return Response(
+                {'detail': 'Erro ao acessar o arquivo do relatorio.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+
+class ReportRegenerateView(PentestBaseView):
+
+    @require_scope(required_scope='auth')
+    def post(self, request, pk, report_pk):
+        """Regenerate an existing report."""
+        pentest, error = self.get_pentest(pk, request.user, manage=True)
+        if error:
+            return error
+
+        try:
+            report = Report.objects.get(pk=report_pk, pentest=pentest, enabled=True)
+        except Report.DoesNotExist:
+            return Response(
+                {'detail': 'Relatorio nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # Update editable fields if provided
+        for field in ['overview', 'scope', 'methodology', 'observations',
+                      'final_considerations', 'classification', 'version']:
+            if field in request.data:
+                setattr(report, field, request.data[field])
+        report.save()
+
+        # Delete old file
+        if report.file:
+            try:
+                report.file.delete(save=False)
+            except Exception:
+                pass
+
+        report.error_message = ''
+        report.save()
+
+        try:
+            generate_pentest_report(report)
+        except Exception:
+            pass
+
+        report.refresh_from_db()
+        return Response(ReportDetailSerializer(report).data)
