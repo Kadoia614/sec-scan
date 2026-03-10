@@ -18,13 +18,13 @@ from django.template.loader import render_to_string
 import weasyprint
 
 from secmatrix.models import (
-    Activity, ActivityEvidence, Pentest, PentestMember, Report,
+    Activity, ActivityEvidence, CompanyMember, Pentest, PentestMember, Report, User,
 )
 
 logger = logging.getLogger(__name__)
 
 MONTHS_PT = {
-    1: 'janeiro', 2: 'fevereiro', 3: 'marco', 4: 'abril',
+    1: 'janeiro', 2: 'fevereiro', 3: 'março', 4: 'abril',
     5: 'maio', 6: 'junho', 7: 'julho', 8: 'agosto',
     9: 'setembro', 10: 'outubro', 11: 'novembro', 12: 'dezembro',
 }
@@ -260,20 +260,49 @@ def generate_pentest_report(report):
         # Generate severity chart
         severity_chart_b64 = _generate_severity_chart(risk_counts)
 
-        # Build stakeholders list from pentest members
-        stakeholders = []
-        members = PentestMember.objects.filter(
-            pentest=pentest,
-        ).select_related('user').order_by('team', 'user__first_name')
-
-        for member in members:
-            user = member.user
-            stakeholders.append({
-                'company': company.name,
+        # Build stakeholders list (deduped, ordered)
+        def _user_entry(user, company_name):
+            return {
+                'company': company_name,
                 'name': f'{user.first_name} {user.last_name}'.strip() or user.email,
-                'position': member.get_team_display(),
                 'contact': user.email,
-            })
+            }
+
+        stakeholders = []
+        seen_user_ids = set()
+        consultant_company_name = getattr(settings, 'CONSULTANT_COMPANY_NAME', 'StrataSec')
+
+        # 1) System-wide admins first
+        system_admins = User.objects.filter(
+            is_admin=True, is_active=True,
+        ).order_by('first_name')
+        for sa in system_admins:
+            if sa.pk not in seen_user_ids:
+                stakeholders.append(_user_entry(sa, consultant_company_name))
+                seen_user_ids.add(sa.pk)
+
+        # 2) Report author
+        if report.generated_by and report.generated_by.pk not in seen_user_ids:
+            stakeholders.append(_user_entry(report.generated_by, company.name))
+            seen_user_ids.add(report.generated_by.pk)
+
+        # 3) Company admins
+        company_admins = CompanyMember.objects.filter(
+            company=company, is_admin=True, enabled=True,
+        ).select_related('user').order_by('user__first_name')
+        for cm in company_admins:
+            if cm.user.pk not in seen_user_ids:
+                stakeholders.append(_user_entry(cm.user, company.name))
+                seen_user_ids.add(cm.user.pk)
+
+        # 4) Pentest team members (red, blue, purple, etc.)
+        pentest_members = PentestMember.objects.filter(
+            pentest=pentest, enabled=True,
+        ).select_related('user').order_by('team', 'user__first_name')
+        for pm in pentest_members:
+            if pm.user.pk not in seen_user_ids:
+                stakeholders.append(_user_entry(pm.user, company.name))
+                seen_user_ids.add(pm.user.pk)
 
         # Author
         author = report.generated_by
@@ -307,6 +336,34 @@ def generate_pentest_report(report):
         start_date = _fmt_month_year(pentest.start_date) if pentest.start_date else '-'
         end_date = _fmt_month_year(pentest.end_date) if pentest.end_date else '-'
 
+        def _fmt_datetime(dt):
+            return f'{dt.day} de {MONTHS_PT[dt.month]} de {dt.year} {dt.strftime("%H:%M")}'
+
+        # Build version history from all completed reports of this pentest
+        version_history = []
+        previous_reports = Report.objects.filter(
+            pentest=pentest, enabled=True, status='completed',
+        ).exclude(pk=report.pk).select_related('generated_by').order_by('created')
+
+        for prev in previous_reports:
+            prev_author = prev.generated_by
+            prev_author_name = (
+                f'{prev_author.first_name} {prev_author.last_name}'.strip()
+                if prev_author else 'Sistema'
+            ) or (prev_author.email if prev_author else 'Sistema')
+            version_history.append({
+                'version': prev.version,
+                'date': _fmt_datetime(prev.created),
+                'author': prev_author_name,
+            })
+
+        # Add current report as last entry
+        version_history.append({
+            'version': report.version,
+            'date': _fmt_datetime(report.created) if report.created else _fmt_datetime(datetime.now()),
+            'author': author_name,
+        })
+
         # Build template context
         context = {
             'company_name': company.name,
@@ -317,8 +374,7 @@ def generate_pentest_report(report):
             ),
             'classification_display': classification_display,
             'report_date': report_date,
-            'report_version': report.version,
-            'version_notes': 'Primeira versao',
+            'version_history': version_history,
             'author_name': author_name,
             'stakeholders': stakeholders,
             'findings': findings,
