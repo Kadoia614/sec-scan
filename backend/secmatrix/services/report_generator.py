@@ -48,11 +48,11 @@ RISK_COLORS = {
 }
 
 STATUS_DISPLAY = {
-    'running': 'Em execucao',
+    'running': 'Em execução',
     'finished': 'Finalizado',
-    'success': 'Aberto',
-    'failure': 'Nao reproduzivel',
-    'caveat': 'Aberto',
+    'success': 'Executado com sucesso',
+    'failure': 'Executado sem sucesso',
+    'caveat': 'Executado com ressalvas',
 }
 
 PENTEST_TYPE_DISPLAY = {
@@ -64,6 +64,21 @@ PENTEST_TYPE_DISPLAY = {
 }
 
 IMAGE_EXTENSIONS = {'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'}
+
+REPORTS_TEMPLATE_DIR = os.path.join(
+    os.path.dirname(__file__), '..', 'templates', 'reports',
+)
+
+
+def _load_image_b64(filename):
+    """Load an image file as base64 for embedding in the report."""
+    try:
+        path = os.path.join(REPORTS_TEMPLATE_DIR, filename)
+        with open(path, 'rb') as f:
+            return base64.b64encode(f.read()).decode('utf-8')
+    except Exception as e:
+        logger.warning(f'Could not load image {filename}: {e}')
+        return ''
 
 
 def _md_to_html(text):
@@ -88,7 +103,7 @@ def _generate_severity_chart(risk_counts):
         values.append(count)
         colors.append(RISK_COLORS.get(risk, '#999'))
 
-    fig, ax = plt.subplots(figsize=(7, 3.5))
+    fig, ax = plt.subplots(figsize=(10, 3.5))
     bars = ax.bar(labels, values, color=colors, edgecolor='#333', linewidth=0.5)
 
     for bar, val in zip(bars, values):
@@ -267,6 +282,11 @@ def generate_pentest_report(report):
         # Consultant company name (from settings or default)
         consultant_company = getattr(settings, 'CONSULTANT_COMPANY_NAME', 'StrataSec')
 
+        # Load logos
+        logo_b64 = _load_image_b64('logo_strata_2.png')
+        offsec_logo_b64 = _load_image_b64('offsec_team.png')
+        s_logo_b64 = _load_image_b64('s_logo.png')
+
         # Date formatting (pt-BR)
         def _fmt_full(dt):
             return f'{dt.day} de {MONTHS_PT[dt.month]} de {dt.year}'
@@ -282,6 +302,7 @@ def generate_pentest_report(report):
         context = {
             'company_name': company.name,
             'consultant_company': consultant_company,
+            'pentest_name': pentest.name,
             'pentest_type_display': PENTEST_TYPE_DISPLAY.get(
                 pentest.pentest_type, pentest.pentest_type
             ),
@@ -301,6 +322,9 @@ def generate_pentest_report(report):
             'start_date': start_date,
             'end_date': end_date,
             'risk_counts': risk_counts,
+            'logo_b64': logo_b64,
+            'offsec_logo_b64': offsec_logo_b64,
+            's_logo_b64': s_logo_b64,
         }
 
         # Render HTML
