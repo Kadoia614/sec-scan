@@ -21,11 +21,12 @@ class ActivityEvidence(Base):
     name = models.CharField(max_length=255, blank=True, default='')
     file_name = models.CharField(max_length=255)
     file_type = models.CharField(max_length=20, choices=TYPE_CHOICES, default='other')
+    order = models.PositiveIntegerField(default=0)
 
     class Meta:
         verbose_name = 'Activity Evidence'
         verbose_name_plural = 'Activity Evidences'
-        ordering = ['created']
+        ordering = ['order', 'created']
 
     def __str__(self):
         return f'{self.file_name} ({self.activity})'

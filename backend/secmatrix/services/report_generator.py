@@ -55,6 +55,14 @@ STATUS_DISPLAY = {
     'caveat': 'Executado com ressalvas',
 }
 
+STATUS_COLORS = {
+    'running': '#9ca3af',     # gray-400
+    'finished': '#facc15',    # yellow-400
+    'success': '#34d399',     # emerald-400
+    'failure': '#ef4444',     # red-500
+    'caveat': '#fb923c',      # orange-400
+}
+
 PENTEST_TYPE_DISPLAY = {
     'web': 'Web Application',
     'mobile': 'Mobile Application',
@@ -190,7 +198,7 @@ def _build_finding_data(activity, figure_counter):
     evidences_data = []
     for ev in activity.evidences.filter(
         enabled=True, file_type__in=['image', 'source_code', 'text'],
-    ).order_by('created'):
+    ).order_by('order', 'created'):
         figure_counter += 1
         evidences_data.append(_get_evidence_data(ev, figure_counter))
 
@@ -207,6 +215,7 @@ def _build_finding_data(activity, figure_counter):
         'risk_display': RISK_DISPLAY.get(risk, risk),
         'status': activity.status,
         'status_display': STATUS_DISPLAY.get(activity.status, activity.status),
+        'status_color': STATUS_COLORS.get(activity.status, '#666'),
         'affected_resources': affected_resources,
         'description': _md_to_html(activity.description),
         'caveat_description': _md_to_html(activity.caveat_description),

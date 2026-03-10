@@ -1,6 +1,7 @@
 import mimetypes
 import os
 
+from django.db import models as db_models
 from django.conf import settings as django_settings
 from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
@@ -231,12 +232,19 @@ class ActivityEvidenceListCreateView(ActivityBaseView):
             if file_type not in dict(ActivityEvidence.TYPE_CHOICES):
                 file_type = 'other'
 
+        # Auto-assign next order
+        max_order = activity.evidences.filter(enabled=True).aggregate(
+            m=db_models.Max('order')
+        )['m'] or 0
+        next_order = max_order + 1
+
         # Create evidence record first (to get the UUID)
         evidence = ActivityEvidence.objects.create(
             activity=activity,
             file='',
             file_name=uploaded_file.name,
             file_type=file_type,
+            order=next_order,
         )
 
         # Build path: evidences/{company_id}/{pentest_id}/{evidence_id}
@@ -306,10 +314,19 @@ class ActivityEvidenceDetailView(ActivityBaseView):
         if error:
             return error
 
+        update_fields = []
         name = request.data.get('name')
         if name is not None:
             evidence.name = name.strip()
-            evidence.save(update_fields=['name'])
+            update_fields.append('name')
+
+        order = request.data.get('order')
+        if order is not None:
+            evidence.order = int(order)
+            update_fields.append('order')
+
+        if update_fields:
+            evidence.save(update_fields=update_fields)
 
         serializer = ActivityEvidenceSerializer(evidence, context={'request': request})
         return Response(serializer.data)
@@ -323,6 +340,43 @@ class ActivityEvidenceDetailView(ActivityBaseView):
         evidence.enabled = False
         evidence.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ActivityEvidenceReorderView(ActivityBaseView):
+
+    @require_scope(required_scope='auth')
+    def post(self, request, pk, activity_pk):
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        try:
+            activity = Activity.objects.get(
+                pk=activity_pk, pentest=pentest, enabled=True
+            )
+        except Activity.DoesNotExist:
+            return Response(
+                {'detail': 'Cenario nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        order_list = request.data.get('order', [])
+        if not isinstance(order_list, list):
+            return Response(
+                {'detail': 'Campo order deve ser uma lista de IDs.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        for idx, evidence_id in enumerate(order_list, start=1):
+            activity.evidences.filter(
+                pk=evidence_id, enabled=True
+            ).update(order=idx)
+
+        evidences = activity.evidences.filter(enabled=True)
+        serializer = ActivityEvidenceSerializer(
+            evidences, many=True, context={'request': request}
+        )
+        return Response(serializer.data)
 
 
 class ActivityShareListCreateView(ActivityBaseView):

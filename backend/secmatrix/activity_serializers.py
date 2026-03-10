@@ -15,7 +15,7 @@ class ActivityEvidenceSerializer(serializers.ModelSerializer):
         model = ActivityEvidence
         fields = [
             'id', 'name', 'file', 'file_name', 'file_type', 'file_type_display',
-            'thumbnail_base64', 'created',
+            'thumbnail_base64', 'order', 'created',
         ]
         read_only_fields = ['id', 'created']
 
