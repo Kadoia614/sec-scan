@@ -95,7 +95,6 @@ def _get_pentest_type_display(pentest):
         return pentest.pentest_type.name
     return ''
 
-IMAGE_EXTENSIONS = {'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'}
 
 REPORTS_TEMPLATE_DIR = os.path.join(
     os.path.dirname(__file__), '..', 'templates', 'reports',
@@ -166,7 +165,7 @@ def _generate_severity_chart(risk_counts):
 def _get_evidence_data(evidence, figure_counter):
     """Read evidence file and return data for rendering in the report."""
     ext = evidence.file_name.rsplit('.', 1)[-1].lower() if '.' in evidence.file_name else ''
-    is_image = ext in IMAGE_EXTENSIONS
+    is_image = evidence.file_type == 'image'
     is_text = evidence.file_type in ('source_code', 'text')
     is_note = evidence.file_type == 'note'
 
