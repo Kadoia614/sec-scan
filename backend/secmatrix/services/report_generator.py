@@ -19,7 +19,8 @@ from django.template.loader import render_to_string
 import weasyprint
 
 from secmatrix.models import (
-    Activity, ActivityEvidence, CompanyMember, Pentest, PentestMember, Report, User,
+    Activity, ActivityEvidence, CompanyMember, Pentest, PentestMember, Report,
+    Retest, RetestActivity, RetestEvidence, User,
 )
 
 logger = logging.getLogger(__name__)
@@ -62,6 +63,20 @@ STATUS_COLORS = {
     'success': '#34d399',     # emerald-400
     'failure': '#ef4444',     # red-500
     'caveat': '#fb923c',      # orange-400
+}
+
+RETEST_STATUS_DISPLAY = {
+    'pending': 'Pendente',
+    'mitigated': 'Mitigado',
+    'not_reproducible': 'Não foi possível reproduzir',
+    'not_fixed': 'Não corrigido',
+}
+
+RETEST_STATUS_COLORS = {
+    'pending': '#9ca3af',
+    'mitigated': '#28a745',
+    'not_reproducible': '#ffc107',
+    'not_fixed': '#dc3545',
 }
 
 PENTEST_TYPE_DISPLAY = {
@@ -224,6 +239,12 @@ def _build_finding_data(activity, figure_counter):
         'technique_name': technique_name,
         'technique_id': technique_id,
         'evidences': evidences_data,
+        # Retest fields (populated later if applicable)
+        'retest_status': None,
+        'retest_status_display': None,
+        'retest_status_color': None,
+        'retest_observations': None,
+        'retest_evidences': [],
     }, figure_counter
 
 
@@ -249,6 +270,56 @@ def generate_pentest_report(report):
         for act in activities:
             finding_data, figure_counter = _build_finding_data(act, figure_counter)
             findings.append(finding_data)
+
+        # If a retest is linked, enrich findings with retest data
+        retest = report.retest
+        has_retest = False
+        retest_summary = {}
+        if retest and retest.enabled:
+            has_retest = True
+            retest_activities = RetestActivity.objects.filter(
+                retest=retest, enabled=True,
+            ).select_related('activity').prefetch_related('evidences')
+
+            # Map activity_id -> retest_activity
+            ra_map = {str(ra.activity_id): ra for ra in retest_activities}
+
+            for finding in findings:
+                # Match by activity name (since we don't have activity id in finding_data,
+                # we'll rebuild the map using index)
+                pass
+
+            # Rebuild: we need activity IDs - iterate activities again
+            for idx, act in enumerate(activities):
+                ra = ra_map.get(str(act.pk))
+                if ra and idx < len(findings):
+                    findings[idx]['retest_status'] = ra.status
+                    findings[idx]['retest_status_display'] = RETEST_STATUS_DISPLAY.get(
+                        ra.status, ra.status
+                    )
+                    findings[idx]['retest_status_color'] = RETEST_STATUS_COLORS.get(
+                        ra.status, '#666'
+                    )
+                    findings[idx]['retest_observations'] = _md_to_html(ra.observations)
+
+                    # Load retest evidences
+                    retest_evs = []
+                    for rev in ra.evidences.filter(
+                        enabled=True, file_type__in=['image', 'source_code', 'text'],
+                    ).order_by('order', 'created'):
+                        figure_counter += 1
+                        retest_evs.append(_get_evidence_data(rev, figure_counter))
+                    findings[idx]['retest_evidences'] = retest_evs
+
+            # Retest summary counts
+            retest_summary = {
+                'name': retest.name,
+                'total': retest_activities.count(),
+                'mitigated': retest_activities.filter(status='mitigated').count(),
+                'not_fixed': retest_activities.filter(status='not_fixed').count(),
+                'not_reproducible': retest_activities.filter(status='not_reproducible').count(),
+                'pending': retest_activities.filter(status='pending').count(),
+            }
 
         # Risk counts for chart
         risk_counts = Counter(a.risk or 'info' for a in activities)
@@ -386,6 +457,8 @@ def generate_pentest_report(report):
             'logo_b64': logo_b64,
             'offsec_logo_b64': offsec_logo_b64,
             's_logo_b64': s_logo_b64,
+            'has_retest': has_retest,
+            'retest_summary': retest_summary,
         }
 
         # Render HTML

@@ -35,6 +35,13 @@ class Report(Base):
         max_length=20, choices=CLASSIFICATION_CHOICES, default='tlp_red'
     )
     version = models.CharField(max_length=20, default='v1.0')
+    retest = models.ForeignKey(
+        'secmatrix.Retest',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='reports',
+    )
     file = models.FileField(upload_to='reports', max_length=500, blank=True, default='')
     error_message = models.TextField(blank=True, default='')
     overview = models.TextField(blank=True, default='')

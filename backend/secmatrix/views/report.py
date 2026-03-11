@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from secmatrix.decorators import require_scope
-from secmatrix.models import Pentest, Report
+from secmatrix.models import Pentest, Report, Retest
 from secmatrix.report_serializers import (
     ReportCreateSerializer,
     ReportDetailSerializer,
@@ -42,9 +42,22 @@ class ReportListCreateView(PentestBaseView):
         serializer = ReportCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        # Resolve optional retest
+        retest_id = serializer.validated_data.get('retest')
+        retest_obj = None
+        if retest_id:
+            try:
+                retest_obj = Retest.objects.get(pk=retest_id, pentest=pentest, enabled=True)
+            except Retest.DoesNotExist:
+                return Response(
+                    {'detail': 'Reteste nao encontrado.'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
         report = Report.objects.create(
             pentest=pentest,
             generated_by=request.user,
+            retest=retest_obj,
             classification=serializer.validated_data.get('classification', 'tlp_red'),
             version=serializer.validated_data.get('version', 'v1.0'),
             overview=serializer.validated_data.get('overview', ''),
