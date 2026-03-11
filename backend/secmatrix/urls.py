@@ -23,7 +23,7 @@ from secmatrix.views.pentest import (
 )
 from secmatrix.views.pentest_type import (
     PentestTypeListCreateView, PentestTypeDetailView,
-    FrameworkListView,
+    FrameworkListView, OwaspItemDetailView,
 )
 from secmatrix.views.activity import (
     ActivityListCreateView, ActivityDetailView,
@@ -87,6 +87,7 @@ urlpatterns = [
     path('api/pentest-types/', PentestTypeListCreateView.as_view(), name='pentest-type-list'),
     path('api/pentest-types/<uuid:pk>/', PentestTypeDetailView.as_view(), name='pentest-type-detail'),
     path('api/frameworks/', FrameworkListView.as_view(), name='framework-list'),
+    path('api/owasp-items/<uuid:pk>/', OwaspItemDetailView.as_view(), name='owasp-item-detail'),
 
     # Pentests
     path('api/pentests/', PentestListCreateView.as_view(), name='pentest-list'),

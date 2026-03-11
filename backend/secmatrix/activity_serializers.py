@@ -39,6 +39,8 @@ class ActivityListSerializer(serializers.ModelSerializer):
     risk_display = serializers.CharField(source='get_risk_display', read_only=True, default=None)
     technique_name = serializers.SerializerMethodField()
     technique_mitre_id = serializers.CharField(source='technique.mitre_id', read_only=True, default=None)
+    owasp_item_name = serializers.SerializerMethodField()
+    owasp_item_owasp_id = serializers.CharField(source='owasp_item.owasp_id', read_only=True, default=None)
     evidence_count = serializers.SerializerMethodField()
 
     class Meta:
@@ -48,6 +50,7 @@ class ActivityListSerializer(serializers.ModelSerializer):
             'status', 'status_display', 'risk', 'risk_display',
             'origin', 'destination',
             'technique', 'technique_name', 'technique_mitre_id',
+            'owasp_item', 'owasp_item_name', 'owasp_item_owasp_id',
             'depends_on', 'evidence_count',
             'created', 'updated',
         ]
@@ -58,6 +61,11 @@ class ActivityListSerializer(serializers.ModelSerializer):
             return obj.technique.name_pt or obj.technique.name
         return None
 
+    def get_owasp_item_name(self, obj):
+        if obj.owasp_item:
+            return obj.owasp_item.name_pt or obj.owasp_item.name
+        return None
+
     def get_evidence_count(self, obj):
         return obj.evidences.filter(enabled=True).count()
 
@@ -66,6 +74,7 @@ class ActivityDetailSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     risk_display = serializers.CharField(source='get_risk_display', read_only=True, default=None)
     technique_name = serializers.SerializerMethodField()
+    owasp_item_name = serializers.SerializerMethodField()
     depends_on_name = serializers.CharField(source='depends_on.name', read_only=True, default=None)
     evidences = serializers.SerializerMethodField()
 
@@ -73,6 +82,7 @@ class ActivityDetailSerializer(serializers.ModelSerializer):
         model = Activity
         fields = [
             'id', 'pentest', 'technique', 'technique_name',
+            'owasp_item', 'owasp_item_name',
             'name', 'description', 'start_datetime', 'end_datetime',
             'status', 'status_display', 'risk', 'risk_display',
             'caveat_description', 'recommendation',
@@ -85,6 +95,11 @@ class ActivityDetailSerializer(serializers.ModelSerializer):
     def get_technique_name(self, obj):
         if obj.technique:
             return obj.technique.name_pt or obj.technique.name
+        return None
+
+    def get_owasp_item_name(self, obj):
+        if obj.owasp_item:
+            return obj.owasp_item.name_pt or obj.owasp_item.name
         return None
 
     def get_evidences(self, obj):
@@ -101,7 +116,7 @@ class ActivityCreateUpdateSerializer(serializers.ModelSerializer):
         fields = [
             'name', 'description', 'start_datetime', 'end_datetime',
             'status', 'risk', 'caveat_description', 'recommendation',
-            'origin', 'destination', 'technique', 'depends_on',
+            'origin', 'destination', 'technique', 'owasp_item', 'depends_on',
         ]
 
     def validate(self, data):

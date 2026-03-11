@@ -39,6 +39,13 @@ class Activity(Base):
         blank=True,
         related_name='activities',
     )
+    owasp_item = models.ForeignKey(
+        'secmatrix.OwaspItem',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='activities',
+    )
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True, default='')
     start_datetime = models.DateTimeField(null=True, blank=True)

@@ -81,7 +81,7 @@ class ActivityListCreateView(ActivityBaseView):
 
         activities = Activity.objects.filter(
             pentest=pentest, enabled=True
-        ).select_related('technique')
+        ).select_related('technique', 'owasp_item')
 
         technique_id = request.query_params.get('technique')
         if technique_id:
@@ -89,6 +89,10 @@ class ActivityListCreateView(ActivityBaseView):
             activities = activities.filter(
                 DQ(technique_id=technique_id) | DQ(technique__parent_id=technique_id)
             )
+
+        owasp_item_id = request.query_params.get('owasp_item')
+        if owasp_item_id:
+            activities = activities.filter(owasp_item_id=owasp_item_id)
 
         serializer = ActivityListSerializer(activities, many=True)
         return Response(serializer.data)
@@ -118,7 +122,7 @@ class ActivityDetailView(ActivityBaseView):
             return error
 
         try:
-            activity = Activity.objects.select_related('technique').get(
+            activity = Activity.objects.select_related('technique', 'owasp_item').get(
                 pk=activity_pk, pentest=pentest, enabled=True
             )
         except Activity.DoesNotExist:

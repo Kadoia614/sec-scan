@@ -13,6 +13,7 @@ import PentestList from "pages/pentests/PentestList";
 import PentestForm from "pages/pentests/PentestForm";
 import PentestDashboard from "pages/pentests/PentestDashboard";
 import PentestTechnique from "pages/pentests/PentestTechnique";
+import PentestOwaspItem from "pages/pentests/PentestOwaspItem";
 import ActivityForm from "pages/pentests/ActivityForm";
 import PentestReports from "pages/pentests/PentestReports";
 import RetestList from "pages/pentests/RetestList";
@@ -52,6 +53,9 @@ function App() {
               <Route path="/pentests/:id/technique/:techniqueId" element={<PentestTechnique />} />
               <Route path="/pentests/:id/technique/:techniqueId/activity/new" element={<ActivityForm />} />
               <Route path="/pentests/:id/technique/:techniqueId/activity/:activityId/edit" element={<ActivityForm />} />
+              <Route path="/pentests/:id/owasp/:owaspItemId" element={<PentestOwaspItem />} />
+              <Route path="/pentests/:id/owasp/:owaspItemId/activity/new" element={<ActivityForm />} />
+              <Route path="/pentests/:id/owasp/:owaspItemId/activity/:activityId/edit" element={<ActivityForm />} />
               <Route path="/pentests/:id/retests" element={<RetestList />} />
               <Route path="/pentests/:id/retests/:retestId" element={<RetestDetail />} />
               <Route path="/pentests/:id/retests/:retestId/activity/:retestActivityId" element={<RetestActivityPage />} />
