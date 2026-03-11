@@ -19,9 +19,10 @@ from django.template.loader import render_to_string
 import weasyprint
 
 from secmatrix.models import (
-    Activity, ActivityEvidence, CompanyMember, Pentest, PentestMember, Report,
-    Retest, RetestActivity, RetestEvidence, User,
+    Activity, ActivityEvidence, CompanyMember, Framework, OwaspItem, Pentest,
+    PentestMember, Report, Retest, RetestActivity, RetestEvidence, User,
 )
+from secmatrix.views.pentest import FRAMEWORK_PRIORITY
 
 logger = logging.getLogger(__name__)
 
@@ -84,7 +85,8 @@ PENTEST_TYPE_DISPLAY = {
     'mobile': 'Mobile Application',
     'infra': 'Infrastructure',
     'cloud': 'Cloud',
-    'wargame': 'War Games',
+    'wargame': 'Ataque e Defesa',
+    'api': 'API',
 }
 
 def _get_pentest_type_display(pentest):
@@ -231,7 +233,25 @@ def _build_finding_data(activity, figure_counter):
         technique_name = activity.technique.name_pt or activity.technique.name
         technique_id = activity.technique.mitre_id
 
+    # OWASP item info
+    owasp_item_name = ''
+    owasp_item_id = ''
+    if activity.owasp_item:
+        owasp_item_name = activity.owasp_item.name_pt or activity.owasp_item.name
+        owasp_item_id = activity.owasp_item.owasp_id
+
+    # Framework reference (generic label for the template)
+    framework_ref_label = ''
+    framework_ref_value = ''
+    if technique_id:
+        framework_ref_label = 'MITRE ATT&CK'
+        framework_ref_value = f'{technique_id} - {technique_name}'
+    elif owasp_item_id:
+        framework_ref_label = 'OWASP'
+        framework_ref_value = f'{owasp_item_id} - {owasp_item_name}'
+
     return {
+        'id': str(activity.pk),
         'name': activity.name,
         'risk': risk,
         'risk_display': RISK_DISPLAY.get(risk, risk),
@@ -244,6 +264,10 @@ def _build_finding_data(activity, figure_counter):
         'recommendation': _md_to_html(activity.recommendation),
         'technique_name': technique_name,
         'technique_id': technique_id,
+        'owasp_item_name': owasp_item_name,
+        'owasp_item_id': owasp_item_id,
+        'framework_ref_label': framework_ref_label,
+        'framework_ref_value': framework_ref_value,
         'evidences': evidences_data,
         # Retest fields (populated later if applicable)
         'retest_status': None,
@@ -252,6 +276,85 @@ def _build_finding_data(activity, figure_counter):
         'retest_observations': None,
         'retest_evidences': [],
     }, figure_counter
+
+
+def _build_framework_sections(findings, activities, pentest_frameworks):
+    """Group findings into framework sections, respecting priority order.
+
+    Each section is a dict with 'name', 'framework_type', and 'findings'.
+    Activities not matching any framework go into an 'Outros' section at the end.
+    """
+    if not pentest_frameworks:
+        # No frameworks: single unnamed section with all findings
+        return [{'name': '', 'framework_type': '', 'findings': findings}]
+
+    # Build a map of activity_id -> finding_data
+    act_list = list(activities)
+    finding_map = {}
+    for idx, act in enumerate(act_list):
+        if idx < len(findings):
+            finding_map[str(act.pk)] = findings[idx]
+
+    # Get OWASP framework IDs
+    owasp_fw_ids = {
+        fw.id: fw for fw in pentest_frameworks
+        if fw.framework_type.startswith('owasp_')
+    }
+
+    has_mitre = any(fw.framework_type == 'mitre_attack' for fw in pentest_frameworks)
+
+    # Assign each finding to a framework
+    fw_findings = {fw.id: [] for fw in pentest_frameworks}
+    unassigned = []
+    assigned_ids = set()
+
+    for act in act_list:
+        finding = finding_map.get(str(act.pk))
+        if not finding:
+            continue
+
+        placed = False
+
+        # Check MITRE
+        if has_mitre and act.technique_id:
+            mitre_fw = next(
+                (fw for fw in pentest_frameworks if fw.framework_type == 'mitre_attack'),
+                None,
+            )
+            if mitre_fw:
+                fw_findings[mitre_fw.id].append(finding)
+                assigned_ids.add(finding['id'])
+                placed = True
+
+        # Check OWASP
+        if not placed and act.owasp_item_id and act.owasp_item:
+            fw_id = act.owasp_item.framework_id
+            if fw_id in owasp_fw_ids:
+                fw_findings[fw_id].append(finding)
+                assigned_ids.add(finding['id'])
+                placed = True
+
+        if not placed:
+            unassigned.append(finding)
+
+    sections = []
+    for fw in pentest_frameworks:
+        section_findings = fw_findings.get(fw.id, [])
+        if section_findings:
+            sections.append({
+                'name': fw.name,
+                'framework_type': fw.framework_type,
+                'findings': section_findings,
+            })
+
+    if unassigned:
+        sections.append({
+            'name': 'Outros',
+            'framework_type': '',
+            'findings': unassigned,
+        })
+
+    return sections
 
 
 def generate_pentest_report(report):
@@ -266,9 +369,22 @@ def generate_pentest_report(report):
         # Get activities ordered by start_datetime (nulls last)
         activities = Activity.objects.filter(
             pentest=pentest, enabled=True,
-        ).select_related('technique').prefetch_related('evidences').order_by(
+        ).select_related('technique', 'owasp_item', 'owasp_item__framework').prefetch_related(
+            'evidences',
+        ).order_by(
             models.F('start_datetime').asc(nulls_last=True), 'created',
         )
+
+        # Get pentest frameworks ordered by priority
+        pentest_frameworks = []
+        if pentest.pentest_type:
+            pentest_frameworks = list(
+                pentest.pentest_type.frameworks.filter(enabled=True)
+                .order_by('framework_type')
+            )
+            pentest_frameworks.sort(
+                key=lambda fw: FRAMEWORK_PRIORITY.get(fw.framework_type, 99)
+            )
 
         # Build findings data
         findings = []
@@ -276,6 +392,12 @@ def generate_pentest_report(report):
         for act in activities:
             finding_data, figure_counter = _build_finding_data(act, figure_counter)
             findings.append(finding_data)
+
+        # Group findings into framework sections
+        multiple_frameworks = len(pentest_frameworks) > 1
+        framework_sections = _build_framework_sections(
+            findings, activities, pentest_frameworks,
+        )
 
         # If a retest is linked, enrich findings with retest data
         retest = report.retest
@@ -463,6 +585,8 @@ def generate_pentest_report(report):
             's_logo_b64': s_logo_b64,
             'has_retest': has_retest,
             'retest_summary': retest_summary,
+            'framework_sections': framework_sections,
+            'multiple_frameworks': multiple_frameworks,
         }
 
         # Render HTML
