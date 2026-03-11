@@ -26,6 +26,8 @@ from secmatrix.dbmodels.activity_evidence import ActivityEvidence
 from secmatrix.dbmodels.activity_share import ActivityShare
 from secmatrix.dbmodels.download_token import DownloadToken
 from secmatrix.dbmodels.report import Report
+from secmatrix.dbmodels.retest import Retest, RetestActivity
+from secmatrix.dbmodels.retest_evidence import RetestEvidence
 
 
 class UserManager(BaseUserManager):

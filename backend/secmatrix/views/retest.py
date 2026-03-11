@@ -1,0 +1,326 @@
+import os
+
+from django.db import models as db_models
+from django.core.files.storage import default_storage
+from django.core.files.base import ContentFile
+from rest_framework import status
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from secmatrix.decorators import require_scope
+from secmatrix.models import Pentest, Activity, Retest, RetestActivity, RetestEvidence
+from secmatrix.retest_serializers import (
+    RetestListSerializer,
+    RetestDetailSerializer,
+    RetestCreateSerializer,
+    RetestActivityUpdateSerializer,
+    RetestActivitySerializer,
+    RetestEvidenceSerializer,
+)
+
+
+class RetestBaseView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def _can_view_pentest(self, user, pentest):
+        if user.is_admin:
+            return True
+        if user.company_memberships.filter(
+            company=pentest.company, is_admin=True
+        ).exists():
+            return True
+        membership = pentest.members.filter(user=user).first()
+        if not membership:
+            return False
+        if membership.team == 'blue_team' and not pentest.blue_team_enabled:
+            return False
+        return True
+
+    def get_pentest(self, pk, user):
+        try:
+            pentest = Pentest.objects.select_related('company').get(pk=pk, enabled=True)
+        except Pentest.DoesNotExist:
+            return None, Response(
+                {'detail': 'Teste de invasao nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if not self._can_view_pentest(user, pentest):
+            return None, Response(
+                {'detail': 'Acesso negado.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        return pentest, None
+
+    def get_retest_activity(self, request, pk, retest_pk, retest_activity_pk):
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return None, None, error
+
+        try:
+            ra = RetestActivity.objects.select_related(
+                'retest', 'retest__pentest__company', 'activity'
+            ).get(
+                pk=retest_activity_pk,
+                retest__pk=retest_pk,
+                retest__pentest=pentest,
+                enabled=True,
+            )
+        except RetestActivity.DoesNotExist:
+            return None, None, Response(
+                {'detail': 'Apontamento do reteste nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        return pentest, ra, None
+
+
+class RetestListCreateView(RetestBaseView):
+
+    @require_scope(required_scope='auth')
+    def get(self, request, pk):
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        retests = Retest.objects.filter(
+            pentest=pentest, enabled=True
+        ).select_related('analyst')
+
+        serializer = RetestListSerializer(retests, many=True)
+        return Response(serializer.data)
+
+    @require_scope(required_scope='auth')
+    def post(self, request, pk):
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        serializer = RetestCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        retest = serializer.save(pentest=pentest)
+
+        # Auto-create RetestActivity for each enabled activity in the pentest
+        activities = Activity.objects.filter(
+            pentest=pentest, enabled=True
+        ).order_by('start_datetime')
+
+        retest_activities = [
+            RetestActivity(retest=retest, activity=activity)
+            for activity in activities
+        ]
+        RetestActivity.objects.bulk_create(retest_activities)
+
+        detail = RetestDetailSerializer(retest).data
+        return Response(detail, status=status.HTTP_201_CREATED)
+
+
+class RetestDetailView(RetestBaseView):
+
+    @require_scope(required_scope='auth')
+    def get(self, request, pk, retest_pk):
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        try:
+            retest = Retest.objects.select_related('analyst').get(
+                pk=retest_pk, pentest=pentest, enabled=True
+            )
+        except Retest.DoesNotExist:
+            return Response(
+                {'detail': 'Reteste nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        serializer = RetestDetailSerializer(retest)
+        return Response(serializer.data)
+
+    @require_scope(required_scope='auth')
+    def put(self, request, pk, retest_pk):
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        try:
+            retest = Retest.objects.get(
+                pk=retest_pk, pentest=pentest, enabled=True
+            )
+        except Retest.DoesNotExist:
+            return Response(
+                {'detail': 'Reteste nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        serializer = RetestCreateSerializer(retest, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        detail = RetestDetailSerializer(retest).data
+        return Response(detail)
+
+    @require_scope(required_scope='auth')
+    def delete(self, request, pk, retest_pk):
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        try:
+            retest = Retest.objects.get(
+                pk=retest_pk, pentest=pentest, enabled=True
+            )
+        except Retest.DoesNotExist:
+            return Response(
+                {'detail': 'Reteste nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        retest.enabled = False
+        retest.save()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class RetestActivityUpdateView(RetestBaseView):
+
+    @require_scope(required_scope='auth')
+    def get(self, request, pk, retest_pk, retest_activity_pk):
+        pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk)
+        if error:
+            return error
+
+        serializer = RetestActivitySerializer(ra, context={'request': request})
+        return Response(serializer.data)
+
+    @require_scope(required_scope='auth')
+    def put(self, request, pk, retest_pk, retest_activity_pk):
+        pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk)
+        if error:
+            return error
+
+        serializer = RetestActivityUpdateSerializer(ra, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+
+        detail = RetestActivitySerializer(ra, context={'request': request}).data
+        return Response(detail)
+
+
+class RetestEvidenceListCreateView(RetestBaseView):
+    parser_classes = [MultiPartParser, FormParser]
+
+    @require_scope(required_scope='auth')
+    def get(self, request, pk, retest_pk, retest_activity_pk):
+        pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk)
+        if error:
+            return error
+
+        evidences = ra.evidences.filter(enabled=True)
+        serializer = RetestEvidenceSerializer(evidences, many=True, context={'request': request})
+        return Response(serializer.data)
+
+    @require_scope(required_scope='auth')
+    def post(self, request, pk, retest_pk, retest_activity_pk):
+        pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk)
+        if error:
+            return error
+
+        uploaded_file = request.FILES.get('file')
+        if not uploaded_file:
+            return Response(
+                {'detail': 'Nenhum arquivo enviado.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Auto-detect image type by extension
+        image_extensions = {'.jpg', '.jpeg', '.gif', '.png', '.mp4'}
+        ext = os.path.splitext(uploaded_file.name)[1].lower()
+        if ext in image_extensions:
+            file_type = 'image'
+        else:
+            file_type = request.data.get('file_type', 'other')
+            if file_type not in dict(RetestEvidence.TYPE_CHOICES):
+                file_type = 'other'
+
+        # Auto-assign next order
+        max_order = ra.evidences.filter(enabled=True).aggregate(
+            m=db_models.Max('order')
+        )['m'] or 0
+        next_order = max_order + 1
+
+        evidence = RetestEvidence.objects.create(
+            retest_activity=ra,
+            file='',
+            file_name=uploaded_file.name,
+            file_type=file_type,
+            order=next_order,
+        )
+
+        # Build path: retest_evidences/{company_id}/{pentest_id}/{retest_id}/{evidence_id}
+        file_path = os.path.join(
+            'retest_evidences',
+            str(pentest.company_id),
+            str(pentest.id),
+            str(ra.retest_id),
+            str(evidence.id),
+        )
+
+        file_content = uploaded_file.read()
+        saved_path = default_storage.save(file_path, ContentFile(file_content))
+        evidence.file = saved_path
+
+        # Generate thumbnail for images
+        thumbnail_extensions = {'.jpg', '.jpeg', '.gif', '.png'}
+        if ext in thumbnail_extensions:
+            try:
+                from PIL import Image as PILImage
+                from io import BytesIO
+
+                img = PILImage.open(BytesIO(file_content))
+                img.thumbnail((200, 200))
+
+                if img.mode in ('RGBA', 'P'):
+                    img = img.convert('RGB')
+
+                thumb_io = BytesIO()
+                img.save(thumb_io, format='JPEG', quality=80)
+                thumb_io.seek(0)
+
+                thumb_path = file_path + '_thumb'
+                saved_thumb = default_storage.save(thumb_path, ContentFile(thumb_io.read()))
+                evidence.thumbnail = saved_thumb
+            except Exception:
+                pass
+
+        evidence.save(update_fields=['file', 'thumbnail'])
+
+        serializer = RetestEvidenceSerializer(evidence, context={'request': request})
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+class RetestEvidenceDetailView(RetestBaseView):
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    @require_scope(required_scope='auth')
+    def delete(self, request, pk, retest_pk, retest_activity_pk, evidence_pk):
+        pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk)
+        if error:
+            return error
+
+        try:
+            evidence = RetestEvidence.objects.get(
+                pk=evidence_pk,
+                retest_activity=ra,
+                enabled=True,
+            )
+        except RetestEvidence.DoesNotExist:
+            return Response(
+                {'detail': 'Evidencia nao encontrada.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        evidence.enabled = False
+        evidence.save()
+        return Response(status=status.HTTP_204_NO_CONTENT)

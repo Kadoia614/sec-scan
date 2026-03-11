@@ -31,6 +31,11 @@ from secmatrix.views.report import (
     ReportListCreateView, ReportDetailView,
     ReportDownloadView, ReportRegenerateView,
 )
+from secmatrix.views.retest import (
+    RetestListCreateView, RetestDetailView,
+    RetestActivityUpdateView,
+    RetestEvidenceListCreateView, RetestEvidenceDetailView,
+)
 from secmatrix.views.mitre import (
     MitreTacticListView, MitreTacticDetailView,
     MitreTechniqueListView, MitreTechniqueDetailView,
@@ -96,6 +101,13 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/reports/<uuid:report_pk>/', ReportDetailView.as_view(), name='report-detail'),
     path('api/pentests/<uuid:pk>/reports/<uuid:report_pk>/download/', ReportDownloadView.as_view(), name='report-download'),
     path('api/pentests/<uuid:pk>/reports/<uuid:report_pk>/regenerate/', ReportRegenerateView.as_view(), name='report-regenerate'),
+
+    # Retests
+    path('api/pentests/<uuid:pk>/retests/', RetestListCreateView.as_view(), name='retest-list'),
+    path('api/pentests/<uuid:pk>/retests/<uuid:retest_pk>/', RetestDetailView.as_view(), name='retest-detail'),
+    path('api/pentests/<uuid:pk>/retests/<uuid:retest_pk>/activities/<uuid:retest_activity_pk>/', RetestActivityUpdateView.as_view(), name='retest-activity-detail'),
+    path('api/pentests/<uuid:pk>/retests/<uuid:retest_pk>/activities/<uuid:retest_activity_pk>/evidences/', RetestEvidenceListCreateView.as_view(), name='retest-evidence-list'),
+    path('api/pentests/<uuid:pk>/retests/<uuid:retest_pk>/activities/<uuid:retest_activity_pk>/evidences/<uuid:evidence_pk>/', RetestEvidenceDetailView.as_view(), name='retest-evidence-detail'),
 
     # Evidence download (public, uses single-use token)
     path('api/evidences/download/', EvidenceDownloadView.as_view(), name='evidence-download'),

@@ -15,6 +15,9 @@ import PentestDashboard from "pages/pentests/PentestDashboard";
 import PentestTechnique from "pages/pentests/PentestTechnique";
 import ActivityForm from "pages/pentests/ActivityForm";
 import PentestReports from "pages/pentests/PentestReports";
+import RetestList from "pages/pentests/RetestList";
+import RetestDetail from "pages/pentests/RetestDetail";
+import RetestActivityPage from "pages/pentests/RetestActivityPage";
 import "./App.css";
 
 function App() {
@@ -47,6 +50,9 @@ function App() {
               <Route path="/pentests/:id/technique/:techniqueId" element={<PentestTechnique />} />
               <Route path="/pentests/:id/technique/:techniqueId/activity/new" element={<ActivityForm />} />
               <Route path="/pentests/:id/technique/:techniqueId/activity/:activityId/edit" element={<ActivityForm />} />
+              <Route path="/pentests/:id/retests" element={<RetestList />} />
+              <Route path="/pentests/:id/retests/:retestId" element={<RetestDetail />} />
+              <Route path="/pentests/:id/retests/:retestId/activity/:retestActivityId" element={<RetestActivityPage />} />
               <Route path="/pentests/:id/reports" element={<PentestReports />} />
               <Route path="/pentests/:id/edit" element={<PentestForm />} />
               <Route path="/admin/companies" element={<Companies />} />
