@@ -20,6 +20,7 @@ from secmatrix.dbmodels.mitre_mitigation import MitreMitigation
 from secmatrix.dbmodels.mitre_group import MitreGroup
 from secmatrix.dbmodels.mitre_software import MitreSoftware
 from secmatrix.dbmodels.mitre_data_source import MitreDataSource, MitreDataComponent
+from secmatrix.dbmodels.owasp_item import OwaspItem
 from secmatrix.dbmodels.pentest_type import PentestType
 from secmatrix.dbmodels.pentest import Pentest
 from secmatrix.dbmodels.pentest_member import PentestMember
