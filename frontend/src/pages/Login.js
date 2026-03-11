@@ -127,7 +127,7 @@ function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
           Acessar o sistema
         </h1>
         <p className="text-sm text-gray-500 mt-2">
-          Digite o código de 6 dígitos enviado ao seu e-mail.
+          Digite o código de 6 dígitos do seu aplicativo autenticador.
         </p>
       </CardHeader>
       <CardContent>
@@ -173,13 +173,13 @@ function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
           ← Voltar
         </button>
         <p className="text-xs text-gray-500">
-          Não recebeu o código?{" "}
+          Problemas com o código?{" "}
           <button
             type="button"
             className="text-blue-600 hover:underline font-medium"
             onClick={onBack}
           >
-            Reenviar
+            Tentar novamente
           </button>
         </p>
       </CardFooter>
