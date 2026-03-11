@@ -352,6 +352,11 @@ class ActivityEvidenceDetailView(ActivityBaseView):
             evidence.order = int(order)
             update_fields.append('order')
 
+        file_type = request.data.get('file_type')
+        if file_type is not None and file_type in dict(ActivityEvidence.TYPE_CHOICES):
+            evidence.file_type = file_type
+            update_fields.append('file_type')
+
         if update_fields:
             evidence.save(update_fields=update_fields)
 

@@ -8,6 +8,7 @@ class ActivityEvidence(Base):
         ('image', 'Imagem'),
         ('source_code', 'Codigo fonte'),
         ('text', 'Arquivo texto'),
+        ('note', 'Nota'),
         ('other', 'Outro'),
     ]
 

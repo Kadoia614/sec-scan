@@ -168,6 +168,7 @@ def _get_evidence_data(evidence, figure_counter):
     ext = evidence.file_name.rsplit('.', 1)[-1].lower() if '.' in evidence.file_name else ''
     is_image = ext in IMAGE_EXTENSIONS
     is_text = evidence.file_type in ('source_code', 'text')
+    is_note = evidence.file_type == 'note'
 
     result = {
         'name': evidence.name,
@@ -176,6 +177,7 @@ def _get_evidence_data(evidence, figure_counter):
         'file_type_display': evidence.get_file_type_display(),
         'is_image': is_image,
         'is_text': is_text,
+        'is_note': is_note,
         'extension': ext if ext != 'jpg' else 'jpeg',
         'base64': '',
         'text_content': '',
@@ -192,7 +194,7 @@ def _get_evidence_data(evidence, figure_counter):
 
         if is_image:
             result['base64'] = base64.b64encode(data).decode('utf-8')
-        elif is_text:
+        elif is_text or is_note:
             result['text_content'] = data.decode('utf-8', errors='replace')
     except Exception as e:
         logger.warning(f'Could not read evidence file {evidence.file_name}: {e}')
@@ -221,7 +223,7 @@ def _build_finding_data(activity, figure_counter):
     # Load evidences (only image, source_code, text)
     evidences_data = []
     for ev in activity.evidences.filter(
-        enabled=True, file_type__in=['image', 'source_code', 'text'],
+        enabled=True, file_type__in=['image', 'source_code', 'text', 'note'],
     ).order_by('order', 'created'):
         figure_counter += 1
         evidences_data.append(_get_evidence_data(ev, figure_counter))
@@ -433,7 +435,7 @@ def generate_pentest_report(report):
                     # Load retest evidences
                     retest_evs = []
                     for rev in ra.evidences.filter(
-                        enabled=True, file_type__in=['image', 'source_code', 'text'],
+                        enabled=True, file_type__in=['image', 'source_code', 'text', 'note'],
                     ).order_by('order', 'created'):
                         figure_counter += 1
                         retest_evs.append(_get_evidence_data(rev, figure_counter))
