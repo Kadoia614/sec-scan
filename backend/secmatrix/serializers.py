@@ -41,12 +41,17 @@ class UserSerializer(serializers.Serializer):
 
 
 class CompanySerializer(serializers.ModelSerializer):
+    cnpj = serializers.CharField(max_length=18, required=False, allow_blank=True, allow_null=True)
+
     class Meta:
         model = Company
         fields = ['id', 'name', 'cnpj', 'enabled', 'created', 'updated']
         read_only_fields = ['id', 'created', 'updated']
 
     def validate_cnpj(self, value):
+        if not value:
+            return None
+
         digits = ''.join(c for c in value if c.isdigit())
 
         if len(digits) != 14:

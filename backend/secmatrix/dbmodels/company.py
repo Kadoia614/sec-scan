@@ -5,7 +5,7 @@ from secmatrix.dbmodels.base import Base
 
 class Company(Base):
     name = models.CharField(max_length=255)
-    cnpj = models.CharField(max_length=18, unique=True)
+    cnpj = models.CharField(max_length=18, unique=True, blank=True, null=True)
 
     class Meta:
         verbose_name = 'Company'

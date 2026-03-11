@@ -114,7 +114,7 @@ export default function CompanyForm() {
     e.preventDefault();
     setError("");
 
-    if (!validateCnpj(cnpj)) {
+    if (cnpj && !validateCnpj(cnpj)) {
       setError("CNPJ inválido.");
       return;
     }
@@ -122,7 +122,7 @@ export default function CompanyForm() {
     setLoading(true);
 
     try {
-      const data = { name, cnpj };
+      const data = { name, cnpj: cnpj || null };
       if (isEditing) {
         await api.put(`/api/companies/${id}/`, data);
       } else {
@@ -283,7 +283,6 @@ export default function CompanyForm() {
                     value={cnpj}
                     onChange={(e) => setCnpj(formatCnpj(e.target.value))}
                     placeholder="00.000.000/0000-00"
-                    required
                   />
                 </div>
               </div>
