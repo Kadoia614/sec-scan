@@ -158,6 +158,29 @@ class ActivityDetailView(ActivityBaseView):
         )
 
     @require_scope(required_scope='auth')
+    def patch(self, request, pk, activity_pk):
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        try:
+            activity = Activity.objects.get(
+                pk=activity_pk, pentest=pentest, enabled=True
+            )
+        except Activity.DoesNotExist:
+            return Response(
+                {'detail': 'Cenario nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        serializer = ActivityCreateUpdateSerializer(activity, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(
+            ActivityDetailSerializer(activity, context={'request': request}).data,
+        )
+
+    @require_scope(required_scope='auth')
     def delete(self, request, pk, activity_pk):
         pentest, error = self.get_pentest(pk, request.user)
         if error:
