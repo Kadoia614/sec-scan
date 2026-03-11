@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Shield,
   Building2,
+  ClipboardList,
   Settings,
   Users,
   UserPlus,
@@ -54,6 +55,7 @@ const menuStructure = [
     adminOnly: true,
     children: [
       { id: "companies", path: "/admin/companies", label: "Empresas", icon: Building2 },
+      { id: "pentest-types", path: "/admin/pentest-types", label: "Tipos de Teste", icon: ClipboardList },
       { id: "settings", path: "/admin/settings", label: "Configurações", icon: Settings },
     ],
   },

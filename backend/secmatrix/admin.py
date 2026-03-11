@@ -12,6 +12,7 @@ from django.utils.html import format_html
 
 from .models import (
     User, Company, CompanyMember, PasswordPolicy, CompanyPasswordPolicy,
+    Framework, PentestType,
     MitreTactic, MitreTechnique, MitreMitigation,
     MitreGroup, MitreSoftware, MitreDataSource, MitreDataComponent,
     Pentest, PentestMember,
@@ -141,6 +142,21 @@ class CompanyMemberAdmin(admin.ModelAdmin):
     list_display = ('user', 'company', 'is_admin', 'created')
     list_filter = ('is_admin', 'company')
     autocomplete_fields = ['user', 'company']
+
+
+@admin.register(Framework)
+class FrameworkAdmin(admin.ModelAdmin):
+    list_display = ('name', 'slug', 'framework_type', 'version', 'enabled')
+    search_fields = ('name', 'slug')
+    list_filter = ('framework_type', 'enabled')
+
+
+@admin.register(PentestType)
+class PentestTypeAdmin(admin.ModelAdmin):
+    list_display = ('name', 'slug', 'color', 'enabled')
+    search_fields = ('name', 'slug')
+    list_filter = ('enabled',)
+    filter_horizontal = ('frameworks',)
 
 
 class PentestMemberInline(admin.TabularInline):

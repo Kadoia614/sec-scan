@@ -25,6 +25,13 @@ class Activity(Base):
         on_delete=models.CASCADE,
         related_name='activities',
     )
+    framework = models.ForeignKey(
+        'secmatrix.Framework',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='activities',
+    )
     technique = models.ForeignKey(
         'secmatrix.MitreTechnique',
         on_delete=models.SET_NULL,

@@ -87,6 +87,12 @@ PENTEST_TYPE_DISPLAY = {
     'wargame': 'War Games',
 }
 
+def _get_pentest_type_display(pentest):
+    """Get display name for pentest type (supports both FK and legacy slug)."""
+    if pentest.pentest_type:
+        return pentest.pentest_type.name
+    return ''
+
 IMAGE_EXTENSIONS = {'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg'}
 
 REPORTS_TEMPLATE_DIR = os.path.join(
@@ -436,9 +442,7 @@ def generate_pentest_report(report):
             'company_name': company.name,
             'consultant_company': consultant_company,
             'pentest_name': pentest.name,
-            'pentest_type_display': PENTEST_TYPE_DISPLAY.get(
-                pentest.pentest_type, pentest.pentest_type
-            ),
+            'pentest_type_display': _get_pentest_type_display(pentest),
             'classification_display': classification_display,
             'report_date': report_date,
             'version_history': version_history,

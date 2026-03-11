@@ -18,6 +18,8 @@ import PentestReports from "pages/pentests/PentestReports";
 import RetestList from "pages/pentests/RetestList";
 import RetestDetail from "pages/pentests/RetestDetail";
 import RetestActivityPage from "pages/pentests/RetestActivityPage";
+import PentestTypes from "pages/admin/PentestTypes";
+import PentestTypeForm from "pages/admin/PentestTypeForm";
 import "./App.css";
 
 function App() {
@@ -58,6 +60,9 @@ function App() {
               <Route path="/admin/companies" element={<Companies />} />
               <Route path="/admin/companies/new" element={<CompanyForm />} />
               <Route path="/admin/companies/:id/edit" element={<CompanyForm />} />
+              <Route path="/admin/pentest-types" element={<PentestTypes />} />
+              <Route path="/admin/pentest-types/new" element={<PentestTypeForm />} />
+              <Route path="/admin/pentest-types/:id/edit" element={<PentestTypeForm />} />
               <Route path="/admin/settings" element={<AdminSettings />} />
             </Route>
 

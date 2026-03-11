@@ -20,6 +20,10 @@ from secmatrix.views.pentest import (
     PentestMitreNavView,
     PentestMitreHeatmapView,
 )
+from secmatrix.views.pentest_type import (
+    PentestTypeListCreateView, PentestTypeDetailView,
+    FrameworkListView,
+)
 from secmatrix.views.activity import (
     ActivityListCreateView, ActivityDetailView,
     ActivityEvidenceListCreateView, ActivityEvidenceDetailView,
@@ -77,6 +81,11 @@ urlpatterns = [
     # Password Policy
     path('api/password-policy/', SystemPasswordPolicyView.as_view(), name='password-policy'),
     path('api/companies/<uuid:pk>/password-policy/', CompanyPasswordPolicyView.as_view(), name='company-password-policy'),
+
+    # Pentest Types & Frameworks
+    path('api/pentest-types/', PentestTypeListCreateView.as_view(), name='pentest-type-list'),
+    path('api/pentest-types/<uuid:pk>/', PentestTypeDetailView.as_view(), name='pentest-type-detail'),
+    path('api/frameworks/', FrameworkListView.as_view(), name='framework-list'),
 
     # Pentests
     path('api/pentests/', PentestListCreateView.as_view(), name='pentest-list'),

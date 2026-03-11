@@ -360,7 +360,7 @@ export default function CompanyForm() {
                         </td>
                         <td className="px-4 py-3">
                           <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded border bg-muted text-muted-foreground">
-                            {pentest.type_display || pentest.pentest_type}
+                            {pentest.type_display || "-"}
                           </span>
                         </td>
                         <td className="px-4 py-3 text-muted-foreground text-xs font-mono">
@@ -372,15 +372,19 @@ export default function CompanyForm() {
                           {pentest.member_count}
                         </td>
                         <td className="px-4 py-3 text-center">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded ${
-                              pentest.blue_team_enabled
-                                ? "bg-emerald-500/10 text-emerald-400"
-                                : "bg-muted text-muted-foreground"
-                            }`}
-                          >
-                            {pentest.blue_team_enabled ? "Ativo" : "Inativo"}
-                          </span>
+                          {pentest.type_blue_team_enabled ? (
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded ${
+                                pentest.blue_team_enabled
+                                  ? "bg-emerald-500/10 text-emerald-400"
+                                  : "bg-muted text-muted-foreground"
+                              }`}
+                            >
+                              {pentest.blue_team_enabled ? "Ativo" : "Inativo"}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground text-xs">-</span>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-right">
                           <button

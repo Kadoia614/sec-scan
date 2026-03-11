@@ -13,12 +13,14 @@ from secmatrix.dbmodels.company import Company
 from secmatrix.dbmodels.company_member import CompanyMember
 from secmatrix.dbmodels.password_policy import PasswordPolicy
 from secmatrix.dbmodels.company_password_policy import CompanyPasswordPolicy
+from secmatrix.dbmodels.framework import Framework
 from secmatrix.dbmodels.mitre_tactic import MitreTactic
 from secmatrix.dbmodels.mitre_technique import MitreTechnique
 from secmatrix.dbmodels.mitre_mitigation import MitreMitigation
 from secmatrix.dbmodels.mitre_group import MitreGroup
 from secmatrix.dbmodels.mitre_software import MitreSoftware
 from secmatrix.dbmodels.mitre_data_source import MitreDataSource, MitreDataComponent
+from secmatrix.dbmodels.pentest_type import PentestType
 from secmatrix.dbmodels.pentest import Pentest
 from secmatrix.dbmodels.pentest_member import PentestMember
 from secmatrix.dbmodels.activity import Activity
