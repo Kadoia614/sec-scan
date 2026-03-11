@@ -22,6 +22,65 @@ from secmatrix.activity_serializers import (
 )
 
 
+def _generate_text_thumbnail(file_content, file_path, file_type):
+    """Generate a 200x200 thumbnail image from text content."""
+    from PIL import Image as PILImage, ImageDraw, ImageFont
+    from io import BytesIO
+
+    width, height = 200, 200
+    text = file_content.decode('utf-8', errors='replace')
+
+    # Colors per type
+    if file_type == 'note':
+        bg_color = '#fef9ee'
+        header_color = '#fdf0d5'
+        border_color = '#151b23'
+        text_color = '#333333'
+    elif file_type == 'source_code':
+        bg_color = '#1e1e1e'
+        header_color = '#2d2d2d'
+        border_color = '#569cd6'
+        text_color = '#d4d4d4'
+    else:
+        bg_color = '#f5f5f5'
+        header_color = '#e8e8e8'
+        border_color = '#999999'
+        text_color = '#333333'
+
+    img = PILImage.new('RGB', (width, height), bg_color)
+    draw = ImageDraw.Draw(img)
+
+    # Header bar
+    draw.rectangle([0, 0, width, 20], fill=header_color)
+    # Left border
+    draw.rectangle([0, 0, 3, height], fill=border_color)
+
+    try:
+        font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', 9)
+    except Exception:
+        try:
+            font = ImageFont.truetype('/System/Library/Fonts/Menlo.ttc', 9)
+        except Exception:
+            font = ImageFont.load_default()
+
+    # Draw text lines
+    lines = text.splitlines()
+    y = 24
+    for line in lines:
+        if y > height - 8:
+            break
+        draw.text((8, y), line[:40], fill=text_color, font=font)
+        y += 12
+
+    thumb_io = BytesIO()
+    img.save(thumb_io, format='PNG', quality=90)
+    thumb_io.seek(0)
+
+    thumb_path = file_path + '_thumb'
+    saved_thumb = default_storage.save(thumb_path, ContentFile(thumb_io.read()))
+    return saved_thumb
+
+
 class ActivityBaseView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -284,8 +343,9 @@ class ActivityEvidenceListCreateView(ActivityBaseView):
         saved_path = default_storage.save(file_path, ContentFile(file_content))
         evidence.file = saved_path
 
-        # Generate thumbnail for images
+        # Generate thumbnail
         thumbnail_extensions = {'.jpg', '.jpeg', '.gif', '.png'}
+        text_types = {'text', 'source_code', 'note'}
         if ext in thumbnail_extensions:
             try:
                 from PIL import Image as PILImage
@@ -304,6 +364,13 @@ class ActivityEvidenceListCreateView(ActivityBaseView):
                 thumb_path = file_path + '_thumb'
                 saved_thumb = default_storage.save(thumb_path, ContentFile(thumb_io.read()))
                 evidence.thumbnail = saved_thumb
+            except Exception:
+                pass
+        elif file_type in text_types:
+            try:
+                evidence.thumbnail = _generate_text_thumbnail(
+                    file_content, file_path, file_type
+                )
             except Exception:
                 pass
 
@@ -354,8 +421,29 @@ class ActivityEvidenceDetailView(ActivityBaseView):
 
         file_type = request.data.get('file_type')
         if file_type is not None and file_type in dict(ActivityEvidence.TYPE_CHOICES):
+            old_type = evidence.file_type
             evidence.file_type = file_type
             update_fields.append('file_type')
+
+            # Regenerate thumbnail when changing to/from text types
+            text_types = {'text', 'source_code', 'note'}
+            if file_type in text_types:
+                try:
+                    evidence.file.open('rb')
+                    file_content = evidence.file.read()
+                    evidence.file.close()
+                    file_path = evidence.file.name
+                    evidence.thumbnail = _generate_text_thumbnail(
+                        file_content, file_path, file_type
+                    )
+                    if 'thumbnail' not in update_fields:
+                        update_fields.append('thumbnail')
+                except Exception:
+                    pass
+            elif old_type in text_types and file_type not in text_types:
+                evidence.thumbnail = ''
+                if 'thumbnail' not in update_fields:
+                    update_fields.append('thumbnail')
 
         if update_fields:
             evidence.save(update_fields=update_fields)

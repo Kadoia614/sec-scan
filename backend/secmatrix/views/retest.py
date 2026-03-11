@@ -271,8 +271,9 @@ class RetestEvidenceListCreateView(RetestBaseView):
         saved_path = default_storage.save(file_path, ContentFile(file_content))
         evidence.file = saved_path
 
-        # Generate thumbnail for images
+        # Generate thumbnail
         thumbnail_extensions = {'.jpg', '.jpeg', '.gif', '.png'}
+        text_types = {'text', 'source_code', 'note'}
         if ext in thumbnail_extensions:
             try:
                 from PIL import Image as PILImage
@@ -291,6 +292,14 @@ class RetestEvidenceListCreateView(RetestBaseView):
                 thumb_path = file_path + '_thumb'
                 saved_thumb = default_storage.save(thumb_path, ContentFile(thumb_io.read()))
                 evidence.thumbnail = saved_thumb
+            except Exception:
+                pass
+        elif file_type in text_types:
+            try:
+                from secmatrix.views.activity import _generate_text_thumbnail
+                evidence.thumbnail = _generate_text_thumbnail(
+                    file_content, file_path, file_type
+                )
             except Exception:
                 pass
 
