@@ -5,11 +5,15 @@ export function renderMarkdown(text) {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
-  // Fenced code blocks ```...```
-  html = html.replace(
-    /```([\s\S]*?)```/g,
-    '<pre class="px-3 py-2 rounded bg-muted border border-border font-mono text-xs text-foreground overflow-x-auto my-2">$1</pre>'
-  );
+  // Extract fenced code blocks to protect from line processing
+  const codeBlocks = [];
+  html = html.replace(/```([\s\S]*?)```/g, (_, code) => {
+    const idx = codeBlocks.length;
+    codeBlocks.push(
+      `<pre class="px-3 py-2 rounded bg-muted border border-border font-mono text-xs text-foreground overflow-x-auto my-2">${code}</pre>`
+    );
+    return `\x00CODEBLOCK${idx}\x00`;
+  });
   // Inline code `...`
   html = html.replace(
     /`([^`]+)`/g,
@@ -25,12 +29,19 @@ export function renderMarkdown(text) {
     /\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g,
     '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:text-blue-300 underline transition-colors">$1</a>'
   );
-  // Process lines for lists
+  // Process lines for lists and line breaks
   const lines = html.split("\n");
   const result = [];
   let inOl = false;
   let inUl = false;
   for (const line of lines) {
+    // Preserve code block placeholders as-is
+    if (line.includes("\x00CODEBLOCK")) {
+      if (inOl) { result.push("</ol>"); inOl = false; }
+      if (inUl) { result.push("</ul>"); inUl = false; }
+      result.push(line);
+      continue;
+    }
     const olMatch = line.match(/^\s*(\d+)\.\s+(.*)/);
     const ulMatch = line.match(/^\s*-\s+(.*)/);
     if (olMatch) {
@@ -42,10 +53,17 @@ export function renderMarkdown(text) {
     } else {
       if (inOl) { result.push("</ol>"); inOl = false; }
       if (inUl) { result.push("</ul>"); inUl = false; }
-      result.push(line);
+      if (line.trim() === "") {
+        result.push('<div class="h-2"></div>');
+      } else {
+        result.push(line + "<br>");
+      }
     }
   }
   if (inOl) result.push("</ol>");
   if (inUl) result.push("</ul>");
-  return result.join("\n");
+  // Restore code blocks and clean trailing <br>
+  let output = result.join("\n").replace(/<br>\n*$/, "");
+  output = output.replace(/\x00CODEBLOCK(\d+)\x00/g, (_, idx) => codeBlocks[idx]);
+  return output;
 }
