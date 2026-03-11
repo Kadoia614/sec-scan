@@ -12,7 +12,7 @@ from django.utils.html import format_html
 
 from .models import (
     User, Company, CompanyMember, PasswordPolicy, CompanyPasswordPolicy,
-    Framework, PentestType, OwaspItem,
+    Framework, PentestType, OwaspItem, OwaspTestGuide,
     MitreTactic, MitreTechnique, MitreMitigation,
     MitreGroup, MitreSoftware, MitreDataSource, MitreDataComponent,
     Pentest, PentestMember,
@@ -165,6 +165,14 @@ class OwaspItemAdmin(admin.ModelAdmin):
     search_fields = ('owasp_id', 'name', 'name_pt')
     list_filter = ('framework', 'enabled')
     ordering = ('framework', 'order', 'owasp_id')
+
+
+@admin.register(OwaspTestGuide)
+class OwaspTestGuideAdmin(admin.ModelAdmin):
+    list_display = ('test_id', 'name', 'name_pt', 'owasp_item', 'order', 'enabled')
+    search_fields = ('test_id', 'name', 'name_pt')
+    list_filter = ('owasp_item__framework', 'enabled')
+    ordering = ('owasp_item', 'order', 'test_id')
 
 
 class PentestMemberInline(admin.TabularInline):

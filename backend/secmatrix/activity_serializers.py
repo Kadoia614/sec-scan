@@ -4,7 +4,7 @@ import mimetypes
 from django.core.files.storage import default_storage
 from rest_framework import serializers
 
-from secmatrix.models import Activity, ActivityEvidence
+from secmatrix.models import Activity, ActivityEvidence, OwaspTestGuide
 
 
 class ActivityEvidenceSerializer(serializers.ModelSerializer):
@@ -34,6 +34,13 @@ class ActivityEvidenceSerializer(serializers.ModelSerializer):
             return None
 
 
+class OwaspTestGuideMinimalSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = OwaspTestGuide
+        fields = ['id', 'test_id', 'name', 'name_pt']
+        read_only_fields = ['id']
+
+
 class ActivityListSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     risk_display = serializers.CharField(source='get_risk_display', read_only=True, default=None)
@@ -41,6 +48,7 @@ class ActivityListSerializer(serializers.ModelSerializer):
     technique_mitre_id = serializers.CharField(source='technique.mitre_id', read_only=True, default=None)
     owasp_item_name = serializers.SerializerMethodField()
     owasp_item_owasp_id = serializers.CharField(source='owasp_item.owasp_id', read_only=True, default=None)
+    owasp_test_guides = OwaspTestGuideMinimalSerializer(many=True, read_only=True)
     evidence_count = serializers.SerializerMethodField()
 
     class Meta:
@@ -51,6 +59,7 @@ class ActivityListSerializer(serializers.ModelSerializer):
             'origin', 'destination',
             'technique', 'technique_name', 'technique_mitre_id',
             'owasp_item', 'owasp_item_name', 'owasp_item_owasp_id',
+            'owasp_test_guides',
             'depends_on', 'evidence_count',
             'created', 'updated',
         ]
@@ -75,6 +84,7 @@ class ActivityDetailSerializer(serializers.ModelSerializer):
     risk_display = serializers.CharField(source='get_risk_display', read_only=True, default=None)
     technique_name = serializers.SerializerMethodField()
     owasp_item_name = serializers.SerializerMethodField()
+    owasp_test_guides = OwaspTestGuideMinimalSerializer(many=True, read_only=True)
     depends_on_name = serializers.CharField(source='depends_on.name', read_only=True, default=None)
     evidences = serializers.SerializerMethodField()
 
@@ -82,7 +92,7 @@ class ActivityDetailSerializer(serializers.ModelSerializer):
         model = Activity
         fields = [
             'id', 'pentest', 'technique', 'technique_name',
-            'owasp_item', 'owasp_item_name',
+            'owasp_item', 'owasp_item_name', 'owasp_test_guides',
             'name', 'description', 'start_datetime', 'end_datetime',
             'status', 'status_display', 'risk', 'risk_display',
             'caveat_description', 'recommendation',
@@ -110,6 +120,9 @@ class ActivityDetailSerializer(serializers.ModelSerializer):
 class ActivityCreateUpdateSerializer(serializers.ModelSerializer):
     origin = serializers.ListField(child=serializers.CharField(), required=False, default=list)
     destination = serializers.ListField(child=serializers.CharField(), required=False, default=list)
+    owasp_test_guide_ids = serializers.ListField(
+        child=serializers.UUIDField(), required=False, write_only=True,
+    )
 
     class Meta:
         model = Activity
@@ -117,6 +130,7 @@ class ActivityCreateUpdateSerializer(serializers.ModelSerializer):
             'name', 'description', 'start_datetime', 'end_datetime',
             'status', 'risk', 'caveat_description', 'recommendation',
             'origin', 'destination', 'technique', 'owasp_item', 'depends_on',
+            'owasp_test_guide_ids',
         ]
 
     def validate(self, data):
@@ -135,3 +149,19 @@ class ActivityCreateUpdateSerializer(serializers.ModelSerializer):
             })
 
         return data
+
+    def create(self, validated_data):
+        guide_ids = validated_data.pop('owasp_test_guide_ids', [])
+        activity = super().create(validated_data)
+        if guide_ids:
+            guides = OwaspTestGuide.objects.filter(id__in=guide_ids, enabled=True)
+            activity.owasp_test_guides.set(guides)
+        return activity
+
+    def update(self, instance, validated_data):
+        guide_ids = validated_data.pop('owasp_test_guide_ids', None)
+        activity = super().update(instance, validated_data)
+        if guide_ids is not None:
+            guides = OwaspTestGuide.objects.filter(id__in=guide_ids, enabled=True)
+            activity.owasp_test_guides.set(guides)
+        return activity
