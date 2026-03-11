@@ -112,10 +112,27 @@ def _load_image_b64(filename):
         return ''
 
 
+def _ensure_blank_before_lists(text):
+    """Insert a blank line before list items when missing, so the markdown
+    parser can detect them as lists instead of plain text."""
+    import re
+    lines = text.split('\n')
+    result = []
+    for i, line in enumerate(lines):
+        if i > 0 and re.match(r'\s*(\d+\.\s+|- )', line):
+            prev = result[-1] if result else ''
+            # Add blank line if previous line is not blank and not a list item
+            if prev.strip() and not re.match(r'\s*(\d+\.\s+|- )', prev):
+                result.append('')
+        result.append(line)
+    return '\n'.join(result)
+
+
 def _md_to_html(text):
     """Convert markdown text to HTML. Returns empty string if blank."""
     if not text or not text.strip():
         return ''
+    text = _ensure_blank_before_lists(text)
     return md.markdown(
         text,
         extensions=['tables', 'fenced_code', 'nl2br', 'sane_lists'],
