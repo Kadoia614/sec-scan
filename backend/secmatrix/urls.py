@@ -19,6 +19,7 @@ from secmatrix.views.pentest import (
     PentestMemberListCreateView, PentestMemberDetailView,
     PentestMitreNavView,
     PentestMitreHeatmapView,
+    PentestOwaspNavView,
 )
 from secmatrix.views.pentest_type import (
     PentestTypeListCreateView, PentestTypeDetailView,
@@ -94,6 +95,7 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/members/<uuid:member_pk>/', PentestMemberDetailView.as_view(), name='pentest-member-detail'),
     path('api/pentests/<uuid:pk>/mitre-nav/', PentestMitreNavView.as_view(), name='pentest-mitre-nav'),
     path('api/pentests/<uuid:pk>/mitre-heatmap/', PentestMitreHeatmapView.as_view(), name='pentest-mitre-heatmap'),
+    path('api/pentests/<uuid:pk>/owasp-nav/', PentestOwaspNavView.as_view(), name='pentest-owasp-nav'),
 
     # Activities
     path('api/pentests/<uuid:pk>/activities/', ActivityListCreateView.as_view(), name='activity-list'),
