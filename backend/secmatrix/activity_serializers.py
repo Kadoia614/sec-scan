@@ -9,15 +9,26 @@ from secmatrix.models import Activity, ActivityEvidence, OwaspTestGuide
 
 class ActivityEvidenceSerializer(serializers.ModelSerializer):
     file_type_display = serializers.CharField(source='get_file_type_display', read_only=True)
+    team_display = serializers.CharField(source='get_team_display', read_only=True)
     thumbnail_base64 = serializers.SerializerMethodField()
+    uploaded_by_name = serializers.SerializerMethodField()
+    uploaded_by_email = serializers.EmailField(source='uploaded_by.email', read_only=True, default=None)
 
     class Meta:
         model = ActivityEvidence
         fields = [
             'id', 'name', 'file', 'file_name', 'file_type', 'file_type_display',
-            'thumbnail_base64', 'order', 'created',
+            'thumbnail_base64', 'order', 'detection', 'team', 'team_display',
+            'uploaded_by', 'uploaded_by_name', 'uploaded_by_email',
+            'created',
         ]
         read_only_fields = ['id', 'created']
+
+    def get_uploaded_by_name(self, obj):
+        if not obj.uploaded_by:
+            return None
+        u = obj.uploaded_by
+        return f'{u.first_name} {u.last_name}'.strip() or u.email
 
     def get_thumbnail_base64(self, obj):
         if not obj.thumbnail:

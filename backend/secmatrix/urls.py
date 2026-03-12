@@ -43,6 +43,12 @@ from secmatrix.views.retest import (
     RetestActivityUpdateView,
     RetestEvidenceListCreateView, RetestEvidenceDetailView,
 )
+from secmatrix.views.detection import (
+    DetectionLogListCreateView, DetectionLogDetailView,
+    ResponseLogListCreateView, ResponseLogDetailView,
+    DetectionEvidenceListCreateView, DetectionEvidenceDetailView,
+    DetectionMetricsView,
+)
 from secmatrix.views.mitre import (
     MitreTacticListView, MitreTacticDetailView,
     MitreTechniqueListView, MitreTechniqueDetailView,
@@ -125,6 +131,15 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/retests/<uuid:retest_pk>/activities/<uuid:retest_activity_pk>/', RetestActivityUpdateView.as_view(), name='retest-activity-detail'),
     path('api/pentests/<uuid:pk>/retests/<uuid:retest_pk>/activities/<uuid:retest_activity_pk>/evidences/', RetestEvidenceListCreateView.as_view(), name='retest-evidence-list'),
     path('api/pentests/<uuid:pk>/retests/<uuid:retest_pk>/activities/<uuid:retest_activity_pk>/evidences/<uuid:evidence_pk>/', RetestEvidenceDetailView.as_view(), name='retest-evidence-detail'),
+
+    # Detection & Response (Blue/Purple Team)
+    path('api/pentests/<uuid:pk>/detections/', DetectionLogListCreateView.as_view(), name='detection-list'),
+    path('api/pentests/<uuid:pk>/detections/metrics/', DetectionMetricsView.as_view(), name='detection-metrics'),
+    path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/', DetectionLogDetailView.as_view(), name='detection-detail'),
+    path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/responses/', ResponseLogListCreateView.as_view(), name='response-list'),
+    path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/responses/<uuid:response_pk>/', ResponseLogDetailView.as_view(), name='response-detail'),
+    path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/evidences/', DetectionEvidenceListCreateView.as_view(), name='detection-evidence-list'),
+    path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/evidences/<uuid:evidence_pk>/', DetectionEvidenceDetailView.as_view(), name='detection-evidence-detail'),
 
     # Evidence download (public, uses single-use token)
     path('api/evidences/download/', EvidenceDownloadView.as_view(), name='evidence-download'),

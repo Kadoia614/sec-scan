@@ -13,7 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from secmatrix.decorators import require_scope
-from secmatrix.models import Activity, ActivityEvidence, ActivityShare, DownloadToken, Pentest, MitreTechnique, User
+from secmatrix.models import Activity, ActivityEvidence, ActivityShare, DownloadToken, Pentest, PentestMember, MitreTechnique, User
 from secmatrix.activity_serializers import (
     ActivityListSerializer,
     ActivityDetailSerializer,
@@ -324,6 +324,11 @@ class ActivityEvidenceListCreateView(ActivityBaseView):
         )['m'] or 0
         next_order = max_order + 1
 
+        # Determine team and detection flag from membership
+        membership = pentest.members.filter(user=request.user).first()
+        user_team = membership.team if membership else 'red_team'
+        is_detection = user_team in ('blue_team', 'purple_team')
+
         # Create evidence record first (to get the UUID)
         evidence = ActivityEvidence.objects.create(
             activity=activity,
@@ -331,6 +336,9 @@ class ActivityEvidenceListCreateView(ActivityBaseView):
             file_name=uploaded_file.name,
             file_type=file_type,
             order=next_order,
+            detection=is_detection,
+            uploaded_by=request.user,
+            team=user_team,
         )
 
         # Build path: evidences/{company_id}/{pentest_id}/{evidence_id}

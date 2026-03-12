@@ -1,0 +1,187 @@
+import base64
+import mimetypes
+
+from django.core.files.storage import default_storage
+from rest_framework import serializers
+
+from secmatrix.models import DetectionLog, ResponseLog, DetectionEvidence
+
+
+class DetectionEvidenceSerializer(serializers.ModelSerializer):
+    file_type_display = serializers.CharField(source='get_file_type_display', read_only=True)
+    thumbnail_base64 = serializers.SerializerMethodField()
+
+    class Meta:
+        model = DetectionEvidence
+        fields = [
+            'id', 'name', 'file', 'file_name', 'file_type', 'file_type_display',
+            'thumbnail_base64', 'order', 'created',
+        ]
+        read_only_fields = ['id', 'created']
+
+    def get_thumbnail_base64(self, obj):
+        if not obj.thumbnail:
+            return None
+        try:
+            mime, _ = mimetypes.guess_type('thumb.jpg')
+            if not mime:
+                mime = 'application/octet-stream'
+            with default_storage.open(obj.thumbnail.name, 'rb') as f:
+                content = f.read()
+            b64 = base64.b64encode(content).decode('ascii')
+            return f'data:{mime};base64,{b64}'
+        except Exception:
+            return None
+
+
+class ResponseLogListSerializer(serializers.ModelSerializer):
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+    responded_by_name = serializers.SerializerMethodField()
+    responded_by_email = serializers.EmailField(source='responded_by.email', read_only=True)
+    evidence_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ResponseLog
+        fields = [
+            'id', 'detection', 'responded_by', 'responded_by_name', 'responded_by_email',
+            'response_started_at', 'response_completed_at',
+            'status', 'status_display',
+            'evidence_count',
+            'created', 'updated',
+        ]
+        read_only_fields = ['id', 'created', 'updated']
+
+    def get_responded_by_name(self, obj):
+        u = obj.responded_by
+        return f'{u.first_name} {u.last_name}'.strip() or u.email
+
+    def get_evidence_count(self, obj):
+        return obj.evidences.filter(enabled=True).count()
+
+
+class ResponseLogDetailSerializer(serializers.ModelSerializer):
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+    responded_by_name = serializers.SerializerMethodField()
+    responded_by_email = serializers.EmailField(source='responded_by.email', read_only=True)
+    evidences = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ResponseLog
+        fields = [
+            'id', 'detection', 'responded_by', 'responded_by_name', 'responded_by_email',
+            'response_started_at', 'response_completed_at',
+            'containment_action', 'eradication_action', 'recovery_action',
+            'status', 'status_display', 'observations',
+            'evidences',
+            'created', 'updated',
+        ]
+        read_only_fields = ['id', 'created', 'updated']
+
+    def get_responded_by_name(self, obj):
+        u = obj.responded_by
+        return f'{u.first_name} {u.last_name}'.strip() or u.email
+
+    def get_evidences(self, obj):
+        qs = obj.evidences.filter(enabled=True)
+        return DetectionEvidenceSerializer(qs, many=True, context=self.context).data
+
+
+class ResponseLogCreateUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ResponseLog
+        fields = [
+            'response_started_at', 'response_completed_at',
+            'containment_action', 'eradication_action', 'recovery_action',
+            'status', 'observations',
+        ]
+
+    def validate(self, data):
+        started = data.get('response_started_at', getattr(self.instance, 'response_started_at', None))
+        completed = data.get('response_completed_at', getattr(self.instance, 'response_completed_at', None))
+        if started and completed and completed < started:
+            raise serializers.ValidationError({
+                'response_completed_at': 'A data de conclusao deve ser posterior a data de inicio.'
+            })
+        return data
+
+
+class DetectionLogListSerializer(serializers.ModelSerializer):
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+    confidence_display = serializers.CharField(source='get_confidence_display', read_only=True)
+    detection_method_display = serializers.CharField(source='get_detection_method_display', read_only=True)
+    detected_by_name = serializers.SerializerMethodField()
+    detected_by_email = serializers.EmailField(source='detected_by.email', read_only=True)
+    activity_name = serializers.CharField(source='activity.name', read_only=True, default=None)
+    evidence_count = serializers.SerializerMethodField()
+    response_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = DetectionLog
+        fields = [
+            'id', 'pentest', 'activity', 'activity_name',
+            'detected_by', 'detected_by_name', 'detected_by_email',
+            'detected_at', 'detection_method', 'detection_method_display',
+            'detection_source', 'alert_triggered_at',
+            'is_true_positive', 'confidence', 'confidence_display',
+            'status', 'status_display',
+            'evidence_count', 'response_count',
+            'created', 'updated',
+        ]
+        read_only_fields = ['id', 'created', 'updated']
+
+    def get_detected_by_name(self, obj):
+        u = obj.detected_by
+        return f'{u.first_name} {u.last_name}'.strip() or u.email
+
+    def get_evidence_count(self, obj):
+        return obj.evidences.filter(enabled=True).count()
+
+    def get_response_count(self, obj):
+        return obj.responses.filter(enabled=True).count()
+
+
+class DetectionLogDetailSerializer(serializers.ModelSerializer):
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+    confidence_display = serializers.CharField(source='get_confidence_display', read_only=True)
+    detection_method_display = serializers.CharField(source='get_detection_method_display', read_only=True)
+    detected_by_name = serializers.SerializerMethodField()
+    detected_by_email = serializers.EmailField(source='detected_by.email', read_only=True)
+    activity_name = serializers.CharField(source='activity.name', read_only=True, default=None)
+    evidences = serializers.SerializerMethodField()
+    responses = serializers.SerializerMethodField()
+
+    class Meta:
+        model = DetectionLog
+        fields = [
+            'id', 'pentest', 'activity', 'activity_name',
+            'detected_by', 'detected_by_name', 'detected_by_email',
+            'detected_at', 'detection_method', 'detection_method_display',
+            'detection_source', 'alert_triggered_at',
+            'is_true_positive', 'confidence', 'confidence_display',
+            'status', 'status_display', 'observations',
+            'evidences', 'responses',
+            'created', 'updated',
+        ]
+        read_only_fields = ['id', 'pentest', 'created', 'updated']
+
+    def get_detected_by_name(self, obj):
+        u = obj.detected_by
+        return f'{u.first_name} {u.last_name}'.strip() or u.email
+
+    def get_evidences(self, obj):
+        qs = obj.evidences.filter(enabled=True)
+        return DetectionEvidenceSerializer(qs, many=True, context=self.context).data
+
+    def get_responses(self, obj):
+        qs = obj.responses.filter(enabled=True).select_related('responded_by')
+        return ResponseLogListSerializer(qs, many=True).data
+
+
+class DetectionLogCreateUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DetectionLog
+        fields = [
+            'activity', 'detected_at', 'detection_method', 'detection_source',
+            'alert_triggered_at', 'is_true_positive', 'confidence',
+            'status', 'observations',
+        ]

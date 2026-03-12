@@ -1,0 +1,98 @@
+from django.conf import settings
+from django.db import models
+
+from secmatrix.dbmodels.base import Base
+
+
+class DetectionLog(Base):
+    STATUS_CHOICES = [
+        ('detected', 'Detectado'),
+        ('investigating', 'Investigando'),
+        ('confirmed', 'Confirmado'),
+        ('dismissed', 'Descartado'),
+        ('false_positive', 'Falso Positivo'),
+    ]
+
+    CONFIDENCE_CHOICES = [
+        ('low', 'Baixa'),
+        ('medium', 'Media'),
+        ('high', 'Alta'),
+        ('critical', 'Critica'),
+    ]
+
+    DETECTION_METHOD_CHOICES = [
+        ('siem', 'SIEM'),
+        ('edr', 'EDR'),
+        ('ids_ips', 'IDS/IPS'),
+        ('ndr', 'NDR'),
+        ('waf', 'WAF'),
+        ('dlp', 'DLP'),
+        ('av', 'Antivirus'),
+        ('email_gateway', 'Email Gateway'),
+        ('manual', 'Analise Manual'),
+        ('threat_hunting', 'Threat Hunting'),
+        ('log_analysis', 'Analise de Logs'),
+        ('user_report', 'Reporte de Usuario'),
+        ('other', 'Outro'),
+    ]
+
+    pentest = models.ForeignKey(
+        'secmatrix.Pentest',
+        on_delete=models.CASCADE,
+        related_name='detection_logs',
+    )
+    activity = models.ForeignKey(
+        'secmatrix.Activity',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='detection_logs',
+    )
+    detected_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='detections_made',
+    )
+    detected_at = models.DateTimeField(
+        help_text='Data/hora em que a atividade foi detectada',
+    )
+    detection_method = models.CharField(
+        max_length=30,
+        choices=DETECTION_METHOD_CHOICES,
+        default='other',
+    )
+    detection_source = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        help_text='Nome da ferramenta/alerta especifico',
+    )
+    alert_triggered_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Data/hora em que o alerta automatico foi disparado',
+    )
+    is_true_positive = models.BooleanField(
+        default=True,
+        help_text='Se a deteccao e um verdadeiro positivo',
+    )
+    confidence = models.CharField(
+        max_length=20,
+        choices=CONFIDENCE_CHOICES,
+        default='medium',
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default='detected',
+    )
+    observations = models.TextField(blank=True, default='')
+
+    class Meta:
+        verbose_name = 'Detection Log'
+        verbose_name_plural = 'Detection Logs'
+        ordering = ['-detected_at']
+
+    def __str__(self):
+        activity_name = self.activity.name if self.activity else 'Falso Positivo'
+        return f'Detection: {activity_name} by {self.detected_by}'
