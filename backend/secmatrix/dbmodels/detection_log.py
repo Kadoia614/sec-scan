@@ -88,6 +88,29 @@ class DetectionLog(Base):
     )
     observations = models.TextField(blank=True, default='')
 
+    # Refutation fields (Purple/Red Team can contest Blue Team detections)
+    refuted = models.BooleanField(
+        default=False,
+        help_text='Se a deteccao foi refutada pelo Purple/Red Team',
+    )
+    refuted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='detections_refuted',
+    )
+    refuted_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Data/hora da refutacao',
+    )
+    refutation_reason = models.TextField(
+        blank=True,
+        default='',
+        help_text='Motivo da refutacao pelo Purple/Red Team',
+    )
+
     class Meta:
         verbose_name = 'Detection Log'
         verbose_name_plural = 'Detection Logs'

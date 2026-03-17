@@ -17,11 +17,21 @@ import {
   ChevronRight,
   ChevronDown,
   LogOut,
+  List,
 } from "lucide-react";
 import { useAuth } from "contexts/AuthContext";
 import { SidebarProvider } from "contexts/SidebarContext";
 import { cn } from "lib/utils";
+import api from "lib/api";
 import PentestSidebar from "./PentestSidebar";
+
+const typeBadgeColors = {
+  blue: "bg-blue-400",
+  purple: "bg-purple-400",
+  orange: "bg-orange-400",
+  cyan: "bg-cyan-400",
+  rose: "bg-rose-400",
+};
 
 const menuStructure = [
   {
@@ -34,19 +44,19 @@ const menuStructure = [
   {
     id: "users",
     icon: Users,
-    label: "Usuários",
+    label: "Usuarios",
     requireUserAdmin: true,
     children: [
-      { id: "users-list", path: "/users", label: "Usuários", icon: Users },
-      { id: "users-new", path: "/users/new", label: "Adicionar Usuário", icon: UserPlus },
+      { id: "users-list", path: "/users", label: "Usuarios", icon: Users },
+      { id: "users-new", path: "/users/new", label: "Adicionar Usuario", icon: UserPlus },
     ],
   },
   {
     id: "pentests",
-    path: "/pentests",
     icon: Swords,
     label: "Testes",
-    children: null,
+    dynamic: true,
+    children: [],
   },
   {
     id: "admin",
@@ -56,22 +66,26 @@ const menuStructure = [
     children: [
       { id: "companies", path: "/admin/companies", label: "Empresas", icon: Building2 },
       { id: "pentest-types", path: "/admin/pentest-types", label: "Tipos de Teste", icon: ClipboardList },
-      { id: "settings", path: "/admin/settings", label: "Configurações", icon: Settings },
+      { id: "settings", path: "/admin/settings", label: "Configuracoes", icon: Settings },
     ],
   },
 ];
 
 const findActiveMenu = (pathname) => {
+  // Check pentests context first
+  if (pathname === "/pentests" || pathname.startsWith("/pentests/")) {
+    return { menuId: "pentests", subMenuId: null };
+  }
   for (const menu of menuStructure) {
     if (menu.path === pathname) {
       return { menuId: menu.id, subMenuId: null };
     }
     if (menu.children) {
       const sortedChildren = [...menu.children].sort(
-        (a, b) => b.path.length - a.path.length
+        (a, b) => (b.path?.length || 0) - (a.path?.length || 0)
       );
       for (const child of sortedChildren) {
-        if (pathname === child.path || pathname.startsWith(child.path + "/")) {
+        if (child.path && (pathname === child.path || pathname.startsWith(child.path + "/"))) {
           return { menuId: menu.id, subMenuId: child.id };
         }
       }
@@ -98,6 +112,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
   const [hoveredMenu, setHoveredMenu] = useState(null);
   const [flyoutPosition, setFlyoutPosition] = useState({ top: 0 });
   const [isSmallScreen, setIsSmallScreen] = useState(false);
+  const [pentestHistory, setPentestHistory] = useState([]);
   const hoverTimeoutRef = useRef(null);
   const location = useLocation();
 
@@ -106,6 +121,25 @@ export default function AppLayout({ darkMode, setDarkMode }) {
 
   const { menuId: activeMenuId, subMenuId: activeSubMenuId } =
     findActiveMenu(location.pathname);
+
+  // Fetch pentest history for sidebar
+  const fetchPentestHistory = useCallback(async () => {
+    try {
+      const res = await api.get("/api/pentests/history/");
+      setPentestHistory(res.data || []);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user) fetchPentestHistory();
+  }, [user, fetchPentestHistory]);
+
+  // Refresh history when navigating back from a pentest context
+  useEffect(() => {
+    if (user && !isPentestContext) fetchPentestHistory();
+  }, [location.pathname, user, isPentestContext, fetchPentestHistory]);
 
   useEffect(() => {
     if (!sidebarCollapsed && activeMenuId) {
@@ -153,9 +187,147 @@ export default function AppLayout({ darkMode, setDarkMode }) {
     }
   };
 
+  const renderPentestsMenu = () => {
+    const Icon = Swords;
+    const isExpanded = expandedMenus["pentests"];
+    const isActive = activeMenuId === "pentests";
+    const isHovered = hoveredMenu === "pentests";
+    const hasPentests = pentestHistory.length > 0;
+
+    return (
+      <div
+        key="pentests"
+        className="relative"
+        onMouseEnter={(e) => handleMenuHover("pentests", e)}
+        onMouseLeave={handleMenuLeave}
+      >
+        <button
+          onClick={() => {
+            if (hasPentests && !effectiveCollapsed) {
+              toggleMenu("pentests");
+            } else {
+              navigate("/pentests");
+            }
+          }}
+          className={cn(
+            "w-full flex items-center transition-all text-sm",
+            effectiveCollapsed
+              ? "justify-center p-2.5"
+              : "justify-between px-4 py-2.5",
+            isActive
+              ? "text-emerald-400 font-medium"
+              : "text-[#999] hover:text-[#f2f2f2] hover:bg-[#292929]/30"
+          )}
+        >
+          <div className="flex items-center gap-3">
+            <Icon size={18} />
+            {!effectiveCollapsed && (
+              <span className="font-medium text-sm">Testes</span>
+            )}
+          </div>
+          {!effectiveCollapsed && hasPentests && (
+            <ChevronDown
+              size={16}
+              className={cn(
+                "transition-transform duration-200",
+                isExpanded ? "rotate-180" : ""
+              )}
+            />
+          )}
+        </button>
+
+        {/* Flyout for collapsed sidebar */}
+        {effectiveCollapsed &&
+          isHovered &&
+          createPortal(
+            <div
+              className="fixed min-w-[220px] max-w-[280px]"
+              style={{
+                left: "72px",
+                top: `${flyoutPosition.top}px`,
+                zIndex: 99999,
+              }}
+              onMouseEnter={(e) => handleMenuHover("pentests", e)}
+              onMouseLeave={handleMenuLeave}
+            >
+              <div className="absolute left-0 top-3 -ml-1.5 w-3 h-3 bg-[#1f1f1f] border-l border-t border-[#333] rotate-[-45deg]" style={{ zIndex: 99999 }} />
+              <div className="bg-[#1f1f1f] border border-[#333] rounded-lg shadow-2xl py-2 ml-1">
+                <div className="px-3 py-2 border-b border-[#333]">
+                  <span className="font-semibold text-sm text-[#f2f2f2]">Testes</span>
+                </div>
+                <div className="max-h-[300px] overflow-y-auto scrollbar-thin">
+                  {pentestHistory.map((p) => (
+                    <Link
+                      key={p.id}
+                      to={`/pentests/${p.id}`}
+                      className="flex items-center gap-2 px-4 py-2 text-sm transition-colors text-[#999] hover:bg-[#292929] hover:text-[#f2f2f2]"
+                      onClick={() => setHoveredMenu(null)}
+                      title={`${p.name} — ${p.company_name}`}
+                    >
+                      {p.type_color && (
+                        <span className={cn("w-2 h-2 rounded-full shrink-0", typeBadgeColors[p.type_color] || "bg-gray-400")} />
+                      )}
+                      <span className="truncate">{p.name}</span>
+                    </Link>
+                  ))}
+                </div>
+                <div className="border-t border-[#333] mt-1 pt-1">
+                  <Link
+                    to="/pentests"
+                    className="flex items-center gap-2 px-4 py-2 text-sm transition-colors text-[#999] hover:bg-[#292929] hover:text-[#f2f2f2]"
+                    onClick={() => setHoveredMenu(null)}
+                  >
+                    <List size={14} />
+                    <span>Ver todos</span>
+                  </Link>
+                </div>
+              </div>
+            </div>,
+            document.body
+          )}
+
+        {/* Expanded submenu */}
+        {!effectiveCollapsed && isExpanded && hasPentests && (
+          <div className="bg-black/20">
+            <div className="max-h-[240px] overflow-y-auto scrollbar-thin space-y-0.5">
+              {pentestHistory.map((p) => (
+                <Link
+                  key={p.id}
+                  to={`/pentests/${p.id}`}
+                  className={cn(
+                    "flex items-center gap-2 w-full pl-8 pr-4 py-1.5 text-sm transition-colors",
+                    pentestId === p.id
+                      ? "text-emerald-400 font-medium"
+                      : "text-[#999]/70 hover:text-[#f2f2f2] hover:bg-white/5"
+                  )}
+                  title={`${p.name} — ${p.company_name}`}
+                >
+                  {p.type_color && (
+                    <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", typeBadgeColors[p.type_color] || "bg-gray-400")} />
+                  )}
+                  <span className="truncate text-[13px]">{p.name}</span>
+                </Link>
+              ))}
+            </div>
+            <Link
+              to="/pentests"
+              className="flex items-center gap-2 w-full pl-8 pr-4 py-1.5 text-[13px] transition-colors text-[#666] hover:text-[#f2f2f2] hover:bg-white/5 border-t border-[#333]/50"
+            >
+              <List size={12} />
+              <span>Ver todos</span>
+            </Link>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderMenuItem = (item) => {
     if (item.adminOnly && !user?.is_admin) return null;
     if (item.requireUserAdmin && !user?.is_admin && !user?.is_company_admin) return null;
+
+    // Special rendering for pentests menu
+    if (item.dynamic) return renderPentestsMenu();
 
     const Icon = item.icon;
     const hasChildren = item.children && item.children.length > 0;

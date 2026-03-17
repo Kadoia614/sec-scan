@@ -114,6 +114,8 @@ class DetectionLogListSerializer(serializers.ModelSerializer):
     activity_name = serializers.CharField(source='activity.name', read_only=True, default=None)
     evidence_count = serializers.SerializerMethodField()
     response_count = serializers.SerializerMethodField()
+    refuted_by_name = serializers.SerializerMethodField()
+    refuted_by_email = serializers.EmailField(source='refuted_by.email', read_only=True, default=None)
 
     class Meta:
         model = DetectionLog
@@ -124,6 +126,8 @@ class DetectionLogListSerializer(serializers.ModelSerializer):
             'detection_source', 'alert_triggered_at',
             'is_true_positive', 'confidence', 'confidence_display',
             'status', 'status_display',
+            'refuted', 'refuted_by', 'refuted_by_name', 'refuted_by_email',
+            'refuted_at', 'refutation_reason',
             'evidence_count', 'response_count',
             'created', 'updated',
         ]
@@ -131,6 +135,12 @@ class DetectionLogListSerializer(serializers.ModelSerializer):
 
     def get_detected_by_name(self, obj):
         u = obj.detected_by
+        return f'{u.first_name} {u.last_name}'.strip() or u.email
+
+    def get_refuted_by_name(self, obj):
+        if not obj.refuted_by:
+            return None
+        u = obj.refuted_by
         return f'{u.first_name} {u.last_name}'.strip() or u.email
 
     def get_evidence_count(self, obj):
@@ -147,6 +157,8 @@ class DetectionLogDetailSerializer(serializers.ModelSerializer):
     detected_by_name = serializers.SerializerMethodField()
     detected_by_email = serializers.EmailField(source='detected_by.email', read_only=True)
     activity_name = serializers.CharField(source='activity.name', read_only=True, default=None)
+    refuted_by_name = serializers.SerializerMethodField()
+    refuted_by_email = serializers.EmailField(source='refuted_by.email', read_only=True, default=None)
     evidences = serializers.SerializerMethodField()
     responses = serializers.SerializerMethodField()
 
@@ -159,6 +171,8 @@ class DetectionLogDetailSerializer(serializers.ModelSerializer):
             'detection_source', 'alert_triggered_at',
             'is_true_positive', 'confidence', 'confidence_display',
             'status', 'status_display', 'observations',
+            'refuted', 'refuted_by', 'refuted_by_name', 'refuted_by_email',
+            'refuted_at', 'refutation_reason',
             'evidences', 'responses',
             'created', 'updated',
         ]
@@ -166,6 +180,12 @@ class DetectionLogDetailSerializer(serializers.ModelSerializer):
 
     def get_detected_by_name(self, obj):
         u = obj.detected_by
+        return f'{u.first_name} {u.last_name}'.strip() or u.email
+
+    def get_refuted_by_name(self, obj):
+        if not obj.refuted_by:
+            return None
+        u = obj.refuted_by
         return f'{u.first_name} {u.last_name}'.strip() or u.email
 
     def get_evidences(self, obj):
@@ -185,3 +205,14 @@ class DetectionLogCreateUpdateSerializer(serializers.ModelSerializer):
             'alert_triggered_at', 'is_true_positive', 'confidence',
             'status', 'observations',
         ]
+
+
+class DetectionRefuteSerializer(serializers.Serializer):
+    refutation_reason = serializers.CharField(
+        required=True,
+        min_length=1,
+        error_messages={
+            'required': 'O motivo da refutacao e obrigatorio.',
+            'blank': 'O motivo da refutacao e obrigatorio.',
+        },
+    )

@@ -16,6 +16,7 @@ from secmatrix.views.user import (
 )
 from secmatrix.views.pentest import (
     PentestListCreateView, PentestDetailView,
+    PentestHistoryListView,
     PentestMemberListCreateView, PentestMemberDetailView,
     PentestMitreNavView,
     PentestMitreHeatmapView,
@@ -45,6 +46,7 @@ from secmatrix.views.retest import (
 )
 from secmatrix.views.detection import (
     DetectionLogListCreateView, DetectionLogDetailView,
+    DetectionRefuteView,
     ResponseLogListCreateView, ResponseLogDetailView,
     DetectionEvidenceListCreateView, DetectionEvidenceDetailView,
     DetectionMetricsView,
@@ -100,6 +102,7 @@ urlpatterns = [
 
     # Pentests
     path('api/pentests/', PentestListCreateView.as_view(), name='pentest-list'),
+    path('api/pentests/history/', PentestHistoryListView.as_view(), name='pentest-history'),
     path('api/pentests/<uuid:pk>/', PentestDetailView.as_view(), name='pentest-detail'),
     path('api/pentests/<uuid:pk>/members/', PentestMemberListCreateView.as_view(), name='pentest-member-list'),
     path('api/pentests/<uuid:pk>/members/<uuid:member_pk>/', PentestMemberDetailView.as_view(), name='pentest-member-detail'),
@@ -136,6 +139,7 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/detections/', DetectionLogListCreateView.as_view(), name='detection-list'),
     path('api/pentests/<uuid:pk>/detections/metrics/', DetectionMetricsView.as_view(), name='detection-metrics'),
     path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/', DetectionLogDetailView.as_view(), name='detection-detail'),
+    path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/refute/', DetectionRefuteView.as_view(), name='detection-refute'),
     path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/responses/', ResponseLogListCreateView.as_view(), name='response-list'),
     path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/responses/<uuid:response_pk>/', ResponseLogDetailView.as_view(), name='response-detail'),
     path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/evidences/', DetectionEvidenceListCreateView.as_view(), name='detection-evidence-list'),

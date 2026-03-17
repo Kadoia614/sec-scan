@@ -19,6 +19,7 @@ from secmatrix.detection_serializers import (
     DetectionLogListSerializer,
     DetectionLogDetailSerializer,
     DetectionLogCreateUpdateSerializer,
+    DetectionRefuteSerializer,
     ResponseLogListSerializer,
     ResponseLogDetailSerializer,
     ResponseLogCreateUpdateSerializer,
@@ -55,6 +56,19 @@ class DetectionBaseView(APIView):
         if not membership:
             return False
         return membership.team in ('blue_team', 'purple_team')
+
+    def _is_red_purple_or_admin(self, user, pentest):
+        """Check if user is red/purple team member, company admin, or system admin."""
+        if user.is_admin:
+            return True
+        if user.company_memberships.filter(
+            company=pentest.company, is_admin=True
+        ).exists():
+            return True
+        membership = pentest.members.filter(user=user).first()
+        if not membership:
+            return False
+        return membership.team in ('red_team', 'purple_team')
 
     def get_pentest(self, pk, user):
         """Returns (pentest, error_response). Enforces blue_team_enabled."""
@@ -219,6 +233,103 @@ class DetectionLogDetailView(DetectionBaseView):
         detection.enabled = False
         detection.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+# ──────────────────────────────────────────────
+# Refutation (Purple/Red Team)
+# ──────────────────────────────────────────────
+
+class DetectionRefuteView(DetectionBaseView):
+    """
+    Allows Purple/Red Team to refute a Blue Team detection.
+    Refuted detections are kept for history but excluded from metrics.
+    """
+
+    @require_scope(required_scope='auth')
+    def post(self, request, pk, detection_pk):
+        """Refute a detection — requires reason."""
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        if not self._is_red_purple_or_admin(request.user, pentest):
+            return Response(
+                {'detail': 'Apenas membros do Purple Team ou Red Team podem refutar deteccoes.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        try:
+            detection = DetectionLog.objects.select_related(
+                'activity', 'detected_by'
+            ).get(pk=detection_pk, pentest=pentest, enabled=True)
+        except DetectionLog.DoesNotExist:
+            return Response(
+                {'detail': 'Deteccao nao encontrada.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if detection.refuted:
+            return Response(
+                {'detail': 'Esta deteccao ja foi refutada.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        serializer = DetectionRefuteSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        from django.utils import timezone
+        detection.refuted = True
+        detection.refuted_by = request.user
+        detection.refuted_at = timezone.now()
+        detection.refutation_reason = serializer.validated_data['refutation_reason']
+        detection.save(update_fields=[
+            'refuted', 'refuted_by', 'refuted_at', 'refutation_reason', 'updated',
+        ])
+
+        return Response(
+            DetectionLogDetailSerializer(detection, context={'request': request}).data,
+        )
+
+    @require_scope(required_scope='auth')
+    def delete(self, request, pk, detection_pk):
+        """Undo a refutation — restores the detection to active state."""
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        if not self._is_red_purple_or_admin(request.user, pentest):
+            return Response(
+                {'detail': 'Apenas membros do Purple Team ou Red Team podem desfazer refutacoes.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        try:
+            detection = DetectionLog.objects.select_related(
+                'activity', 'detected_by'
+            ).get(pk=detection_pk, pentest=pentest, enabled=True)
+        except DetectionLog.DoesNotExist:
+            return Response(
+                {'detail': 'Deteccao nao encontrada.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if not detection.refuted:
+            return Response(
+                {'detail': 'Esta deteccao nao esta refutada.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        detection.refuted = False
+        detection.refuted_by = None
+        detection.refuted_at = None
+        detection.refutation_reason = ''
+        detection.save(update_fields=[
+            'refuted', 'refuted_by', 'refuted_at', 'refutation_reason', 'updated',
+        ])
+
+        return Response(
+            DetectionLogDetailSerializer(detection, context={'request': request}).data,
+        )
 
 
 # ──────────────────────────────────────────────
@@ -549,9 +660,9 @@ class DetectionMetricsView(DetectionBaseView):
 
         total_count = total_activities.count()
 
-        # All detection logs for this pentest
+        # All detection logs for this pentest (exclude refuted)
         all_detections = DetectionLog.objects.filter(
-            pentest=pentest, enabled=True,
+            pentest=pentest, enabled=True, refuted=False,
         )
 
         # True positive detections (linked to an activity)
@@ -602,6 +713,7 @@ class DetectionMetricsView(DetectionBaseView):
         completed_responses = ResponseLog.objects.filter(
             detection__pentest=pentest,
             detection__enabled=True,
+            detection__refuted=False,
             enabled=True,
             response_completed_at__isnull=False,
         ).select_related('detection')
@@ -640,6 +752,7 @@ class DetectionMetricsView(DetectionBaseView):
         activities_with_response = ResponseLog.objects.filter(
             detection__pentest=pentest,
             detection__enabled=True,
+            detection__refuted=False,
             detection__is_true_positive=True,
             detection__activity__isnull=False,
             enabled=True,

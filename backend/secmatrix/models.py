@@ -32,6 +32,7 @@ from secmatrix.dbmodels.download_token import DownloadToken
 from secmatrix.dbmodels.report import Report
 from secmatrix.dbmodels.retest import Retest, RetestActivity
 from secmatrix.dbmodels.retest_evidence import RetestEvidence
+from secmatrix.dbmodels.pentest_history import PentestHistory
 from secmatrix.dbmodels.detection_log import DetectionLog
 from secmatrix.dbmodels.response_log import ResponseLog
 from secmatrix.dbmodels.detection_evidence import DetectionEvidence
