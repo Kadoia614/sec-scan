@@ -12,6 +12,10 @@ class SecmatrixConfig(AppConfig):
         from .startup import on_startup
         on_startup()
 
+        # Register signals to auto-invalidate pentest stats
+        from .signals import register_signals
+        register_signals()
+
 
 def after_migrate(**kwargs):
     # Aqui o BD já está migrado

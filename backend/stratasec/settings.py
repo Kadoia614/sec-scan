@@ -258,7 +258,7 @@ if not DEBUG:
     SECURE_HSTS_PRELOAD = True
 
 CRONJOBS = [
-    #('* * * * *', 'secmatrix.cron.mailer'),
+    ('*/5 * * * *', 'secmatrix.cron.update_pentest_stats'),
 ]
 
 # Django REST Framework

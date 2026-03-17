@@ -1,0 +1,380 @@
+"""
+Service to compute and cache pentest dashboard stats into PentestStats table.
+"""
+from django.db.models import Count, Q, Min
+from django.utils import timezone
+
+
+def compute_pentest_stats(pentest):
+    """
+    Compute all dashboard stats for a given pentest and store in PentestStats.
+    Only runs if pentest.stats_updated is False.
+    Returns the full stats dict.
+    """
+    from secmatrix.models import (
+        Activity, DetectionLog, ResponseLog, Retest, RetestActivity,
+        PentestMember, PentestRequirement, PentestStats, ActivityEvidence,
+    )
+
+    # ── activities_summary ──
+    activities = Activity.objects.filter(pentest=pentest, enabled=True)
+    activities_by_status = dict(
+        activities.values_list('status').annotate(c=Count('id')).values_list('status', 'c')
+    )
+    activities_by_risk = dict(
+        activities.values_list('risk').annotate(c=Count('id')).values_list('risk', 'c')
+    )
+
+    total_activities = activities.count()
+    finished_activities = activities.exclude(status='running')
+    finished_count = finished_activities.count()
+
+    _upsert(pentest, 'activities_summary', {
+        'total': total_activities,
+        'by_status': activities_by_status,
+        'by_risk': activities_by_risk,
+        'total_evidences': ActivityEvidence.objects.filter(
+            activity__pentest=pentest, activity__enabled=True, enabled=True,
+        ).count(),
+    })
+
+    # ── detection_summary ──
+    all_detections = DetectionLog.objects.filter(
+        pentest=pentest, enabled=True, refuted=False,
+    )
+    total_detections = all_detections.count()
+    tp_detections = all_detections.filter(is_true_positive=True, activity__isnull=False)
+    fp_detections = all_detections.filter(is_true_positive=False)
+
+    detected_activity_ids = tp_detections.values_list(
+        'activity_id', flat=True
+    ).distinct()
+    detected_count = finished_activities.filter(id__in=detected_activity_ids).count()
+    undetected_count = finished_count - detected_count
+
+    detection_by_method = dict(
+        all_detections.values_list('detection_method')
+        .annotate(c=Count('id'))
+        .values_list('detection_method', 'c')
+    )
+    detection_by_status = dict(
+        all_detections.values_list('status')
+        .annotate(c=Count('id'))
+        .values_list('status', 'c')
+    )
+    detection_by_confidence = dict(
+        all_detections.values_list('confidence')
+        .annotate(c=Count('id'))
+        .values_list('confidence', 'c')
+    )
+
+    # Tool vs SIEM breakdown (status_tool / status_siem columns)
+    detection_by_status_tool = dict(
+        all_detections.values_list('status_tool')
+        .annotate(c=Count('id'))
+        .values_list('status_tool', 'c')
+    )
+    detection_by_status_siem = dict(
+        all_detections.values_list('status_siem')
+        .annotate(c=Count('id'))
+        .values_list('status_siem', 'c')
+    )
+
+    # MTTD per channel (tool vs SIEM)
+    mttd_tool = _compute_channel_mttd(all_detections, finished_activities, 'tool_detected_at')
+    mttd_siem = _compute_channel_mttd(all_detections, finished_activities, 'siem_detected_at')
+
+    # MTTC per channel (tool vs SIEM)
+    mttc_tool = _compute_channel_mttc(all_detections, 'tool_detected_at', 'tool_contained_at')
+    mttc_siem = _compute_channel_mttc(all_detections, 'siem_detected_at', 'siem_contained_at')
+
+    _upsert(pentest, 'detection_summary', {
+        'total_detections': total_detections,
+        'true_positives': tp_detections.count(),
+        'false_positives': fp_detections.count(),
+        'refuted': DetectionLog.objects.filter(
+            pentest=pentest, enabled=True, refuted=True,
+        ).count(),
+        'detected_activities': detected_count,
+        'undetected_activities': undetected_count,
+        'by_method': detection_by_method,
+        'by_status': detection_by_status,
+        'by_status_tool': detection_by_status_tool,
+        'by_status_siem': detection_by_status_siem,
+        'by_confidence': detection_by_confidence,
+        'mttd_tool_seconds': mttd_tool,
+        'mttd_tool_formatted': _format_duration(mttd_tool),
+        'mttd_siem_seconds': mttd_siem,
+        'mttd_siem_formatted': _format_duration(mttd_siem),
+        'mttc_tool_seconds': mttc_tool,
+        'mttc_tool_formatted': _format_duration(mttc_tool),
+        'mttc_siem_seconds': mttc_siem,
+        'mttc_siem_formatted': _format_duration(mttc_siem),
+    })
+
+    # ── metrics (MTTD, MTTR, rates) ──
+    mttd_seconds = _compute_mttd(tp_detections, finished_activities)
+    mttr_seconds = _compute_mttr(pentest)
+
+    detection_coverage = 0
+    if finished_count > 0:
+        detection_coverage = round((detected_count / finished_count) * 100, 2)
+
+    false_positive_rate = 0
+    if total_detections > 0:
+        false_positive_rate = round((fp_detections.count() / total_detections) * 100, 2)
+
+    false_negative_rate = 0
+    if finished_count > 0:
+        false_negative_rate = round((undetected_count / finished_count) * 100, 2)
+
+    # Simulation efficiency
+    activities_with_response = ResponseLog.objects.filter(
+        detection__pentest=pentest,
+        detection__enabled=True,
+        detection__refuted=False,
+        detection__is_true_positive=True,
+        detection__activity__isnull=False,
+        enabled=True,
+        response_completed_at__isnull=False,
+    ).values_list('detection__activity_id', flat=True).distinct()
+
+    fully_handled = finished_activities.filter(id__in=activities_with_response).count()
+
+    simulation_efficiency = 0
+    if finished_count > 0:
+        simulation_efficiency = round((fully_handled / finished_count) * 100, 2)
+
+    _upsert(pentest, 'metrics', {
+        'mttd_seconds': mttd_seconds,
+        'mttd_formatted': _format_duration(mttd_seconds),
+        'mttr_seconds': mttr_seconds,
+        'mttr_formatted': _format_duration(mttr_seconds),
+        'detection_coverage': detection_coverage,
+        'false_positive_rate': false_positive_rate,
+        'false_negative_rate': false_negative_rate,
+        'simulation_efficiency': simulation_efficiency,
+        'fully_handled_activities': fully_handled,
+    })
+
+    # ── response_summary ──
+    all_responses = ResponseLog.objects.filter(
+        detection__pentest=pentest,
+        detection__enabled=True,
+        enabled=True,
+    )
+    response_by_status = dict(
+        all_responses.values_list('status')
+        .annotate(c=Count('id'))
+        .values_list('status', 'c')
+    )
+
+    _upsert(pentest, 'response_summary', {
+        'total': all_responses.count(),
+        'by_status': response_by_status,
+    })
+
+    # ── retest_summary ──
+    retests = Retest.objects.filter(pentest=pentest, enabled=True)
+    retest_activities = RetestActivity.objects.filter(
+        retest__pentest=pentest, retest__enabled=True, enabled=True,
+    )
+    retest_by_status = dict(
+        retest_activities.values_list('status')
+        .annotate(c=Count('id'))
+        .values_list('status', 'c')
+    )
+
+    _upsert(pentest, 'retest_summary', {
+        'total_retests': retests.count(),
+        'total_retest_activities': retest_activities.count(),
+        'by_status': retest_by_status,
+    })
+
+    # ── team_summary ──
+    members = PentestMember.objects.filter(pentest=pentest, enabled=True)
+    team_counts = dict(
+        members.values_list('team').annotate(c=Count('id')).values_list('team', 'c')
+    )
+
+    _upsert(pentest, 'team_summary', {
+        'total_members': members.count(),
+        'by_team': team_counts,
+    })
+
+    # ── requirements_summary ──
+    requirements = PentestRequirement.objects.filter(pentest=pentest, enabled=True)
+    req_by_type = dict(
+        requirements.values_list('requirement_type')
+        .annotate(c=Count('id'))
+        .values_list('requirement_type', 'c')
+    )
+    fulfilled_count = requirements.filter(fulfilled=True).count()
+
+    _upsert(pentest, 'requirements_summary', {
+        'total': requirements.count(),
+        'fulfilled': fulfilled_count,
+        'pending': requirements.count() - fulfilled_count,
+        'by_type': req_by_type,
+    })
+
+    # ── risk_timeline (activities by risk over time) ──
+    activity_timeline = list(
+        activities.filter(start_datetime__isnull=False)
+        .values('risk', 'start_datetime', 'status')
+        .order_by('start_datetime')[:500]
+    )
+    # Serialize datetimes
+    for item in activity_timeline:
+        if item.get('start_datetime'):
+            item['start_datetime'] = item['start_datetime'].isoformat()
+
+    _upsert(pentest, 'risk_timeline', {
+        'items': activity_timeline,
+    })
+
+    # Mark stats as updated
+    from secmatrix.dbmodels.pentest import Pentest
+    Pentest.objects.filter(id=pentest.id).update(stats_updated=True)
+
+    # Return all stats
+    return get_pentest_stats(pentest)
+
+
+def get_pentest_stats(pentest):
+    """Return all cached stats for a pentest as a single dict."""
+    from secmatrix.models import PentestStats
+
+    stats = PentestStats.objects.filter(
+        pentest=pentest, enabled=True,
+    ).values_list('stats_key', 'stats_data')
+
+    return {key: data for key, data in stats}
+
+
+def get_or_compute_stats(pentest):
+    """Return cached stats if up-to-date, otherwise recompute."""
+    pentest.refresh_from_db(fields=['stats_updated'])
+    if not pentest.stats_updated:
+        return compute_pentest_stats(pentest)
+    return get_pentest_stats(pentest)
+
+
+def _upsert(pentest, key, data):
+    """Insert or update a stats entry."""
+    from secmatrix.models import PentestStats
+    PentestStats.objects.update_or_create(
+        pentest=pentest,
+        stats_key=key,
+        defaults={'stats_data': data, 'enabled': True},
+    )
+
+
+def _compute_mttd(tp_detections, finished_activities):
+    """Compute Mean Time To Detect in seconds."""
+    earliest = tp_detections.filter(
+        activity__start_datetime__isnull=False,
+    ).values('activity_id').annotate(first_detected=Min('detected_at'))
+
+    total_time = 0
+    count = 0
+    for entry in earliest:
+        activity = finished_activities.filter(id=entry['activity_id']).first()
+        if activity and activity.start_datetime:
+            delta = (entry['first_detected'] - activity.start_datetime).total_seconds()
+            if delta >= 0:
+                total_time += delta
+                count += 1
+
+    return round(total_time / count, 2) if count > 0 else None
+
+
+def _compute_mttr(pentest):
+    """Compute Mean Time To Respond in seconds."""
+    completed_responses = ResponseLog.objects.filter(
+        detection__pentest=pentest,
+        detection__enabled=True,
+        detection__refuted=False,
+        enabled=True,
+        response_completed_at__isnull=False,
+    ).select_related('detection')
+
+    total_time = 0
+    count = 0
+    for resp in completed_responses:
+        delta = (resp.response_completed_at - resp.detection.detected_at).total_seconds()
+        if delta >= 0:
+            total_time += delta
+            count += 1
+
+    return round(total_time / count, 2) if count > 0 else None
+
+
+def _compute_channel_mttd(detections, finished_activities, timestamp_field):
+    """Compute Mean Time To Detect for a specific channel (tool or siem)."""
+    qs = detections.filter(
+        **{f'{timestamp_field}__isnull': False},
+        activity__isnull=False,
+        activity__start_datetime__isnull=False,
+    ).values('activity_id', timestamp_field)
+
+    total_time = 0
+    count = 0
+    seen = set()
+    for entry in qs:
+        aid = entry['activity_id']
+        if aid in seen:
+            continue
+        seen.add(aid)
+        activity = finished_activities.filter(id=aid).first()
+        if activity and activity.start_datetime:
+            delta = (entry[timestamp_field] - activity.start_datetime).total_seconds()
+            if delta >= 0:
+                total_time += delta
+                count += 1
+
+    return round(total_time / count, 2) if count > 0 else None
+
+
+def _compute_channel_mttc(detections, detected_field, contained_field):
+    """Compute Mean Time To Contain for a specific channel (tool or siem)."""
+    qs = detections.filter(
+        **{
+            f'{detected_field}__isnull': False,
+            f'{contained_field}__isnull': False,
+        },
+    ).values(detected_field, contained_field)
+
+    total_time = 0
+    count = 0
+    for entry in qs:
+        delta = (entry[contained_field] - entry[detected_field]).total_seconds()
+        if delta >= 0:
+            total_time += delta
+            count += 1
+
+    return round(total_time / count, 2) if count > 0 else None
+
+
+# Import at module level for _compute_mttr
+from secmatrix.dbmodels.response_log import ResponseLog
+
+
+def _format_duration(seconds):
+    """Format seconds into a human-readable duration string."""
+    if seconds is None:
+        return None
+    seconds = int(seconds)
+    if seconds < 60:
+        return f'{seconds}s'
+    minutes = seconds // 60
+    secs = seconds % 60
+    if minutes < 60:
+        return f'{minutes}m {secs}s'
+    hours = minutes // 60
+    mins = minutes % 60
+    if hours < 24:
+        return f'{hours}h {mins}m'
+    days = hours // 24
+    hrs = hours % 24
+    return f'{days}d {hrs}h {mins}m'

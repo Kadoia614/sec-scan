@@ -53,6 +53,11 @@ from secmatrix.views.detection import (
     DetectionEvidenceListCreateView, DetectionEvidenceDetailView,
     DetectionMetricsView,
 )
+from secmatrix.views.requirement import (
+    RequirementListCreateView, RequirementDetailView,
+    RequirementFulfillView,
+)
+from secmatrix.views.dashboard import PentestDashboardView
 from secmatrix.views.mitre import (
     MitreTacticListView, MitreTacticDetailView,
     MitreTechniqueListView, MitreTechniqueDetailView,
@@ -115,6 +120,9 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/unlinked-activities/', PentestUnlinkedActivitiesView.as_view(), name='pentest-unlinked-activities'),
     path('api/pentests/<uuid:pk>/owasp-nav/', PentestOwaspNavView.as_view(), name='pentest-owasp-nav'),
 
+    # Dashboard Stats
+    path('api/pentests/<uuid:pk>/dashboard/', PentestDashboardView.as_view(), name='pentest-dashboard'),
+
     # Activities
     path('api/pentests/<uuid:pk>/activities/', ActivityListCreateView.as_view(), name='activity-list'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/', ActivityDetailView.as_view(), name='activity-detail'),
@@ -137,6 +145,11 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/retests/<uuid:retest_pk>/activities/<uuid:retest_activity_pk>/', RetestActivityUpdateView.as_view(), name='retest-activity-detail'),
     path('api/pentests/<uuid:pk>/retests/<uuid:retest_pk>/activities/<uuid:retest_activity_pk>/evidences/', RetestEvidenceListCreateView.as_view(), name='retest-evidence-list'),
     path('api/pentests/<uuid:pk>/retests/<uuid:retest_pk>/activities/<uuid:retest_activity_pk>/evidences/<uuid:evidence_pk>/', RetestEvidenceDetailView.as_view(), name='retest-evidence-detail'),
+
+    # Pentest Requirements
+    path('api/pentests/<uuid:pk>/requirements/', RequirementListCreateView.as_view(), name='requirement-list'),
+    path('api/pentests/<uuid:pk>/requirements/<uuid:requirement_pk>/', RequirementDetailView.as_view(), name='requirement-detail'),
+    path('api/pentests/<uuid:pk>/requirements/<uuid:requirement_pk>/fulfill/', RequirementFulfillView.as_view(), name='requirement-fulfill'),
 
     # Detection Tools (global settings)
     path('api/detection-tools/', DetectionToolListView.as_view(), name='detection-tool-list'),
