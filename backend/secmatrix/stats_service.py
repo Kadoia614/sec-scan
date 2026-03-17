@@ -17,16 +17,18 @@ def compute_pentest_stats(pentest):
     )
 
     # ── activities_summary ──
-    activities = Activity.objects.filter(pentest=pentest, enabled=True)
+    activities_qs = Activity.objects.filter(pentest=pentest, enabled=True)
     activities_by_status = dict(
-        activities.values_list('status').annotate(c=Count('id')).values_list('status', 'c')
+        activities_qs.values_list('status').annotate(c=Count('id')).values_list('status', 'c')
     )
     activities_by_risk = dict(
-        activities.values_list('risk').annotate(c=Count('id')).values_list('risk', 'c')
+        activities_qs.values_list('risk').annotate(c=Count('id')).values_list('risk', 'c')
     )
 
-    total_activities = activities.count()
-    finished_activities = activities.exclude(status='running')
+    total_activities = activities_qs.count()
+    # Materialise the list so it can be iterated multiple times safely
+    activities = list(activities_qs)
+    finished_activities = activities_qs.exclude(status='running')
     finished_count = finished_activities.count()
 
     _upsert(pentest, 'activities_summary', {
@@ -214,7 +216,7 @@ def compute_pentest_stats(pentest):
 
     # ── risk_timeline (activities by risk over time) ──
     activity_timeline = list(
-        activities.filter(start_datetime__isnull=False)
+        activities_qs.filter(start_datetime__isnull=False)
         .values('risk', 'start_datetime', 'status')
         .order_by('start_datetime')[:500]
     )
