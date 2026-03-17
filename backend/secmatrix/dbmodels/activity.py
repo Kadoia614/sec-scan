@@ -6,7 +6,6 @@ from secmatrix.dbmodels.base import Base
 class Activity(Base):
     STATUS_CHOICES = [
         ('running', 'Em execucao'),
-        ('finished', 'Finalizado'),
         ('success', 'Executado com sucesso'),
         ('failure', 'Executado sem sucesso'),
         ('caveat', 'Executado com ressalvas'),

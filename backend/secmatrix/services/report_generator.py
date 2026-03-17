@@ -52,7 +52,6 @@ RISK_COLORS = {
 
 STATUS_DISPLAY = {
     'running': 'Em execução',
-    'finished': 'Finalizado',
     'success': 'Executado com sucesso',
     'failure': 'Executado sem sucesso',
     'caveat': 'Executado com ressalvas',
@@ -60,7 +59,6 @@ STATUS_DISPLAY = {
 
 STATUS_COLORS = {
     'running': '#9ca3af',     # gray-400
-    'finished': '#facc15',    # yellow-400
     'success': '#34d399',     # emerald-400
     'failure': '#ef4444',     # red-500
     'caveat': '#fb923c',      # orange-400
