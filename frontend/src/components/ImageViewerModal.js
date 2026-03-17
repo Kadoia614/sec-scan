@@ -113,7 +113,7 @@ export default function ImageViewerModal({ src, alt, fileName, onClose, onDownlo
   const zoomPercent = Math.round(zoom * 100);
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black/90" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex flex-col bg-black/90">
       {/* Top bar */}
       <div
         className="flex items-center justify-between px-4 py-2 bg-black/60 text-white shrink-0"
@@ -180,9 +180,6 @@ export default function ImageViewerModal({ src, alt, fileName, onClose, onDownlo
         ref={containerRef}
         className="flex-1 overflow-hidden select-none"
         style={{ cursor: dragging ? "grabbing" : "grab" }}
-        onClick={(e) => {
-          if (e.target === containerRef.current) onClose();
-        }}
         onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}

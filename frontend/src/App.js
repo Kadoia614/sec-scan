@@ -20,6 +20,8 @@ import RetestList from "pages/pentests/RetestList";
 import RetestDetail from "pages/pentests/RetestDetail";
 import RetestActivityPage from "pages/pentests/RetestActivityPage";
 import UnlinkedActivities from "pages/pentests/UnlinkedActivities";
+import DetectionList from "pages/pentests/DetectionList";
+import DetectionForm from "pages/pentests/DetectionForm";
 import PentestTypes from "pages/admin/PentestTypes";
 import PentestTypeForm from "pages/admin/PentestTypeForm";
 import "./App.css";
@@ -58,6 +60,8 @@ function App() {
               <Route path="/pentests/:id/owasp/:owaspItemId/activity/new" element={<ActivityForm />} />
               <Route path="/pentests/:id/owasp/:owaspItemId/activity/:activityId/edit" element={<ActivityForm />} />
               <Route path="/pentests/:id/unlinked" element={<UnlinkedActivities />} />
+              <Route path="/pentests/:id/detections" element={<DetectionList />} />
+              <Route path="/pentests/:id/detections/:activityId" element={<DetectionForm />} />
               <Route path="/pentests/:id/retests" element={<RetestList />} />
               <Route path="/pentests/:id/retests/:retestId" element={<RetestDetail />} />
               <Route path="/pentests/:id/retests/:retestId/activity/:retestActivityId" element={<RetestActivityPage />} />

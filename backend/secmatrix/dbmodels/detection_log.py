@@ -6,11 +6,13 @@ from secmatrix.dbmodels.base import Base
 
 class DetectionLog(Base):
     STATUS_CHOICES = [
+        ('blocked', 'Bloqueado'),
+        ('partial_block', 'Bloqueado parcialmente'),
+        ('not_detected', 'Nao detectado'),
         ('detected', 'Detectado'),
-        ('investigating', 'Investigando'),
-        ('confirmed', 'Confirmado'),
-        ('dismissed', 'Descartado'),
-        ('false_positive', 'Falso Positivo'),
+        ('partial_detect', 'Detectado parcialmente'),
+        ('not_applicable', 'Nao aplicavel'),
+        ('not_integrated', 'Nao integrado'),
     ]
 
     CONFIDENCE_CHOICES = [
@@ -82,9 +84,34 @@ class DetectionLog(Base):
         default='medium',
     )
     status = models.CharField(
-        max_length=20,
+        max_length=30,
         choices=STATUS_CHOICES,
-        default='detected',
+        default='not_detected',
+        help_text='Status kept for backward compat; prefer status_tool/status_siem',
+    )
+    status_tool = models.CharField(
+        max_length=30,
+        choices=STATUS_CHOICES,
+        default='not_detected',
+        help_text='Status da deteccao por ferramenta',
+    )
+    status_siem = models.CharField(
+        max_length=30,
+        choices=STATUS_CHOICES,
+        default='not_detected',
+        help_text='Status da deteccao pelo SIEM',
+    )
+    tools = models.ManyToManyField(
+        'secmatrix.DetectionTool',
+        blank=True,
+        related_name='detection_logs',
+        help_text='Ferramentas que detectaram a atividade',
+    )
+    tool_other = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        help_text='Ferramenta(s) nao listada(s)',
     )
     observations = models.TextField(blank=True, default='')
 

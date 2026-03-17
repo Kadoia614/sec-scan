@@ -13,18 +13,30 @@ from rest_framework.views import APIView
 from secmatrix.decorators import require_scope
 from secmatrix.models import (
     Pentest, PentestMember, Activity,
-    DetectionLog, ResponseLog, DetectionEvidence,
+    DetectionLog, DetectionTool, ResponseLog, DetectionEvidence,
 )
 from secmatrix.detection_serializers import (
     DetectionLogListSerializer,
     DetectionLogDetailSerializer,
     DetectionLogCreateUpdateSerializer,
     DetectionRefuteSerializer,
+    DetectionToolSerializer,
     ResponseLogListSerializer,
     ResponseLogDetailSerializer,
     ResponseLogCreateUpdateSerializer,
     DetectionEvidenceSerializer,
 )
+
+
+class DetectionToolListView(APIView):
+    """List all enabled detection tools (for dropdown)."""
+    permission_classes = [IsAuthenticated]
+
+    @require_scope(required_scope='auth')
+    def get(self, request):
+        tools = DetectionTool.objects.filter(enabled=True)
+        serializer = DetectionToolSerializer(tools, many=True)
+        return Response(serializer.data)
 
 
 class DetectionBaseView(APIView):

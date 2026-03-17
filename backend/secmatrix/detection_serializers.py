@@ -4,7 +4,14 @@ import mimetypes
 from django.core.files.storage import default_storage
 from rest_framework import serializers
 
-from secmatrix.models import DetectionLog, ResponseLog, DetectionEvidence
+from secmatrix.models import DetectionLog, DetectionTool, ResponseLog, DetectionEvidence
+
+
+class DetectionToolSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DetectionTool
+        fields = ['id', 'name', 'order']
+        read_only_fields = ['id']
 
 
 class DetectionEvidenceSerializer(serializers.ModelSerializer):
@@ -107,6 +114,8 @@ class ResponseLogCreateUpdateSerializer(serializers.ModelSerializer):
 
 class DetectionLogListSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source='get_status_display', read_only=True)
+    status_tool_display = serializers.CharField(source='get_status_tool_display', read_only=True)
+    status_siem_display = serializers.CharField(source='get_status_siem_display', read_only=True)
     confidence_display = serializers.CharField(source='get_confidence_display', read_only=True)
     detection_method_display = serializers.CharField(source='get_detection_method_display', read_only=True)
     detected_by_name = serializers.SerializerMethodField()
@@ -116,6 +125,7 @@ class DetectionLogListSerializer(serializers.ModelSerializer):
     response_count = serializers.SerializerMethodField()
     refuted_by_name = serializers.SerializerMethodField()
     refuted_by_email = serializers.EmailField(source='refuted_by.email', read_only=True, default=None)
+    tools = DetectionToolSerializer(many=True, read_only=True)
 
     class Meta:
         model = DetectionLog
@@ -126,6 +136,9 @@ class DetectionLogListSerializer(serializers.ModelSerializer):
             'detection_source', 'alert_triggered_at',
             'is_true_positive', 'confidence', 'confidence_display',
             'status', 'status_display',
+            'status_tool', 'status_tool_display',
+            'status_siem', 'status_siem_display',
+            'tools', 'tool_other',
             'refuted', 'refuted_by', 'refuted_by_name', 'refuted_by_email',
             'refuted_at', 'refutation_reason',
             'evidence_count', 'response_count',
@@ -152,6 +165,8 @@ class DetectionLogListSerializer(serializers.ModelSerializer):
 
 class DetectionLogDetailSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source='get_status_display', read_only=True)
+    status_tool_display = serializers.CharField(source='get_status_tool_display', read_only=True)
+    status_siem_display = serializers.CharField(source='get_status_siem_display', read_only=True)
     confidence_display = serializers.CharField(source='get_confidence_display', read_only=True)
     detection_method_display = serializers.CharField(source='get_detection_method_display', read_only=True)
     detected_by_name = serializers.SerializerMethodField()
@@ -161,6 +176,7 @@ class DetectionLogDetailSerializer(serializers.ModelSerializer):
     refuted_by_email = serializers.EmailField(source='refuted_by.email', read_only=True, default=None)
     evidences = serializers.SerializerMethodField()
     responses = serializers.SerializerMethodField()
+    tools = DetectionToolSerializer(many=True, read_only=True)
 
     class Meta:
         model = DetectionLog
@@ -170,7 +186,11 @@ class DetectionLogDetailSerializer(serializers.ModelSerializer):
             'detected_at', 'detection_method', 'detection_method_display',
             'detection_source', 'alert_triggered_at',
             'is_true_positive', 'confidence', 'confidence_display',
-            'status', 'status_display', 'observations',
+            'status', 'status_display',
+            'status_tool', 'status_tool_display',
+            'status_siem', 'status_siem_display',
+            'tools', 'tool_other',
+            'observations',
             'refuted', 'refuted_by', 'refuted_by_name', 'refuted_by_email',
             'refuted_at', 'refutation_reason',
             'evidences', 'responses',
@@ -198,13 +218,35 @@ class DetectionLogDetailSerializer(serializers.ModelSerializer):
 
 
 class DetectionLogCreateUpdateSerializer(serializers.ModelSerializer):
+    tool_ids = serializers.ListField(
+        child=serializers.UUIDField(), required=False, write_only=True,
+    )
+
     class Meta:
         model = DetectionLog
         fields = [
             'activity', 'detected_at', 'detection_method', 'detection_source',
             'alert_triggered_at', 'is_true_positive', 'confidence',
-            'status', 'observations',
+            'status', 'status_tool', 'status_siem',
+            'tool_ids', 'tool_other',
+            'observations',
         ]
+
+    def create(self, validated_data):
+        tool_ids = validated_data.pop('tool_ids', [])
+        detection = super().create(validated_data)
+        if tool_ids:
+            tools = DetectionTool.objects.filter(id__in=tool_ids, enabled=True)
+            detection.tools.set(tools)
+        return detection
+
+    def update(self, instance, validated_data):
+        tool_ids = validated_data.pop('tool_ids', None)
+        detection = super().update(instance, validated_data)
+        if tool_ids is not None:
+            tools = DetectionTool.objects.filter(id__in=tool_ids, enabled=True)
+            detection.tools.set(tools)
+        return detection
 
 
 class DetectionRefuteSerializer(serializers.Serializer):

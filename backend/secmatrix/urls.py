@@ -16,6 +16,7 @@ from secmatrix.views.user import (
 )
 from secmatrix.views.pentest import (
     PentestListCreateView, PentestDetailView,
+    PentestMergeView,
     PentestHistoryListView,
     PentestMemberListCreateView, PentestMemberDetailView,
     PentestMitreNavView,
@@ -45,6 +46,7 @@ from secmatrix.views.retest import (
     RetestEvidenceListCreateView, RetestEvidenceDetailView,
 )
 from secmatrix.views.detection import (
+    DetectionToolListView,
     DetectionLogListCreateView, DetectionLogDetailView,
     DetectionRefuteView,
     ResponseLogListCreateView, ResponseLogDetailView,
@@ -104,6 +106,7 @@ urlpatterns = [
     path('api/pentests/', PentestListCreateView.as_view(), name='pentest-list'),
     path('api/pentests/history/', PentestHistoryListView.as_view(), name='pentest-history'),
     path('api/pentests/<uuid:pk>/', PentestDetailView.as_view(), name='pentest-detail'),
+    path('api/pentests/<uuid:pk>/merge/', PentestMergeView.as_view(), name='pentest-merge'),
     path('api/pentests/<uuid:pk>/members/', PentestMemberListCreateView.as_view(), name='pentest-member-list'),
     path('api/pentests/<uuid:pk>/members/<uuid:member_pk>/', PentestMemberDetailView.as_view(), name='pentest-member-detail'),
     path('api/pentests/<uuid:pk>/mitre-nav/', PentestMitreNavView.as_view(), name='pentest-mitre-nav'),
@@ -134,6 +137,9 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/retests/<uuid:retest_pk>/activities/<uuid:retest_activity_pk>/', RetestActivityUpdateView.as_view(), name='retest-activity-detail'),
     path('api/pentests/<uuid:pk>/retests/<uuid:retest_pk>/activities/<uuid:retest_activity_pk>/evidences/', RetestEvidenceListCreateView.as_view(), name='retest-evidence-list'),
     path('api/pentests/<uuid:pk>/retests/<uuid:retest_pk>/activities/<uuid:retest_activity_pk>/evidences/<uuid:evidence_pk>/', RetestEvidenceDetailView.as_view(), name='retest-evidence-detail'),
+
+    # Detection Tools (global settings)
+    path('api/detection-tools/', DetectionToolListView.as_view(), name='detection-tool-list'),
 
     # Detection & Response (Blue/Purple Team)
     path('api/pentests/<uuid:pk>/detections/', DetectionLogListCreateView.as_view(), name='detection-list'),

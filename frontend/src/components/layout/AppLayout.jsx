@@ -42,6 +42,13 @@ const menuStructure = [
     children: null,
   },
   {
+    id: "pentests",
+    icon: Swords,
+    label: "Testes",
+    dynamic: true,
+    children: [],
+  },
+  {
     id: "users",
     icon: Users,
     label: "Usuarios",
@@ -50,13 +57,6 @@ const menuStructure = [
       { id: "users-list", path: "/users", label: "Usuarios", icon: Users },
       { id: "users-new", path: "/users/new", label: "Adicionar Usuario", icon: UserPlus },
     ],
-  },
-  {
-    id: "pentests",
-    icon: Swords,
-    label: "Testes",
-    dynamic: true,
-    children: [],
   },
   {
     id: "admin",
