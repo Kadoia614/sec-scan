@@ -81,9 +81,9 @@ def compute_pentest_stats(pentest):
         detection_by_method[method] = detection_by_method.get(method, 0) + 1
         detection_by_confidence[conf] = detection_by_confidence.get(conf, 0) + 1
 
-    # MTTD per channel (tool vs SIEM)
-    mttd_tool = _compute_channel_mttd(all_detections, finished_activities, 'tool_detected_at')
-    mttd_siem = _compute_channel_mttd(all_detections, finished_activities, 'siem_detected_at')
+    # MTTD per channel (tool vs SIEM) — only true positives
+    mttd_tool = _compute_channel_mttd(tp_detections, finished_activities, 'tool_detected_at')
+    mttd_siem = _compute_channel_mttd(tp_detections, finished_activities, 'siem_detected_at')
 
     # MTTC per channel (tool vs SIEM)
     mttc_tool = _compute_channel_mttc(all_detections, 'tool_detected_at', 'tool_contained_at')
@@ -308,23 +308,18 @@ def _compute_mttr(pentest):
 
 def _compute_channel_mttd(detections, finished_activities, timestamp_field):
     """Compute Mean Time To Detect for a specific channel (tool or siem)."""
-    qs = detections.filter(
+    earliest = detections.filter(
         **{f'{timestamp_field}__isnull': False},
         activity__isnull=False,
         activity__start_datetime__isnull=False,
-    ).values('activity_id', timestamp_field)
+    ).values('activity_id').annotate(first_detected=Min(timestamp_field))
 
     total_time = 0
     count = 0
-    seen = set()
-    for entry in qs:
-        aid = entry['activity_id']
-        if aid in seen:
-            continue
-        seen.add(aid)
-        activity = finished_activities.filter(id=aid).first()
+    for entry in earliest:
+        activity = finished_activities.filter(id=entry['activity_id']).first()
         if activity and activity.start_datetime:
-            delta = (entry[timestamp_field] - activity.start_datetime).total_seconds()
+            delta = (entry['first_detected'] - activity.start_datetime).total_seconds()
             if delta >= 0:
                 total_time += delta
                 count += 1
