@@ -34,7 +34,7 @@ function EmailStep({ email, setEmail, onSubmit, loading, error }) {
               required
               autoFocus
               autoComplete="email"
-              className="bg-white text-gray-900 border-gray-300 placeholder:text-gray-400"
+              className="bg-white text-gray-900 border-gray-300 placeholder:text-gray-400 focus-visible:ring-blue-500"
             />
             {error && (
               <p className="text-xs text-red-500 mt-1">{error}</p>
@@ -215,7 +215,7 @@ function PasswordStep({ password, setPassword, onSubmit, onBack, loading, error 
                 required
                 autoFocus
                 autoComplete="current-password"
-                className="pr-10 bg-white text-gray-900 border-gray-300 placeholder:text-gray-400"
+                className="pr-10 bg-white text-gray-900 border-gray-300 placeholder:text-gray-400 focus-visible:ring-blue-500"
               />
               <button
                 type="button"
@@ -318,7 +318,7 @@ function ChangePasswordStep({ tempToken, onSuccess }) {
                 required
                 autoFocus
                 autoComplete="new-password"
-                className="pr-10 bg-white text-gray-900 border-gray-300 placeholder:text-gray-400"
+                className="pr-10 bg-white text-gray-900 border-gray-300 placeholder:text-gray-400 focus-visible:ring-blue-500"
               />
               <button
                 type="button"
@@ -342,7 +342,7 @@ function ChangePasswordStep({ tempToken, onSuccess }) {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
                 autoComplete="new-password"
-                className="pr-10 bg-white text-gray-900 border-gray-300 placeholder:text-gray-400"
+                className="pr-10 bg-white text-gray-900 border-gray-300 placeholder:text-gray-400 focus-visible:ring-blue-500"
               />
               <button
                 type="button"

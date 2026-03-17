@@ -625,6 +625,49 @@ class DetectionEvidenceListCreateView(DetectionBaseView):
 class DetectionEvidenceDetailView(DetectionBaseView):
 
     @require_scope(required_scope='auth')
+    def get(self, request, pk, detection_pk, evidence_pk):
+        """Download a detection evidence file."""
+        import mimetypes as mt
+        from django.http import StreamingHttpResponse
+
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        try:
+            evidence = DetectionEvidence.objects.get(
+                pk=evidence_pk, enabled=True,
+            )
+            if evidence.detection:
+                if evidence.detection.pentest_id != pentest.id:
+                    raise DetectionEvidence.DoesNotExist
+            elif evidence.response:
+                if evidence.response.detection.pentest_id != pentest.id:
+                    raise DetectionEvidence.DoesNotExist
+            else:
+                raise DetectionEvidence.DoesNotExist
+        except DetectionEvidence.DoesNotExist:
+            return Response(
+                {'detail': 'Evidencia nao encontrada.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if not evidence.file or not default_storage.exists(evidence.file.name):
+            return Response(
+                {'detail': 'Arquivo nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        file_handle = default_storage.open(evidence.file.name, 'rb')
+        mime, _ = mt.guess_type(evidence.file_name)
+        if not mime:
+            mime = 'application/octet-stream'
+
+        response = StreamingHttpResponse(file_handle, content_type=mime)
+        response['Content-Disposition'] = f'inline; filename="{evidence.file_name}"'
+        return response
+
+    @require_scope(required_scope='auth')
     def delete(self, request, pk, detection_pk, evidence_pk):
         pentest, error = self.get_pentest(pk, request.user)
         if error:
