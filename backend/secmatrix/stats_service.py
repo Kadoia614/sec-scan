@@ -1,7 +1,7 @@
 """
 Service to compute and cache pentest dashboard stats into PentestStats table.
 """
-from django.db.models import Count, Q, Min
+from django.db.models import Count, Q, Min, Case, When, F
 from django.utils import timezone
 
 
@@ -267,10 +267,30 @@ def _upsert(pentest, key, data):
 
 
 def _compute_mttd(tp_detections, finished_activities):
-    """Compute Mean Time To Detect in seconds."""
+    """Compute Mean Time To Detect in seconds.
+
+    Uses the earliest real detection timestamp across channels
+    (tool_detected_at / siem_detected_at) instead of detected_at,
+    which is just the form-submission timestamp.
+    """
     earliest = tp_detections.filter(
         activity__start_datetime__isnull=False,
-    ).values('activity_id').annotate(first_detected=Min('detected_at'))
+    ).filter(
+        Q(tool_detected_at__isnull=False) | Q(siem_detected_at__isnull=False),
+    ).annotate(
+        real_detected_at=Case(
+            When(
+                tool_detected_at__isnull=False,
+                siem_detected_at__isnull=False,
+                then=Case(
+                    When(tool_detected_at__lte=F('siem_detected_at'), then=F('tool_detected_at')),
+                    default=F('siem_detected_at'),
+                ),
+            ),
+            When(tool_detected_at__isnull=False, then=F('tool_detected_at')),
+            default=F('siem_detected_at'),
+        ),
+    ).values('activity_id').annotate(first_detected=Min('real_detected_at'))
 
     total_time = 0
     count = 0
