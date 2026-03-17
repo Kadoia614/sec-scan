@@ -187,6 +187,146 @@ def _generate_severity_chart(risk_counts):
     return base64.b64encode(buf.read()).decode('utf-8')
 
 
+DETECTION_STATUS_ORDER = [
+    'blocked', 'partial_block', 'not_detected', 'detected',
+    'partial_detect', 'not_applicable', 'not_integrated',
+]
+
+DETECTION_STATUS_COLORS = {
+    'blocked': '#10b981',
+    'partial_block': '#eab308',
+    'not_detected': '#ef4444',
+    'detected': '#3b82f6',
+    'partial_detect': '#f97316',
+    'not_applicable': '#6b7280',
+    'not_integrated': '#374151',
+}
+
+DETECTION_STATUS_LABELS = {
+    'blocked': 'Bloqueado',
+    'partial_block': 'Bloqueado parcial',
+    'not_detected': 'Não detectado',
+    'detected': 'Detectado',
+    'partial_detect': 'Detectado parcial',
+    'not_applicable': 'Não aplicável',
+    'not_integrated': 'Não integrado',
+}
+
+
+def _generate_detection_donut(by_status, title, detection_rate):
+    """Generate a donut chart for detection status, return base64-encoded PNG."""
+    sizes = []
+    colors = []
+    labels = []
+
+    for st in DETECTION_STATUS_ORDER:
+        count = by_status.get(st, 0)
+        if count > 0:
+            sizes.append(count)
+            colors.append(DETECTION_STATUS_COLORS.get(st, '#999'))
+            labels.append(f'{DETECTION_STATUS_LABELS.get(st, st)} ({count})')
+
+    if not sizes:
+        return ''
+
+    fig, ax = plt.subplots(figsize=(4, 4))
+    wedges, _ = ax.pie(
+        sizes, colors=colors, startangle=90,
+        wedgeprops=dict(width=0.35, edgecolor='#fff', linewidth=1.5),
+    )
+
+    # Center text: detection rate
+    ax.text(0, 0.05, f'{detection_rate:.2f}%', ha='center', va='center',
+            fontsize=18, fontweight='bold', color='#333')
+    ax.text(0, -0.15, 'Taxa de Detecção', ha='center', va='center',
+            fontsize=7, color='#888')
+
+    # Title
+    ax.set_title(title, fontsize=10, fontweight='bold', pad=12)
+
+    # Legend
+    ax.legend(wedges, labels, loc='lower center', bbox_to_anchor=(0.5, -0.18),
+              fontsize=7, ncol=2, frameon=False)
+
+    plt.tight_layout()
+
+    buf = io.BytesIO()
+    fig.savefig(buf, format='png', dpi=150, bbox_inches='tight')
+    plt.close(fig)
+    buf.seek(0)
+    return base64.b64encode(buf.read()).decode('utf-8')
+
+
+def _compute_detection_data(pentest, activities):
+    """Compute detection consolidated data for the PDF report."""
+    from secmatrix.models import DetectionLog
+
+    total_items = len(activities)
+    if total_items == 0:
+        return None
+
+    all_detections = DetectionLog.objects.filter(
+        pentest=pentest, enabled=True, refuted=False,
+    )
+
+    # Build per-activity detection map (same logic as stats_service)
+    det_by_activity = {}
+    for det in all_detections.filter(activity__isnull=False).values(
+        'activity_id', 'status_tool', 'status_siem',
+    ):
+        det_by_activity[det['activity_id']] = det
+
+    by_status_tool = {}
+    by_status_siem = {}
+    for act in activities:
+        d = det_by_activity.get(act.id)
+        st = d['status_tool'] if d else 'not_detected'
+        ss = d['status_siem'] if d else 'not_detected'
+        by_status_tool[st] = by_status_tool.get(st, 0) + 1
+        by_status_siem[ss] = by_status_siem.get(ss, 0) + 1
+
+    def calc_rate(by_st):
+        detected = (
+            by_st.get('blocked', 0) + by_st.get('partial_block', 0) +
+            by_st.get('detected', 0) + by_st.get('partial_detect', 0)
+        )
+        if total_items == 0:
+            return 0
+        return round((detected / total_items) * 10000) / 100
+
+    tool_rate = calc_rate(by_status_tool)
+    siem_rate = calc_rate(by_status_siem)
+    gap = round((tool_rate - siem_rate) * 100) / 100
+
+    # Generate donut charts
+    tool_donut_b64 = _generate_detection_donut(
+        by_status_tool, 'Detecção por Ferramentas de Segurança', tool_rate,
+    )
+    siem_donut_b64 = _generate_detection_donut(
+        by_status_siem, 'Detecção pelo SIEM', siem_rate,
+    )
+
+    # Build comparison table rows
+    comparison_rows = []
+    for st in DETECTION_STATUS_ORDER:
+        comparison_rows.append({
+            'status': st,
+            'label': DETECTION_STATUS_LABELS.get(st, st),
+            'tool_count': by_status_tool.get(st, 0),
+            'siem_count': by_status_siem.get(st, 0),
+        })
+
+    return {
+        'tool_donut_b64': tool_donut_b64,
+        'siem_donut_b64': siem_donut_b64,
+        'tool_rate': f'{tool_rate:.2f}',
+        'siem_rate': f'{siem_rate:.2f}',
+        'gap': gap,
+        'gap_formatted': f'{gap:+.2f}' if gap != 0 else '',
+        'comparison_rows': comparison_rows,
+    }
+
+
 def _get_evidence_data(evidence, figure_counter):
     """Read evidence file and return data for rendering in the report."""
     ext = evidence.file_name.rsplit('.', 1)[-1].lower() if '.' in evidence.file_name else ''
@@ -481,6 +621,11 @@ def generate_pentest_report(report):
         # Generate severity chart
         severity_chart_b64 = _generate_severity_chart(risk_counts)
 
+        # Detection consolidated data (only if blue team enabled)
+        detection_data = None
+        if pentest.blue_team_enabled:
+            detection_data = _compute_detection_data(pentest, list(activities))
+
         # Build stakeholders list (deduped, ordered)
         def _user_entry(user, company_name):
             return {
@@ -613,6 +758,7 @@ def generate_pentest_report(report):
             'retest_summary': retest_summary,
             'framework_sections': framework_sections,
             'multiple_frameworks': multiple_frameworks,
+            'detection_data': detection_data,
         }
 
         # Render HTML
