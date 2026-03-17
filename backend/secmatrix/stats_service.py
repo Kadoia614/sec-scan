@@ -52,36 +52,32 @@ def compute_pentest_stats(pentest):
     detected_count = finished_activities.filter(id__in=detected_activity_ids).count()
     undetected_count = finished_count - detected_count
 
-    detection_by_method = dict(
-        all_detections.values_list('detection_method')
-        .annotate(c=Count('id'))
-        .values_list('detection_method', 'c')
-    )
-    detection_by_status = dict(
-        all_detections.values_list('status')
-        .annotate(c=Count('id'))
-        .values_list('status', 'c')
-    )
-    detection_by_confidence = dict(
-        all_detections.values_list('confidence')
-        .annotate(c=Count('id'))
-        .values_list('confidence', 'c')
-    )
-
-    # Tool vs SIEM breakdown — per activity (activities without detection = not_detected)
-    # This ensures the total always equals total_activities
+    # Per-activity breakdown — activities without detection log = not_detected
+    # This ensures totals always equal total_activities for all breakdowns
     det_by_activity = {}
-    for det in all_detections.filter(activity__isnull=False).values('activity_id', 'status_tool', 'status_siem'):
+    for det in all_detections.filter(activity__isnull=False).values(
+        'activity_id', 'status', 'status_tool', 'status_siem',
+        'detection_method', 'confidence',
+    ):
         det_by_activity[det['activity_id']] = det
 
+    detection_by_status = {}
     detection_by_status_tool = {}
     detection_by_status_siem = {}
+    detection_by_method = {}
+    detection_by_confidence = {}
     for act in activities:
         d = det_by_activity.get(act.id)
+        s = d['status'] if d else 'not_detected'
         st = d['status_tool'] if d else 'not_detected'
         ss = d['status_siem'] if d else 'not_detected'
+        method = d['detection_method'] if d else 'sem_apontamento'
+        conf = d['confidence'] if d else 'sem_apontamento'
+        detection_by_status[s] = detection_by_status.get(s, 0) + 1
         detection_by_status_tool[st] = detection_by_status_tool.get(st, 0) + 1
         detection_by_status_siem[ss] = detection_by_status_siem.get(ss, 0) + 1
+        detection_by_method[method] = detection_by_method.get(method, 0) + 1
+        detection_by_confidence[conf] = detection_by_confidence.get(conf, 0) + 1
 
     # MTTD per channel (tool vs SIEM)
     mttd_tool = _compute_channel_mttd(all_detections, finished_activities, 'tool_detected_at')
