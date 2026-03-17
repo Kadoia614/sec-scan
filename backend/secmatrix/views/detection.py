@@ -42,6 +42,15 @@ class DetectionToolListView(APIView):
 class DetectionBaseView(APIView):
     permission_classes = [IsAuthenticated]
 
+    def _is_pentest_active(self, pentest):
+        """Check if the pentest is currently within its execution period."""
+        from datetime import date
+        today = date.today()
+        return pentest.start_date <= today <= pentest.end_date
+
+    def _get_membership(self, user, pentest):
+        return pentest.members.filter(user=user).first()
+
     def _can_view_pentest(self, user, pentest):
         if user.is_admin:
             return True
@@ -49,10 +58,13 @@ class DetectionBaseView(APIView):
             company=pentest.company, is_admin=True
         ).exists():
             return True
-        membership = pentest.members.filter(user=user).first()
+        membership = self._get_membership(user, pentest)
         if not membership:
             return False
         if membership.team == 'blue_team' and not pentest.blue_team_enabled:
+            return False
+        # Red team cannot see detections while pentest is active
+        if membership.team == 'red_team' and self._is_pentest_active(pentest):
             return False
         return True
 
@@ -64,21 +76,24 @@ class DetectionBaseView(APIView):
             company=pentest.company, is_admin=True
         ).exists():
             return True
-        membership = pentest.members.filter(user=user).first()
+        membership = self._get_membership(user, pentest)
         if not membership:
             return False
         return membership.team in ('blue_team', 'purple_team')
 
     def _is_red_purple_or_admin(self, user, pentest):
-        """Check if user is red/purple team member, company admin, or system admin."""
+        """Check if user is red/purple team member, company admin, or system admin.
+        Red team can only refute AFTER the pentest period ends."""
         if user.is_admin:
             return True
         if user.company_memberships.filter(
             company=pentest.company, is_admin=True
         ).exists():
             return True
-        membership = pentest.members.filter(user=user).first()
+        membership = self._get_membership(user, pentest)
         if not membership:
+            return False
+        if membership.team == 'red_team' and self._is_pentest_active(pentest):
             return False
         return membership.team in ('red_team', 'purple_team')
 
