@@ -257,33 +257,141 @@ def _generate_detection_donut(by_status, title, detection_rate):
     return base64.b64encode(buf.read()).decode('utf-8')
 
 
-def _compute_detection_data(pentest, activities):
-    """Compute detection consolidated data for the PDF report."""
-    from secmatrix.models import DetectionLog
+DETECTION_METHOD_LABELS = {
+    'siem': 'SIEM',
+    'edr': 'EDR',
+    'ids_ips': 'IDS/IPS',
+    'ndr': 'NDR',
+    'waf': 'WAF',
+    'dlp': 'DLP',
+    'av': 'Antivírus',
+    'email_gateway': 'Email Gateway',
+    'manual': 'Análise manual',
+    'threat_hunting': 'Threat Hunting',
+    'log_analysis': 'Análise de logs',
+    'user_report': 'Reporte de usuário',
+    'other': 'Outro',
+    'sem_apontamento': 'Sem apontamento',
+}
+
+CONFIDENCE_LABELS = {
+    'critical': 'Crítica',
+    'high': 'Alta',
+    'medium': 'Média',
+    'low': 'Baixa',
+    'sem_apontamento': 'Sem apontamento',
+}
+
+CONFIDENCE_COLORS = {
+    'critical': '#7e22ce',
+    'high': '#ef4444',
+    'medium': '#f97316',
+    'low': '#eab308',
+    'sem_apontamento': '#6b7280',
+}
+
+RESPONSE_STATUS_LABELS = {
+    'responding': 'Respondendo',
+    'contained': 'Contido',
+    'eradicated': 'Erradicado',
+    'recovered': 'Recuperado',
+    'closed': 'Encerrado',
+}
+
+RESPONSE_STATUS_ORDER = ['responding', 'contained', 'eradicated', 'recovered', 'closed']
+
+
+def _generate_confidence_chart(by_confidence):
+    """Generate a horizontal bar chart for confidence levels, return base64 PNG."""
+    order = ['critical', 'high', 'medium', 'low', 'sem_apontamento']
+    labels = []
+    values = []
+    colors = []
+
+    for conf in order:
+        count = by_confidence.get(conf, 0)
+        labels.append(CONFIDENCE_LABELS.get(conf, conf))
+        values.append(count)
+        colors.append(CONFIDENCE_COLORS.get(conf, '#999'))
+
+    if not any(values):
+        return ''
+
+    fig, ax = plt.subplots(figsize=(8, 2.5))
+    bars = ax.barh(labels[::-1], values[::-1], color=colors[::-1],
+                   edgecolor='#333', linewidth=0.5, height=0.6)
+
+    for bar, val in zip(bars, values[::-1]):
+        if val > 0:
+            ax.text(bar.get_width() + 0.2, bar.get_y() + bar.get_height() / 2,
+                    str(val), ha='left', va='center', fontweight='bold', fontsize=9)
+
+    ax.set_title('Confiança das Detecções', fontsize=11, fontweight='bold')
+    ax.set_xlim(0, max(values + [1]) + 1.5)
+    ax.xaxis.set_major_locator(plt.MaxNLocator(integer=True))
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+    plt.tight_layout()
+
+    buf = io.BytesIO()
+    fig.savefig(buf, format='png', dpi=150, bbox_inches='tight')
+    plt.close(fig)
+    buf.seek(0)
+    return base64.b64encode(buf.read()).decode('utf-8')
+
+
+def _generate_method_chart(by_method):
+    """Generate a horizontal bar chart for detection methods, return base64 PNG."""
+    # Sort by count descending, exclude sem_apontamento
+    items = sorted(
+        [(k, v) for k, v in by_method.items() if k != 'sem_apontamento' and v > 0],
+        key=lambda x: x[1], reverse=True,
+    )
+    if not items:
+        return ''
+
+    labels = [DETECTION_METHOD_LABELS.get(k, k) for k, _ in items]
+    values = [v for _, v in items]
+
+    fig, ax = plt.subplots(figsize=(8, max(2, len(items) * 0.5 + 1)))
+    bars = ax.barh(labels[::-1], values[::-1], color='#3b82f6',
+                   edgecolor='#333', linewidth=0.5, height=0.6)
+
+    for bar, val in zip(bars, values[::-1]):
+        if val > 0:
+            ax.text(bar.get_width() + 0.2, bar.get_y() + bar.get_height() / 2,
+                    str(val), ha='left', va='center', fontweight='bold', fontsize=9)
+
+    ax.set_title('Detecções por Método', fontsize=11, fontweight='bold')
+    ax.set_xlim(0, max(values + [1]) + 1.5)
+    ax.xaxis.set_major_locator(plt.MaxNLocator(integer=True))
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+    plt.tight_layout()
+
+    buf = io.BytesIO()
+    fig.savefig(buf, format='png', dpi=150, bbox_inches='tight')
+    plt.close(fig)
+    buf.seek(0)
+    return base64.b64encode(buf.read()).decode('utf-8')
+
+
+def _compute_blue_team_data(pentest, activities):
+    """Compute all blue team data for the PDF report using stats_service."""
+    from secmatrix.stats_service import get_or_compute_stats
 
     total_items = len(activities)
     if total_items == 0:
         return None
 
-    all_detections = DetectionLog.objects.filter(
-        pentest=pentest, enabled=True, refuted=False,
-    )
+    stats = get_or_compute_stats(pentest)
 
-    # Build per-activity detection map (same logic as stats_service)
-    det_by_activity = {}
-    for det in all_detections.filter(activity__isnull=False).values(
-        'activity_id', 'status_tool', 'status_siem',
-    ):
-        det_by_activity[det['activity_id']] = det
+    det = stats.get('detection_summary', {})
+    met = stats.get('metrics', {})
+    resp = stats.get('response_summary', {})
 
-    by_status_tool = {}
-    by_status_siem = {}
-    for act in activities:
-        d = det_by_activity.get(act.id)
-        st = d['status_tool'] if d else 'not_detected'
-        ss = d['status_siem'] if d else 'not_detected'
-        by_status_tool[st] = by_status_tool.get(st, 0) + 1
-        by_status_siem[ss] = by_status_siem.get(ss, 0) + 1
+    by_status_tool = det.get('by_status_tool', {})
+    by_status_siem = det.get('by_status_siem', {})
 
     def calc_rate(by_st):
         detected = (
@@ -316,7 +424,60 @@ def _compute_detection_data(pentest, activities):
             'siem_count': by_status_siem.get(st, 0),
         })
 
+    # MTTD delta
+    mttd_tool_s = det.get('mttd_tool_seconds')
+    mttd_siem_s = det.get('mttd_siem_seconds')
+    mttd_delta = None
+    if mttd_tool_s and mttd_siem_s and mttd_tool_s > 0:
+        mttd_delta = f'{(mttd_siem_s / mttd_tool_s):.1f}x'
+
+    # Detection method chart
+    by_method = det.get('by_method', {})
+    method_chart_b64 = _generate_method_chart(by_method)
+
+    # Method table rows (sorted by count desc, for table fallback)
+    method_rows = sorted(
+        [
+            {'method': DETECTION_METHOD_LABELS.get(k, k), 'count': v}
+            for k, v in by_method.items() if v > 0
+        ],
+        key=lambda x: x['count'], reverse=True,
+    )
+
+    # Confidence chart
+    by_confidence = det.get('by_confidence', {})
+    confidence_chart_b64 = _generate_confidence_chart(by_confidence)
+
+    # Confidence rows
+    confidence_order = ['critical', 'high', 'medium', 'low', 'sem_apontamento']
+    confidence_rows = [
+        {
+            'label': CONFIDENCE_LABELS.get(c, c),
+            'count': by_confidence.get(c, 0),
+            'color': CONFIDENCE_COLORS.get(c, '#999'),
+        }
+        for c in confidence_order
+    ]
+
+    # Response summary
+    resp_by_status = resp.get('by_status', {})
+    response_rows = [
+        {
+            'label': RESPONSE_STATUS_LABELS.get(st, st),
+            'count': resp_by_status.get(st, 0),
+        }
+        for st in RESPONSE_STATUS_ORDER
+    ]
+    has_responses = resp.get('total', 0) > 0
+
     return {
+        # KPI cards
+        'detection_coverage': f'{met.get("detection_coverage", 0):.2f}',
+        'mttd_formatted': met.get('mttd_formatted') or '—',
+        'mttr_formatted': met.get('mttr_formatted') or '—',
+        'simulation_efficiency': f'{met.get("simulation_efficiency", 0):.2f}',
+        'fully_handled': met.get('fully_handled_activities', 0),
+        # Donuts
         'tool_donut_b64': tool_donut_b64,
         'siem_donut_b64': siem_donut_b64,
         'tool_rate': f'{tool_rate:.2f}',
@@ -324,6 +485,26 @@ def _compute_detection_data(pentest, activities):
         'gap': gap,
         'gap_formatted': f'{gap:+.2f}' if gap != 0 else '',
         'comparison_rows': comparison_rows,
+        # MTTD & MTTC
+        'mttd_tool_formatted': det.get('mttd_tool_formatted') or '—',
+        'mttd_siem_formatted': det.get('mttd_siem_formatted') or '—',
+        'mttd_delta': mttd_delta or '—',
+        'mttc_tool_formatted': det.get('mttc_tool_formatted') or '—',
+        'mttc_siem_formatted': det.get('mttc_siem_formatted') or '—',
+        # Detection method
+        'method_chart_b64': method_chart_b64,
+        'method_rows': method_rows,
+        # Confidence
+        'confidence_chart_b64': confidence_chart_b64,
+        'confidence_rows': confidence_rows,
+        # Metrics
+        'false_positive_rate': f'{met.get("false_positive_rate", 0):.2f}',
+        'true_positives': det.get('true_positives', 0),
+        'refuted': det.get('refuted', 0),
+        # Response
+        'has_responses': has_responses,
+        'response_total': resp.get('total', 0),
+        'response_rows': response_rows,
     }
 
 
@@ -621,10 +802,10 @@ def generate_pentest_report(report):
         # Generate severity chart
         severity_chart_b64 = _generate_severity_chart(risk_counts)
 
-        # Detection consolidated data (only if blue team enabled)
+        # Blue team data (only if blue team enabled)
         detection_data = None
         if pentest.blue_team_enabled:
-            detection_data = _compute_detection_data(pentest, list(activities))
+            detection_data = _compute_blue_team_data(pentest, list(activities))
 
         # Build stakeholders list (deduped, ordered)
         def _user_entry(user, company_name):
