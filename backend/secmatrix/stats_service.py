@@ -68,17 +68,20 @@ def compute_pentest_stats(pentest):
         .values_list('confidence', 'c')
     )
 
-    # Tool vs SIEM breakdown (status_tool / status_siem columns)
-    detection_by_status_tool = dict(
-        all_detections.values_list('status_tool')
-        .annotate(c=Count('id'))
-        .values_list('status_tool', 'c')
-    )
-    detection_by_status_siem = dict(
-        all_detections.values_list('status_siem')
-        .annotate(c=Count('id'))
-        .values_list('status_siem', 'c')
-    )
+    # Tool vs SIEM breakdown — per activity (activities without detection = not_detected)
+    # This ensures the total always equals total_activities
+    det_by_activity = {}
+    for det in all_detections.filter(activity__isnull=False).values('activity_id', 'status_tool', 'status_siem'):
+        det_by_activity[det['activity_id']] = det
+
+    detection_by_status_tool = {}
+    detection_by_status_siem = {}
+    for act in activities:
+        d = det_by_activity.get(act.id)
+        st = d['status_tool'] if d else 'not_detected'
+        ss = d['status_siem'] if d else 'not_detected'
+        detection_by_status_tool[st] = detection_by_status_tool.get(st, 0) + 1
+        detection_by_status_siem[ss] = detection_by_status_siem.get(ss, 0) + 1
 
     # MTTD per channel (tool vs SIEM)
     mttd_tool = _compute_channel_mttd(all_detections, finished_activities, 'tool_detected_at')
@@ -124,10 +127,6 @@ def compute_pentest_stats(pentest):
     if total_detections > 0:
         false_positive_rate = round((fp_detections.count() / total_detections) * 100, 2)
 
-    false_negative_rate = 0
-    if finished_count > 0:
-        false_negative_rate = round((undetected_count / finished_count) * 100, 2)
-
     # Simulation efficiency
     activities_with_response = ResponseLog.objects.filter(
         detection__pentest=pentest,
@@ -152,7 +151,6 @@ def compute_pentest_stats(pentest):
         'mttr_formatted': _format_duration(mttr_seconds),
         'detection_coverage': detection_coverage,
         'false_positive_rate': false_positive_rate,
-        'false_negative_rate': false_negative_rate,
         'simulation_efficiency': simulation_efficiency,
         'fully_handled_activities': fully_handled,
     })
