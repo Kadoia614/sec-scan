@@ -113,17 +113,27 @@ def _load_image_b64(filename):
 
 
 def _ensure_blank_before_lists(text):
-    """Insert a blank line before list items when missing, so the markdown
-    parser can detect them as lists instead of plain text."""
+    """Insert a blank line before the FIRST list item of a block when missing,
+    so the markdown parser detects them as lists. Preserves indented sub-items."""
     import re
+    list_re = re.compile(r'^(\s*)(\d+\.\s+|- )')
     lines = text.split('\n')
     result = []
+    in_list = False
     for i, line in enumerate(lines):
-        if i > 0 and re.match(r'\s*(\d+\.\s+|- )', line):
-            prev = result[-1] if result else ''
-            # Add blank line if previous line is not blank and not a list item
-            if prev.strip() and not re.match(r'\s*(\d+\.\s+|- )', prev):
-                result.append('')
+        is_list_item = bool(list_re.match(line))
+        if is_list_item:
+            if not in_list:
+                # Starting a new list block — ensure blank line before it
+                prev = result[-1] if result else ''
+                if prev.strip():
+                    result.append('')
+                in_list = True
+        else:
+            if line.strip() == '':
+                pass  # blank lines are fine inside or outside lists
+            else:
+                in_list = False
         result.append(line)
     return '\n'.join(result)
 

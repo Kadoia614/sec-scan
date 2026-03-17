@@ -29,30 +29,88 @@ export function renderMarkdown(text) {
     /\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g,
     '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:text-blue-300 underline transition-colors">$1</a>'
   );
-  // Process lines for lists and line breaks
+  // Process lines for nested lists and line breaks
   const lines = html.split("\n");
   const result = [];
-  let inOl = false;
-  let inUl = false;
+  // Stack tracks open lists: each entry is { type: 'ul'|'ol', indent }
+  const stack = [];
+
+  const getIndent = (line) => {
+    const m = line.match(/^(\s*)/);
+    return m ? m[1].length : 0;
+  };
+
+  const closeListsToIndent = (targetIndent) => {
+    while (stack.length > 0 && stack[stack.length - 1].indent >= targetIndent) {
+      const item = stack.pop();
+      result.push(item.type === "ol" ? "</ol>" : "</ul>");
+    }
+  };
+
+  const closeAllLists = () => {
+    while (stack.length > 0) {
+      const item = stack.pop();
+      result.push(item.type === "ol" ? "</ol>" : "</ul>");
+    }
+  };
+
   for (const line of lines) {
     // Preserve code block placeholders as-is
     if (line.includes("\x00CODEBLOCK")) {
-      if (inOl) { result.push("</ol>"); inOl = false; }
-      if (inUl) { result.push("</ul>"); inUl = false; }
+      closeAllLists();
       result.push(line);
       continue;
     }
-    const olMatch = line.match(/^\s*(\d+)\.\s+(.*)/);
-    const ulMatch = line.match(/^\s*-\s+(.*)/);
+
+    const olMatch = line.match(/^(\s*)(\d+)\.\s+(.*)/);
+    const ulMatch = line.match(/^(\s*)-\s+(.*)/);
+
     if (olMatch) {
-      if (!inOl) { if (inUl) { result.push("</ul>"); inUl = false; } result.push('<ol class="list-decimal list-inside space-y-0.5">'); inOl = true; }
-      result.push(`<li>${olMatch[2]}</li>`);
+      const indent = olMatch[1].length;
+      const content = olMatch[3];
+
+      // Close deeper or same-level lists of different type
+      while (stack.length > 0) {
+        const top = stack[stack.length - 1];
+        if (top.indent > indent || (top.indent === indent && top.type !== "ol")) {
+          stack.pop();
+          result.push(top.type === "ol" ? "</ol>" : "</ul>");
+        } else {
+          break;
+        }
+      }
+
+      // Open new list if needed
+      if (stack.length === 0 || stack[stack.length - 1].indent < indent) {
+        const ml = indent > 0 ? ` style="margin-left:${Math.min(indent, 8) * 0.5}rem"` : "";
+        result.push(`<ol class="list-decimal list-inside space-y-0.5"${ml}>`);
+        stack.push({ type: "ol", indent });
+      }
+
+      result.push(`<li>${content}</li>`);
     } else if (ulMatch) {
-      if (!inUl) { if (inOl) { result.push("</ol>"); inOl = false; } result.push('<ul class="list-disc list-inside space-y-0.5">'); inUl = true; }
-      result.push(`<li>${ulMatch[1]}</li>`);
+      const indent = ulMatch[1].length;
+      const content = ulMatch[2];
+
+      while (stack.length > 0) {
+        const top = stack[stack.length - 1];
+        if (top.indent > indent || (top.indent === indent && top.type !== "ul")) {
+          stack.pop();
+          result.push(top.type === "ol" ? "</ol>" : "</ul>");
+        } else {
+          break;
+        }
+      }
+
+      if (stack.length === 0 || stack[stack.length - 1].indent < indent) {
+        const ml = indent > 0 ? ` style="margin-left:${Math.min(indent, 8) * 0.5}rem"` : "";
+        result.push(`<ul class="list-disc list-inside space-y-0.5"${ml}>`);
+        stack.push({ type: "ul", indent });
+      }
+
+      result.push(`<li>${content}</li>`);
     } else {
-      if (inOl) { result.push("</ol>"); inOl = false; }
-      if (inUl) { result.push("</ul>"); inUl = false; }
+      closeAllLists();
       if (line.trim() === "") {
         result.push('<div class="h-2"></div>');
       } else {
@@ -60,8 +118,8 @@ export function renderMarkdown(text) {
       }
     }
   }
-  if (inOl) result.push("</ol>");
-  if (inUl) result.push("</ul>");
+  closeAllLists();
+
   // Restore code blocks and clean trailing <br>
   let output = result.join("\n").replace(/<br>\n*$/, "");
   output = output.replace(/\x00CODEBLOCK(\d+)\x00/g, (_, idx) => codeBlocks[idx]);
