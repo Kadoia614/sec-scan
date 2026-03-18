@@ -81,6 +81,7 @@ class UserListCreateView(UserBaseView):
         )
         user.first_name = data.get('first_name', '')
         user.last_name = data.get('last_name', '')
+        user.company_name = data.get('company_name', '')
         user.is_admin = is_admin_flag
         user.change_password_next_login = True
         user.save()
@@ -169,6 +170,8 @@ class UserDetailView(UserBaseView):
             target.first_name = data['first_name']
         if 'last_name' in data:
             target.last_name = data['last_name']
+        if 'company_name' in data:
+            target.company_name = data['company_name']
         if 'is_admin' in data:
             target.is_admin = data['is_admin']
 

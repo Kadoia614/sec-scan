@@ -115,6 +115,7 @@ class UserManagementSerializer(serializers.Serializer):
     last_name = serializers.CharField(read_only=True)
     is_admin = serializers.BooleanField(read_only=True)
     is_active = serializers.BooleanField(read_only=True)
+    company_name = serializers.CharField(read_only=True)
     is_company_admin = serializers.SerializerMethodField()
     companies = serializers.SerializerMethodField()
 
@@ -139,6 +140,7 @@ class UserCreateSerializer(serializers.Serializer):
     first_name = serializers.CharField(required=False, default='')
     last_name = serializers.CharField(required=False, default='')
     is_admin = serializers.BooleanField(required=False, default=False)
+    company_name = serializers.CharField(required=False, default='')
     company_id = serializers.UUIDField(required=False, allow_null=True)
     is_company_admin = serializers.BooleanField(required=False, default=False)
 

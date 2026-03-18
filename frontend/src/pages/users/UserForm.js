@@ -83,6 +83,7 @@ export default function UserForm() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [isAdmin, setIsAdmin] = useState(false);
+  const [companyName, setCompanyName] = useState("");
   const [companyId, setCompanyId] = useState("");
   const [isCompanyAdmin, setIsCompanyAdmin] = useState(false);
   const [companies, setCompanies] = useState([]);
@@ -110,6 +111,7 @@ export default function UserForm() {
             setFirstName(res.data.first_name || "");
             setLastName(res.data.last_name || "");
             setIsAdmin(res.data.is_admin);
+            setCompanyName(res.data.company_name || "");
           })
           .catch(() => setError("Erro ao carregar usuário."))
       );
@@ -126,7 +128,7 @@ export default function UserForm() {
 
     try {
       if (isEditing) {
-        const data = { first_name: firstName, last_name: lastName };
+        const data = { first_name: firstName, last_name: lastName, company_name: companyName };
         if (currentUser?.is_admin) {
           data.is_admin = isAdmin;
         }
@@ -136,6 +138,7 @@ export default function UserForm() {
           email,
           first_name: firstName,
           last_name: lastName,
+          company_name: companyName,
           is_admin: isAdmin,
         };
         if (companyId) {
@@ -274,6 +277,19 @@ export default function UserForm() {
               )}
             </div>
 
+            <div className="space-y-2">
+              <Label htmlFor="user-company-name">Empresa</Label>
+              <Input
+                id="user-company-name"
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
+                placeholder="Nome da empresa do usuário"
+              />
+              <p className="text-xs text-muted-foreground">
+                Empresa à qual o usuário pertence (campo livre, independente do cadastro de empresas do sistema).
+              </p>
+            </div>
+
             {currentUser?.is_admin && (
               <Toggle
                 checked={isAdmin}
@@ -283,7 +299,7 @@ export default function UserForm() {
               />
             )}
 
-            {!isEditing && companies.length > 0 && (
+            {currentUser?.is_admin && companies.length > 0 && (
               <>
                 <div className="space-y-2">
                   <Label htmlFor="user-company">Empresa</Label>

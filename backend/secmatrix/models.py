@@ -78,6 +78,10 @@ class User(AbstractUser, AbstractBaseUser, PermissionsMixin):
     otp_key = models.CharField(max_length=50, blank=True, null=True, editable=False)
     change_password_next_login = models.BooleanField(default=False)
     last_login = models.DateTimeField(blank=True, null=True)
+    company_name = models.CharField(
+        max_length=255, blank=True, default='',
+        help_text='Nome da empresa do usuário (campo livre, independente do cadastro de empresas)',
+    )
 
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = []
