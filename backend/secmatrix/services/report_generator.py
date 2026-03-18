@@ -218,10 +218,10 @@ def _generate_detection_donuts(by_status_tool, by_status_siem, tool_rate, siem_r
     import matplotlib.patches as mpatches
     from matplotlib.patches import FancyBboxPatch as FBP
 
-    fig = plt.figure(figsize=(10, 5.5))
+    fig = plt.figure(figsize=(10, 6))
 
     # ── Title bar with dark background ──
-    title_ax = fig.add_axes([0, 0.92, 1, 0.08])
+    title_ax = fig.add_axes([0, 0.93, 1, 0.07])
     title_ax.set_xlim(0, 1)
     title_ax.set_ylim(0, 1)
     title_ax.add_patch(FBP((0, 0), 1, 1, boxstyle='square,pad=0',
@@ -233,7 +233,7 @@ def _generate_detection_donuts(by_status_tool, by_status_siem, tool_rate, siem_r
     # 2 columns x 2 rows (donut + legend)
     gs = fig.add_gridspec(2, 2, height_ratios=[3, 2.2],
                           hspace=0.05, wspace=0.25,
-                          top=0.90, bottom=0.03, left=0.05, right=0.95)
+                          top=0.88, bottom=0.03, left=0.05, right=0.95)
 
     def _draw_donut(ax, by_status, title, rate):
         pie_sizes = []
