@@ -954,9 +954,9 @@ def generate_pentest_report(report):
             detection_data = _compute_blue_team_data(pentest, list(activities))
 
         # Build stakeholders list (deduped, ordered)
-        def _user_entry(user, company_name):
+        def _user_entry(user, fallback_company):
             return {
-                'company': company_name,
+                'company': user.company_name or fallback_company,
                 'name': f'{user.first_name} {user.last_name}'.strip() or user.email,
                 'contact': user.email,
             }
