@@ -71,17 +71,20 @@ class ReportListCreateView(PentestBaseView):
                     status=status.HTTP_404_NOT_FOUND,
                 )
 
+        # Use pentest text fields as fallback when not provided in request
+        text_fields = ['overview', 'scope', 'methodology', 'observations', 'final_considerations']
+        text_values = {}
+        for field in text_fields:
+            val = serializer.validated_data.get(field, '')
+            text_values[field] = val if val else getattr(pentest, field, '')
+
         report = Report.objects.create(
             pentest=pentest,
             generated_by=request.user,
             retest=retest_obj,
             classification=serializer.validated_data.get('classification', 'tlp_red'),
             version=serializer.validated_data.get('version', 'v1.0'),
-            overview=serializer.validated_data.get('overview', ''),
-            scope=serializer.validated_data.get('scope', ''),
-            methodology=serializer.validated_data.get('methodology', ''),
-            observations=serializer.validated_data.get('observations', ''),
-            final_considerations=serializer.validated_data.get('final_considerations', ''),
+            **text_values,
         )
 
         # Run generation in background thread
