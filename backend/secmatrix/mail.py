@@ -43,8 +43,10 @@ def generate_mfa_qrcode_png(user):
 
 
 def _build_credential_email(user, plain_password, template_name, subject):
+    from django.conf import settings as django_settings
     issuer = user._meta.app_config.verbose_name
     qr_png = generate_mfa_qrcode_png(user)
+    app_url = getattr(django_settings, 'APP_URL', '')
 
     context = {
         'issuer': issuer,
@@ -53,6 +55,7 @@ def _build_credential_email(user, plain_password, template_name, subject):
         'password': plain_password,
         'otp_key': user.otp_key,
         'year': datetime.now().year,
+        'app_url': app_url,
     }
 
     html_body = render_to_string(template_name, context)

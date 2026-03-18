@@ -275,6 +275,9 @@ REST_FRAMEWORK = {
 # JWE Token settings
 JWE_TOKEN_LIFETIME = 20 * 60  # 20 minutes
 
+# Frontend URL (used in email templates)
+APP_URL = os.environ.get('APP_URL', 'https://secmatrix.stratasec.com.br')
+
 # CORS
 CORS_ALLOW_CREDENTIALS = True
 _cors_origins = os.environ.get('CORS_ORIGINS', 'http://localhost:3000')

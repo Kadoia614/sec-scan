@@ -52,7 +52,8 @@ class ResponseLogListSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'detection', 'responded_by', 'responded_by_name', 'responded_by_email',
             'response_started_at', 'response_completed_at',
-            'status', 'status_display',
+            'containment_action', 'eradication_action', 'recovery_action',
+            'status', 'status_display', 'observations',
             'evidence_count',
             'created', 'updated',
         ]
@@ -139,6 +140,9 @@ class DetectionLogListSerializer(serializers.ModelSerializer):
             'status_tool', 'status_tool_display',
             'status_siem', 'status_siem_display',
             'tools', 'tool_other',
+            'tool_detected_at', 'tool_contained_at',
+            'siem_detected_at', 'siem_contained_at',
+            'observations',
             'refuted', 'refuted_by', 'refuted_by_name', 'refuted_by_email',
             'refuted_at', 'refutation_reason',
             'evidence_count', 'response_count',
@@ -190,6 +194,8 @@ class DetectionLogDetailSerializer(serializers.ModelSerializer):
             'status_tool', 'status_tool_display',
             'status_siem', 'status_siem_display',
             'tools', 'tool_other',
+            'tool_detected_at', 'tool_contained_at',
+            'siem_detected_at', 'siem_contained_at',
             'observations',
             'refuted', 'refuted_by', 'refuted_by_name', 'refuted_by_email',
             'refuted_at', 'refutation_reason',
@@ -229,6 +235,8 @@ class DetectionLogCreateUpdateSerializer(serializers.ModelSerializer):
             'alert_triggered_at', 'is_true_positive', 'confidence',
             'status', 'status_tool', 'status_siem',
             'tool_ids', 'tool_other',
+            'tool_detected_at', 'tool_contained_at',
+            'siem_detected_at', 'siem_contained_at',
             'observations',
         ]
 
