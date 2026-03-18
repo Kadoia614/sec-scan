@@ -190,11 +190,11 @@ export default function UserForm() {
   return (
     <div className="animate-fade-in">
       <button
-        onClick={() => navigate("/users")}
+        onClick={() => navigate(-1)}
         className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-4 transition-colors"
       >
         <ArrowLeft className="h-4 w-4" />
-        Voltar para Usuários
+        Voltar
       </button>
 
       <div className="flex items-center justify-between mb-6">

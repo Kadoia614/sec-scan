@@ -232,11 +232,11 @@ export default function CompanyForm() {
   return (
     <div className="animate-fade-in">
       <button
-        onClick={() => navigate("/admin/companies")}
+        onClick={() => navigate(-1)}
         className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-4 transition-colors"
       >
         <ArrowLeft className="h-4 w-4" />
-        Voltar para Empresas
+        Voltar
       </button>
 
       <h1 className="text-2xl font-bold tracking-tight mb-1">
