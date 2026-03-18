@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Shield, X, Plus, Swords, Pencil } from "lucide-react";
+import { ArrowLeft, Shield, X, Plus, Swords, Pencil, Trash2, Layers } from "lucide-react";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
@@ -91,6 +91,14 @@ export default function CompanyForm() {
   // Pentests state
   const [pentests, setPentests] = useState([]);
   const [pentestsLoading, setPentestsLoading] = useState(false);
+
+  // Pentest merge/delete state
+  const [deletePentest, setDeletePentest] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [mergePentest, setMergePentest] = useState(null);
+  const [mergeSourceId, setMergeSourceId] = useState("");
+  const [mergeLoading, setMergeLoading] = useState(false);
+  const [allPentests, setAllPentests] = useState([]);
 
   useEffect(() => {
     if (isEditing) {
@@ -387,15 +395,34 @@ export default function CompanyForm() {
                           )}
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <button
-                            onClick={() =>
-                              navigate(`/pentests/${pentest.id}/edit`)
-                            }
-                            className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                            title="Editar"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
+                          <div className="flex items-center justify-end gap-1">
+                            <button
+                              onClick={() =>
+                                navigate(`/pentests/${pentest.id}/edit`)
+                              }
+                              className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+                              title="Editar"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => {
+                                setMergePentest(pentest);
+                                api.get("/api/pentests/").then((res) => setAllPentests(res.data)).catch(() => {});
+                              }}
+                              className="p-1.5 rounded hover:bg-muted transition-colors text-blue-500"
+                              title="Merge"
+                            >
+                              <Layers className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => setDeletePentest(pentest)}
+                              className="p-1.5 rounded hover:bg-muted transition-colors text-red-500"
+                              title="Excluir"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -405,6 +432,104 @@ export default function CompanyForm() {
             )}
           </CardContent>
         </Card>
+      )}
+
+      {/* Merge modal */}
+      {mergePentest && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-card rounded-2xl shadow-xl w-full max-w-md mx-4 animate-fade-in border border-border">
+            <div className="p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                  <Layers className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-semibold">Merge de testes</h2>
+                  <p className="text-xs text-muted-foreground">Destino: <strong>{mergePentest.name}</strong></p>
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground mb-4">
+                Selecione o teste de <strong>origem</strong>. Todos os dados serao migrados para este teste e o teste de origem sera excluido.
+              </p>
+              <select
+                value={mergeSourceId}
+                onChange={(e) => setMergeSourceId(e.target.value)}
+                className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring mb-4"
+              >
+                <option value="">Selecionar teste de origem...</option>
+                {allPentests.filter((p) => p.id !== mergePentest.id && p.enabled !== false).map((p) => (
+                  <option key={p.id} value={p.id}>{p.name} — {p.company_name}</option>
+                ))}
+              </select>
+              {mergeSourceId && (
+                <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 mb-4">
+                  <p className="text-xs text-amber-400">
+                    O teste <strong>{allPentests.find((p) => p.id === mergeSourceId)?.name}</strong> sera excluido apos o merge. Esta acao nao pode ser desfeita.
+                  </p>
+                </div>
+              )}
+              <div className="flex justify-end gap-3">
+                <Button variant="outline" onClick={() => { setMergePentest(null); setMergeSourceId(""); }} disabled={mergeLoading}>Cancelar</Button>
+                <Button
+                  disabled={!mergeSourceId || mergeLoading}
+                  onClick={async () => {
+                    setMergeLoading(true);
+                    try {
+                      await api.post(`/api/pentests/${mergePentest.id}/merge/`, { source_id: mergeSourceId });
+                      setMergePentest(null);
+                      setMergeSourceId("");
+                      setMergeLoading(false);
+                      // Refresh pentests list
+                      const res = await api.get("/api/pentests/", { params: { company: id } });
+                      setPentests(res.data);
+                    } catch {
+                      setMergeLoading(false);
+                    }
+                  }}
+                >
+                  {mergeLoading ? "Mesclando..." : "Confirmar merge"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete pentest confirmation modal */}
+      {deletePentest && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-card rounded-2xl shadow-xl w-full max-w-sm mx-4 animate-fade-in border border-border">
+            <div className="p-6 text-center">
+              <div className="mx-auto w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-4">
+                <Trash2 className="h-5 w-5 text-red-600 dark:text-red-400" />
+              </div>
+              <h2 className="text-lg font-semibold mb-2">Excluir teste?</h2>
+              <p className="text-sm text-muted-foreground mb-6">
+                Tem certeza que deseja excluir <strong>{deletePentest.name}</strong>? Esta acao nao pode ser desfeita.
+              </p>
+              <div className="flex justify-center gap-3">
+                <Button variant="outline" onClick={() => setDeletePentest(null)} disabled={deleteLoading}>Cancelar</Button>
+                <Button
+                  variant="destructive"
+                  disabled={deleteLoading}
+                  onClick={async () => {
+                    setDeleteLoading(true);
+                    try {
+                      await api.delete(`/api/pentests/${deletePentest.id}/`);
+                      setDeletePentest(null);
+                      setDeleteLoading(false);
+                      setPentests((prev) => prev.filter((p) => p.id !== deletePentest.id));
+                    } catch {
+                      setDeleteLoading(false);
+                    }
+                  }}
+                >
+                  {deleteLoading ? "Excluindo..." : "Excluir"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Tab: Política de Senha */}
