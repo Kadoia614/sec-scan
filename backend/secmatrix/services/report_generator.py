@@ -527,19 +527,19 @@ def _generate_attack_chain_chart(activities, pentest_name):
     ax.set_ylim(total_h + 0.4, -0.8)  # inverted y (top-down)
     ax.set_aspect('equal')
     ax.axis('off')
-    fig.patch.set_facecolor('#0a0a0a')
-    ax.set_facecolor('#0a0a0a')
+    fig.patch.set_facecolor('#ffffff')
+    ax.set_facecolor('#ffffff')
 
     # Draw edges
     def draw_edge(x1, y1, x2, y2):
         mid_y = (y1 + y2) / 2
         ax.plot([x1, x1, x2, x2], [y1, mid_y, mid_y, y2],
-                color='#555', linewidth=1.2, solid_capstyle='round')
+                color='#999', linewidth=1.2, solid_capstyle='round')
         # Arrowhead
         arrow_size = 0.08
         ax.plot([x2 - arrow_size, x2, x2 + arrow_size],
                 [y2 - arrow_size * 1.5, y2, y2 - arrow_size * 1.5],
-                color='#555', linewidth=1.2, solid_capstyle='round')
+                color='#999', linewidth=1.2, solid_capstyle='round')
 
     # Root → first level edges
     for r in roots:
@@ -580,12 +580,12 @@ def _generate_attack_chain_chart(activities, pentest_name):
         if aid not in positions:
             continue
         cx, cy = positions[aid]
-        risk_color = risk_colors.get(a.risk, '#555')
+        risk_color = risk_colors.get(a.risk, '#999')
 
         # Node box
         box = FancyBboxPatch(
             (cx - NODE_W / 2, cy - NODE_H / 2), NODE_W, NODE_H,
-            boxstyle="round,pad=0.08", facecolor='#141422', edgecolor='#2a2a3e', linewidth=0.8,
+            boxstyle="round,pad=0.08", facecolor='#f8f8f8', edgecolor='#ccc', linewidth=0.8,
         )
         ax.add_patch(box)
 
@@ -597,16 +597,16 @@ def _generate_attack_chain_chart(activities, pentest_name):
         # Activity name
         name = truncate(a.name, 30)
         ax.text(cx, cy - 0.08, name, ha='center', va='center',
-                fontsize=7, fontweight='600', color='#eee')
+                fontsize=7, fontweight='600', color='#222')
 
         # Status label
         status_text = status_labels.get(a.status, a.status or '')
         ax.text(cx, cy + 0.2, status_text, ha='center', va='center',
-                fontsize=5.5, color='#999')
+                fontsize=5.5, color='#666')
 
     plt.tight_layout(pad=0.3)
     buf = io.BytesIO()
-    fig.savefig(buf, format='png', dpi=200, bbox_inches='tight', facecolor='#0a0a0a')
+    fig.savefig(buf, format='png', dpi=200, bbox_inches='tight', facecolor='#ffffff')
     plt.close(fig)
     buf.seek(0)
     return base64.b64encode(buf.read()).decode('utf-8')
