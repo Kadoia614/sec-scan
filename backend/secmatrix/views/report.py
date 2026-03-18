@@ -1,5 +1,8 @@
+import logging
 import mimetypes
+import threading
 
+from django.db import close_old_connections
 from django.http import FileResponse
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -15,6 +18,20 @@ from secmatrix.report_serializers import (
 )
 from secmatrix.services.report_generator import generate_pentest_report
 from secmatrix.views.pentest import PentestBaseView
+
+logger = logging.getLogger(__name__)
+
+
+def _generate_report_async(report_id):
+    """Run report generation in a background thread."""
+    try:
+        close_old_connections()
+        report = Report.objects.get(pk=report_id)
+        generate_pentest_report(report)
+    except Exception as e:
+        logger.exception(f'Background report generation failed: {e}')
+    finally:
+        close_old_connections()
 
 
 class ReportListCreateView(PentestBaseView):
@@ -67,12 +84,14 @@ class ReportListCreateView(PentestBaseView):
             final_considerations=serializer.validated_data.get('final_considerations', ''),
         )
 
-        try:
-            generate_pentest_report(report)
-        except Exception:
-            pass
+        # Run generation in background thread
+        thread = threading.Thread(
+            target=_generate_report_async,
+            args=(report.id,),
+            daemon=True,
+        )
+        thread.start()
 
-        report.refresh_from_db()
         return Response(
             ReportDetailSerializer(report).data,
             status=status.HTTP_201_CREATED,
@@ -193,13 +212,16 @@ class ReportRegenerateView(PentestBaseView):
             except Exception:
                 pass
 
+        report.status = 'pending'
         report.error_message = ''
         report.save()
 
-        try:
-            generate_pentest_report(report)
-        except Exception:
-            pass
+        # Run generation in background thread
+        thread = threading.Thread(
+            target=_generate_report_async,
+            args=(report.id,),
+            daemon=True,
+        )
+        thread.start()
 
-        report.refresh_from_db()
         return Response(ReportDetailSerializer(report).data)
