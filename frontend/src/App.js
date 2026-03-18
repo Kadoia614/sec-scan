@@ -23,6 +23,7 @@ import UnlinkedActivities from "pages/pentests/UnlinkedActivities";
 import ActivityList from "pages/pentests/ActivityList";
 import DetectionList from "pages/pentests/DetectionList";
 import DetectionForm from "pages/pentests/DetectionForm";
+import DependencyGraph from "pages/pentests/DependencyGraph";
 import PentestTypes from "pages/admin/PentestTypes";
 import PentestTypeForm from "pages/admin/PentestTypeForm";
 import SessionExpiredModal from "components/SessionExpiredModal";
@@ -69,6 +70,7 @@ function App() {
               <Route path="/pentests/:id/retests" element={<RetestList />} />
               <Route path="/pentests/:id/retests/:retestId" element={<RetestDetail />} />
               <Route path="/pentests/:id/retests/:retestId/activity/:retestActivityId" element={<RetestActivityPage />} />
+              <Route path="/pentests/:id/dependencies" element={<DependencyGraph />} />
               <Route path="/pentests/:id/reports" element={<PentestReports />} />
               <Route path="/pentests/:id/edit" element={<PentestForm />} />
               <Route path="/admin/companies" element={<Companies />} />
