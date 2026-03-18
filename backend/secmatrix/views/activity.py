@@ -286,6 +286,8 @@ class ActivityCloneView(ActivityBaseView):
                 owasp_item=activity.owasp_item,
                 name=f'{activity.name} (Cópia)',
                 description=activity.description,
+                start_datetime=activity.start_datetime,
+                end_datetime=activity.end_datetime,
                 status=activity.status,
                 risk=activity.risk,
                 caveat_description=activity.caveat_description,
