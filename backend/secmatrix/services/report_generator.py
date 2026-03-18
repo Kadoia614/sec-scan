@@ -1155,7 +1155,7 @@ def generate_pentest_report(report):
         if pentest.blue_team_enabled:
             detection_data = _compute_blue_team_data(pentest, list(activities))
 
-        # Build stakeholders list (deduped, ordered)
+        # Build stakeholders list (deduped, ordered by group then name)
         def _user_entry(user, fallback_company):
             return {
                 'company': user.company_name or fallback_company,
@@ -1163,41 +1163,52 @@ def generate_pentest_report(report):
                 'contact': user.email,
             }
 
-        stakeholders = []
+        stakeholders_raw = []
         seen_user_ids = set()
         consultant_company_name = getattr(settings, 'CONSULTANT_COMPANY_NAME', 'StrataSec')
+        target_company_name = company.name
+        consultant_names = {'stratasec', 'sec4us'}
 
-        # 1) System-wide admins first
+        def _add_user(user, fallback):
+            if user.pk in seen_user_ids:
+                return
+            seen_user_ids.add(user.pk)
+            stakeholders_raw.append(_user_entry(user, fallback))
+
+        # Collect all relevant users (no ordering yet)
         system_admins = User.objects.filter(
             is_admin=True, is_active=True,
-        ).order_by('first_name')
+        )
         for sa in system_admins:
-            if sa.pk not in seen_user_ids:
-                stakeholders.append(_user_entry(sa, consultant_company_name))
-                seen_user_ids.add(sa.pk)
+            _add_user(sa, consultant_company_name)
 
-        # 2) Report author
-        if report.generated_by and report.generated_by.pk not in seen_user_ids:
-            stakeholders.append(_user_entry(report.generated_by, company.name))
-            seen_user_ids.add(report.generated_by.pk)
+        if report.generated_by:
+            _add_user(report.generated_by, company.name)
 
-        # 3) Company admins
         company_admins = CompanyMember.objects.filter(
             company=company, is_admin=True, enabled=True,
-        ).select_related('user').order_by('user__first_name')
+        ).select_related('user')
         for cm in company_admins:
-            if cm.user.pk not in seen_user_ids:
-                stakeholders.append(_user_entry(cm.user, company.name))
-                seen_user_ids.add(cm.user.pk)
+            _add_user(cm.user, company.name)
 
-        # 4) Pentest team members (red, blue, purple, etc.)
         pentest_members = PentestMember.objects.filter(
             pentest=pentest, enabled=True,
-        ).select_related('user').order_by('team', 'user__first_name')
+        ).select_related('user')
         for pm in pentest_members:
-            if pm.user.pk not in seen_user_ids:
-                stakeholders.append(_user_entry(pm.user, company.name))
-                seen_user_ids.add(pm.user.pk)
+            _add_user(pm.user, company.name)
+
+        # Sort: 1) StrataSec/Sec4US, 2) target company, 3) others — then by name
+        def _stakeholder_sort_key(s):
+            co = (s.get('company') or '').lower().strip()
+            if co in consultant_names:
+                group = 0
+            elif co == target_company_name.lower().strip():
+                group = 1
+            else:
+                group = 2
+            return (group, (s.get('name') or '').lower())
+
+        stakeholders = sorted(stakeholders_raw, key=_stakeholder_sort_key)
 
         # Author
         author = report.generated_by
