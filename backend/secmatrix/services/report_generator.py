@@ -213,63 +213,69 @@ DETECTION_STATUS_LABELS = {
 }
 
 
-def _generate_detection_donut(by_status, title, detection_rate):
-    """Generate a donut chart with a vertical legend below, matching dashboard layout."""
+def _generate_detection_donuts(by_status_tool, by_status_siem, tool_rate, siem_rate):
+    """Generate a single image with two donut charts side by side + legends, matching dashboard."""
     import matplotlib.patches as mpatches
 
-    # Build segments — only non-zero values go into the pie
-    pie_sizes = []
-    pie_colors = []
-    for st in DETECTION_STATUS_ORDER:
-        count = by_status.get(st, 0)
-        if count > 0:
-            pie_sizes.append(count)
-            pie_colors.append(DETECTION_STATUS_COLORS.get(st, '#999'))
+    fig = plt.figure(figsize=(10, 6.5))
+    fig.suptitle('Detecção Consolidada — Ferramentas vs SIEM',
+                 fontsize=14, fontweight='bold', y=0.98)
 
-    # If all zeroes, draw an empty ring
-    if not pie_sizes:
-        pie_sizes = [1]
-        pie_colors = ['#e5e7eb']
+    # 2 columns x 2 rows (donut + legend per column)
+    gs = fig.add_gridspec(2, 2, height_ratios=[3, 2], hspace=0.08, wspace=0.3)
 
-    fig = plt.figure(figsize=(4, 6))
-    gs = fig.add_gridspec(2, 1, height_ratios=[3, 2], hspace=0.05)
+    def _draw_donut(ax, by_status, title, rate):
+        pie_sizes = []
+        pie_colors = []
+        for st in DETECTION_STATUS_ORDER:
+            count = by_status.get(st, 0)
+            if count > 0:
+                pie_sizes.append(count)
+                pie_colors.append(DETECTION_STATUS_COLORS.get(st, '#999'))
 
-    # ── Donut ──
-    ax_donut = fig.add_subplot(gs[0])
-    ax_donut.pie(
-        pie_sizes, colors=pie_colors, startangle=90,
-        wedgeprops=dict(width=0.32, edgecolor='#fff', linewidth=1.5),
-    )
-    ax_donut.text(0, 0.06, f'{detection_rate:.2f}%', ha='center', va='center',
-                  fontsize=20, fontweight='bold', color='#333')
-    ax_donut.text(0, -0.16, 'Taxa de Detecção', ha='center', va='center',
-                  fontsize=8, color='#888')
-    ax_donut.set_title(title, fontsize=11, fontweight='bold', pad=10)
+        if not pie_sizes:
+            pie_sizes = [1]
+            pie_colors = ['#e5e7eb']
 
-    # ── Legend as a vertical list (colored dot + label + count) ──
-    ax_leg = fig.add_subplot(gs[1])
-    ax_leg.set_xlim(0, 10)
-    ax_leg.set_ylim(0, len(DETECTION_STATUS_ORDER) + 0.5)
-    ax_leg.axis('off')
+        ax.pie(
+            pie_sizes, colors=pie_colors, startangle=90,
+            wedgeprops=dict(width=0.32, edgecolor='#fff', linewidth=1.5),
+        )
+        ax.set_aspect('equal')
+        ax.text(0, 0.06, f'{rate:.2f}%', ha='center', va='center',
+                fontsize=20, fontweight='bold', color='#333')
+        ax.text(0, -0.16, 'Taxa de Detecção', ha='center', va='center',
+                fontsize=8, color='#888')
+        ax.set_title(title, fontsize=11, fontweight='bold', pad=10)
 
-    for i, st in enumerate(DETECTION_STATUS_ORDER):
-        y = len(DETECTION_STATUS_ORDER) - i - 0.3
-        color = DETECTION_STATUS_COLORS.get(st, '#999')
-        label = DETECTION_STATUS_LABELS.get(st, st)
-        count = by_status.get(st, 0)
+    def _draw_legend(ax, by_status):
+        ax.set_xlim(0, 10)
+        ax.set_ylim(0, len(DETECTION_STATUS_ORDER) + 0.5)
+        ax.axis('off')
 
-        # Colored dot
-        ax_leg.add_patch(mpatches.FancyBboxPatch(
-            (0.3, y - 0.15), 0.35, 0.35, boxstyle='round,pad=0.05',
-            facecolor=color, edgecolor='none',
-        ))
-        # Label
-        ax_leg.text(1.0, y, label, ha='left', va='center', fontsize=9, color='#333')
-        # Count (right-aligned)
-        ax_leg.text(9.7, y, str(count), ha='right', va='center',
+        for i, st in enumerate(DETECTION_STATUS_ORDER):
+            y = len(DETECTION_STATUS_ORDER) - i - 0.3
+            color = DETECTION_STATUS_COLORS.get(st, '#999')
+            label = DETECTION_STATUS_LABELS.get(st, st)
+            count = by_status.get(st, 0)
+
+            ax.add_patch(mpatches.FancyBboxPatch(
+                (0.3, y - 0.15), 0.35, 0.35, boxstyle='round,pad=0.05',
+                facecolor=color, edgecolor='none',
+            ))
+            ax.text(1.0, y, label, ha='left', va='center', fontsize=9, color='#333')
+            ax.text(9.7, y, str(count), ha='right', va='center',
                     fontsize=9, fontweight='bold', color='#333')
 
-    plt.tight_layout()
+    # Left: Ferramentas
+    _draw_donut(fig.add_subplot(gs[0, 0]), by_status_tool, 'Ferramentas de Segurança', tool_rate)
+    _draw_legend(fig.add_subplot(gs[1, 0]), by_status_tool)
+
+    # Right: SIEM
+    _draw_donut(fig.add_subplot(gs[0, 1]), by_status_siem, 'SIEM', siem_rate)
+    _draw_legend(fig.add_subplot(gs[1, 1]), by_status_siem)
+
+    plt.tight_layout(rect=[0, 0, 1, 0.95])
 
     buf = io.BytesIO()
     fig.savefig(buf, format='png', dpi=150, bbox_inches='tight')
@@ -427,12 +433,9 @@ def _compute_blue_team_data(pentest, activities):
     siem_rate = calc_rate(by_status_siem)
     gap = round((tool_rate - siem_rate) * 100) / 100
 
-    # Generate donut charts
-    tool_donut_b64 = _generate_detection_donut(
-        by_status_tool, 'Detecção por Ferramentas de Segurança', tool_rate,
-    )
-    siem_donut_b64 = _generate_detection_donut(
-        by_status_siem, 'Detecção pelo SIEM', siem_rate,
+    # Generate combined donut chart (single image with both donuts)
+    detection_donuts_b64 = _generate_detection_donuts(
+        by_status_tool, by_status_siem, tool_rate, siem_rate,
     )
 
     # Build comparison table rows
@@ -498,9 +501,8 @@ def _compute_blue_team_data(pentest, activities):
         'mttr_formatted': met.get('mttr_formatted') or '—',
         'simulation_efficiency': f'{met.get("simulation_efficiency", 0):.2f}',
         'fully_handled': met.get('fully_handled_activities', 0),
-        # Donuts
-        'tool_donut_b64': tool_donut_b64,
-        'siem_donut_b64': siem_donut_b64,
+        # Donuts (single combined image)
+        'donuts_b64': detection_donuts_b64,
         'tool_rate': f'{tool_rate:.2f}',
         'siem_rate': f'{siem_rate:.2f}',
         'gap': gap,
