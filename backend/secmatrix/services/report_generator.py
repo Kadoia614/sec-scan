@@ -218,7 +218,7 @@ def _generate_detection_donuts(by_status_tool, by_status_siem, tool_rate, siem_r
     import matplotlib.patches as mpatches
     from matplotlib.patches import FancyBboxPatch as FBP
 
-    fig = plt.figure(figsize=(10, 6))
+    fig = plt.figure(figsize=(8, 7))
 
     # ── Title bar with dark background ──
     title_ax = fig.add_axes([0, 0.93, 1, 0.07])
