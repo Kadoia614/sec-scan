@@ -216,13 +216,24 @@ DETECTION_STATUS_LABELS = {
 def _generate_detection_donuts(by_status_tool, by_status_siem, tool_rate, siem_rate):
     """Generate a single image with two donut charts side by side + legends, matching dashboard."""
     import matplotlib.patches as mpatches
+    from matplotlib.patches import FancyBboxPatch as FBP
 
-    fig = plt.figure(figsize=(10, 6.5))
-    fig.suptitle('Detecção Consolidada — Ferramentas vs SIEM',
-                 fontsize=14, fontweight='bold', y=0.98)
+    fig = plt.figure(figsize=(10, 5.5))
 
-    # 2 columns x 2 rows (donut + legend per column)
-    gs = fig.add_gridspec(2, 2, height_ratios=[3, 2], hspace=0.08, wspace=0.3)
+    # ── Title bar with dark background ──
+    title_ax = fig.add_axes([0, 0.92, 1, 0.08])
+    title_ax.set_xlim(0, 1)
+    title_ax.set_ylim(0, 1)
+    title_ax.add_patch(FBP((0, 0), 1, 1, boxstyle='square,pad=0',
+                            facecolor='#1a1a1a', edgecolor='none'))
+    title_ax.text(0.5, 0.5, 'Detecção Consolidada — Ferramentas vs SIEM',
+                  ha='center', va='center', fontsize=11, fontweight='bold', color='#fff')
+    title_ax.axis('off')
+
+    # 2 columns x 2 rows (donut + legend)
+    gs = fig.add_gridspec(2, 2, height_ratios=[3, 2.2],
+                          hspace=0.05, wspace=0.25,
+                          top=0.90, bottom=0.03, left=0.05, right=0.95)
 
     def _draw_donut(ax, by_status, title, rate):
         pie_sizes = []
@@ -243,29 +254,29 @@ def _generate_detection_donuts(by_status_tool, by_status_siem, tool_rate, siem_r
         )
         ax.set_aspect('equal')
         ax.text(0, 0.06, f'{rate:.2f}%', ha='center', va='center',
-                fontsize=20, fontweight='bold', color='#333')
-        ax.text(0, -0.16, 'Taxa de Detecção', ha='center', va='center',
-                fontsize=8, color='#888')
-        ax.set_title(title, fontsize=11, fontweight='bold', pad=10)
+                fontsize=16, fontweight='bold', color='#333')
+        ax.text(0, -0.18, 'Taxa de Detecção', ha='center', va='center',
+                fontsize=7, color='#888')
+        ax.set_title(title, fontsize=9, fontweight='bold', pad=6)
 
     def _draw_legend(ax, by_status):
         ax.set_xlim(0, 10)
-        ax.set_ylim(0, len(DETECTION_STATUS_ORDER) + 0.5)
+        ax.set_ylim(0, len(DETECTION_STATUS_ORDER) + 0.2)
         ax.axis('off')
 
         for i, st in enumerate(DETECTION_STATUS_ORDER):
-            y = len(DETECTION_STATUS_ORDER) - i - 0.3
+            y = len(DETECTION_STATUS_ORDER) - i - 0.5
             color = DETECTION_STATUS_COLORS.get(st, '#999')
             label = DETECTION_STATUS_LABELS.get(st, st)
             count = by_status.get(st, 0)
 
             ax.add_patch(mpatches.FancyBboxPatch(
-                (0.3, y - 0.15), 0.35, 0.35, boxstyle='round,pad=0.05',
+                (0.3, y - 0.12), 0.3, 0.3, boxstyle='round,pad=0.04',
                 facecolor=color, edgecolor='none',
             ))
-            ax.text(1.0, y, label, ha='left', va='center', fontsize=9, color='#333')
+            ax.text(0.9, y, label, ha='left', va='center', fontsize=8, color='#333')
             ax.text(9.7, y, str(count), ha='right', va='center',
-                    fontsize=9, fontweight='bold', color='#333')
+                    fontsize=8, fontweight='bold', color='#333')
 
     # Left: Ferramentas
     _draw_donut(fig.add_subplot(gs[0, 0]), by_status_tool, 'Ferramentas de Segurança', tool_rate)
@@ -274,8 +285,6 @@ def _generate_detection_donuts(by_status_tool, by_status_siem, tool_rate, siem_r
     # Right: SIEM
     _draw_donut(fig.add_subplot(gs[0, 1]), by_status_siem, 'SIEM', siem_rate)
     _draw_legend(fig.add_subplot(gs[1, 1]), by_status_siem)
-
-    plt.tight_layout(rect=[0, 0, 1, 0.95])
 
     buf = io.BytesIO()
     fig.savefig(buf, format='png', dpi=150, bbox_inches='tight')
