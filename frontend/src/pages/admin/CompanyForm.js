@@ -324,7 +324,7 @@ export default function CompanyForm() {
               <div className="text-center py-12">
                 <Swords className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
                 <p className="text-sm text-muted-foreground">
-                  Nenhum teste de invasao cadastrado para esta empresa.
+                  Nenhum teste de invasão cadastrado para esta empresa.
                 </p>
               </div>
             ) : (
@@ -339,7 +339,7 @@ export default function CompanyForm() {
                         Tipo
                       </th>
                       <th className="text-left px-4 py-3 font-medium text-muted-foreground">
-                        Periodo
+                        Período
                       </th>
                       <th className="text-center px-4 py-3 font-medium text-muted-foreground">
                         Membros
@@ -348,7 +348,7 @@ export default function CompanyForm() {
                         Blue Team
                       </th>
                       <th className="text-right px-4 py-3 font-medium text-muted-foreground">
-                        Acoes
+                        Ações
                       </th>
                     </tr>
                   </thead>
@@ -449,7 +449,7 @@ export default function CompanyForm() {
                 </div>
               </div>
               <p className="text-sm text-muted-foreground mb-4">
-                Selecione o teste de <strong>origem</strong>. Todos os dados serao migrados para este teste e o teste de origem sera excluido.
+                Selecione o teste de <strong>origem</strong>. Todos os dados serão migrados para este teste e o teste de origem será excluído.
               </p>
               <select
                 value={mergeSourceId}
@@ -464,7 +464,7 @@ export default function CompanyForm() {
               {mergeSourceId && (
                 <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 mb-4">
                   <p className="text-xs text-amber-400">
-                    O teste <strong>{allPentests.find((p) => p.id === mergeSourceId)?.name}</strong> sera excluido apos o merge. Esta acao nao pode ser desfeita.
+                    O teste <strong>{allPentests.find((p) => p.id === mergeSourceId)?.name}</strong> será excluído após o merge. Esta ação não pode ser desfeita.
                   </p>
                 </div>
               )}
@@ -505,7 +505,7 @@ export default function CompanyForm() {
               </div>
               <h2 className="text-lg font-semibold mb-2">Excluir teste?</h2>
               <p className="text-sm text-muted-foreground mb-6">
-                Tem certeza que deseja excluir <strong>{deletePentest.name}</strong>? Esta acao nao pode ser desfeita.
+                Tem certeza que deseja excluir <strong>{deletePentest.name}</strong>? Esta ação não pode ser desfeita.
               </p>
               <div className="flex justify-center gap-3">
                 <Button variant="outline" onClick={() => setDeletePentest(null)} disabled={deleteLoading}>Cancelar</Button>
