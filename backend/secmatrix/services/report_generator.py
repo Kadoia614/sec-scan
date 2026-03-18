@@ -654,6 +654,17 @@ def _build_finding_data(activity, figure_counter):
         'retest_status_color': None,
         'retest_observations': None,
         'retest_evidences': [],
+        # Detection fields (populated later if blue_team_enabled)
+        'detection_status_tool': None,
+        'detection_status_siem': None,
+        'detection_observations': None,
+        'detection_evidences': [],
+        'response_status': None,
+        'response_started_at': None,
+        'response_completed_at': None,
+        'response_containment': None,
+        'response_eradication': None,
+        'response_recovery': None,
     }, figure_counter
 
 
@@ -828,6 +839,60 @@ def generate_pentest_report(report):
                 'pending': retest_activities.filter(status='pending').count(),
             }
 
+        # Enrich findings with detection data (if blue team enabled)
+        has_detections = False
+        if pentest.blue_team_enabled:
+            from secmatrix.models import DetectionLog, DetectionEvidence, ResponseLog
+
+            all_dets = DetectionLog.objects.filter(
+                pentest=pentest, enabled=True, refuted=False,
+                activity__isnull=False,
+            ).select_related('activity')
+
+            det_map = {}
+            for d in all_dets:
+                det_map[str(d.activity_id)] = d
+
+            for idx, act in enumerate(activities):
+                d = det_map.get(str(act.pk))
+                if d and idx < len(findings):
+                    has_detections = True
+                    findings[idx]['detection_status_tool'] = DETECTION_STATUS_LABELS.get(
+                        d.status_tool, d.status_tool
+                    )
+                    findings[idx]['detection_status_siem'] = DETECTION_STATUS_LABELS.get(
+                        d.status_siem, d.status_siem
+                    )
+                    findings[idx]['detection_observations'] = _md_to_html(d.observations)
+
+                    # Detection evidences
+                    det_evs = []
+                    for ev in DetectionEvidence.objects.filter(
+                        detection=d, enabled=True,
+                        file_type__in=['image', 'source_code', 'text', 'note'],
+                    ).order_by('order', 'created'):
+                        figure_counter += 1
+                        det_evs.append(_get_evidence_data(ev, figure_counter))
+                    findings[idx]['detection_evidences'] = det_evs
+
+                    # Response data
+                    resp = ResponseLog.objects.filter(
+                        detection=d, enabled=True,
+                    ).order_by('-response_started_at').first()
+                    if resp:
+                        findings[idx]['response_status'] = resp.get_status_display()
+                        findings[idx]['response_started_at'] = (
+                            resp.response_started_at.strftime('%d/%m/%Y %H:%M')
+                            if resp.response_started_at else None
+                        )
+                        findings[idx]['response_completed_at'] = (
+                            resp.response_completed_at.strftime('%d/%m/%Y %H:%M')
+                            if resp.response_completed_at else None
+                        )
+                        findings[idx]['response_containment'] = _md_to_html(resp.containment_action)
+                        findings[idx]['response_eradication'] = _md_to_html(resp.eradication_action)
+                        findings[idx]['response_recovery'] = _md_to_html(resp.recovery_action)
+
         # Risk counts for chart
         risk_counts = Counter(a.risk or 'info' for a in activities)
 
@@ -972,6 +1037,7 @@ def generate_pentest_report(report):
             'framework_sections': framework_sections,
             'multiple_frameworks': multiple_frameworks,
             'detection_data': detection_data,
+            'has_detections': has_detections,
         }
 
         # Render HTML
