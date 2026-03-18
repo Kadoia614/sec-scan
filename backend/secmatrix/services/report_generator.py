@@ -214,39 +214,60 @@ DETECTION_STATUS_LABELS = {
 
 
 def _generate_detection_donut(by_status, title, detection_rate):
-    """Generate a donut chart for detection status, return base64-encoded PNG."""
-    sizes = []
-    colors = []
-    labels = []
+    """Generate a donut chart with a vertical legend below, matching dashboard layout."""
+    import matplotlib.patches as mpatches
 
+    # Build segments — only non-zero values go into the pie
+    pie_sizes = []
+    pie_colors = []
     for st in DETECTION_STATUS_ORDER:
         count = by_status.get(st, 0)
         if count > 0:
-            sizes.append(count)
-            colors.append(DETECTION_STATUS_COLORS.get(st, '#999'))
-            labels.append(f'{DETECTION_STATUS_LABELS.get(st, st)} ({count})')
+            pie_sizes.append(count)
+            pie_colors.append(DETECTION_STATUS_COLORS.get(st, '#999'))
 
-    if not sizes:
-        return ''
+    # If all zeroes, draw an empty ring
+    if not pie_sizes:
+        pie_sizes = [1]
+        pie_colors = ['#e5e7eb']
 
-    fig, ax = plt.subplots(figsize=(4, 4))
-    wedges, _ = ax.pie(
-        sizes, colors=colors, startangle=90,
-        wedgeprops=dict(width=0.35, edgecolor='#fff', linewidth=1.5),
+    fig = plt.figure(figsize=(4, 6))
+    gs = fig.add_gridspec(2, 1, height_ratios=[3, 2], hspace=0.05)
+
+    # ── Donut ──
+    ax_donut = fig.add_subplot(gs[0])
+    ax_donut.pie(
+        pie_sizes, colors=pie_colors, startangle=90,
+        wedgeprops=dict(width=0.32, edgecolor='#fff', linewidth=1.5),
     )
+    ax_donut.text(0, 0.06, f'{detection_rate:.2f}%', ha='center', va='center',
+                  fontsize=20, fontweight='bold', color='#333')
+    ax_donut.text(0, -0.16, 'Taxa de Detecção', ha='center', va='center',
+                  fontsize=8, color='#888')
+    ax_donut.set_title(title, fontsize=11, fontweight='bold', pad=10)
 
-    # Center text: detection rate
-    ax.text(0, 0.05, f'{detection_rate:.2f}%', ha='center', va='center',
-            fontsize=18, fontweight='bold', color='#333')
-    ax.text(0, -0.15, 'Taxa de Detecção', ha='center', va='center',
-            fontsize=7, color='#888')
+    # ── Legend as a vertical list (colored dot + label + count) ──
+    ax_leg = fig.add_subplot(gs[1])
+    ax_leg.set_xlim(0, 10)
+    ax_leg.set_ylim(0, len(DETECTION_STATUS_ORDER) + 0.5)
+    ax_leg.axis('off')
 
-    # Title
-    ax.set_title(title, fontsize=10, fontweight='bold', pad=12)
+    for i, st in enumerate(DETECTION_STATUS_ORDER):
+        y = len(DETECTION_STATUS_ORDER) - i - 0.3
+        color = DETECTION_STATUS_COLORS.get(st, '#999')
+        label = DETECTION_STATUS_LABELS.get(st, st)
+        count = by_status.get(st, 0)
 
-    # Legend
-    ax.legend(wedges, labels, loc='lower center', bbox_to_anchor=(0.5, -0.18),
-              fontsize=7, ncol=2, frameon=False)
+        # Colored dot
+        ax_leg.add_patch(mpatches.FancyBboxPatch(
+            (0.3, y - 0.15), 0.35, 0.35, boxstyle='round,pad=0.05',
+            facecolor=color, edgecolor='none',
+        ))
+        # Label
+        ax_leg.text(1.0, y, label, ha='left', va='center', fontsize=9, color='#333')
+        # Count (right-aligned)
+        ax_leg.text(9.7, y, str(count), ha='right', va='center',
+                    fontsize=9, fontweight='bold', color='#333')
 
     plt.tight_layout()
 
