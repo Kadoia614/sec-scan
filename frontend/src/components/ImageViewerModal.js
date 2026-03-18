@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { X, Download, ZoomIn, ZoomOut, RotateCcw, Maximize } from "lucide-react";
 
 const MIN_ZOOM = 0.1;
@@ -138,8 +139,8 @@ export default function ImageViewerModal({ src, alt, fileName, onClose, onDownlo
 
   const zoomPercent = Math.round(zoom * 100);
 
-  return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black/95">
+  return createPortal(
+    <div className="fixed inset-0 z-[200] flex flex-col bg-black/95">
       {/* Top bar */}
       <div className="flex items-center justify-between px-4 py-2 bg-black/60 text-white shrink-0">
         <p className="text-sm font-medium truncate max-w-[40%]" title={fileName}>
@@ -235,6 +236,7 @@ export default function ImageViewerModal({ src, alt, fileName, onClose, onDownlo
           />
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
