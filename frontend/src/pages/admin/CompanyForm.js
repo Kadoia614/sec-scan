@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Shield, X, Plus, Swords, Pencil, Trash2, Layers } from "lucide-react";
+import { ArrowLeft, Shield, X, Plus, Swords, Pencil, Trash2, Layers, Eye } from "lucide-react";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
@@ -360,7 +360,7 @@ export default function CompanyForm() {
                       >
                         <td className="px-4 py-3 font-medium">
                           <button
-                            onClick={() => navigate(`/pentests/${pentest.id}`)}
+                            onClick={() => navigate(`/pentests/${pentest.id}/edit`)}
                             className="hover:text-primary hover:underline transition-colors text-left"
                           >
                             {pentest.name}
@@ -396,6 +396,13 @@ export default function CompanyForm() {
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="flex items-center justify-end gap-1">
+                            <button
+                              onClick={() => navigate(`/pentests/${pentest.id}`)}
+                              className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+                              title="Abrir"
+                            >
+                              <Eye className="h-4 w-4" />
+                            </button>
                             <button
                               onClick={() =>
                                 navigate(`/pentests/${pentest.id}/edit`)
