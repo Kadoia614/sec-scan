@@ -655,16 +655,32 @@ def _build_finding_data(activity, figure_counter):
         'retest_observations': None,
         'retest_evidences': [],
         # Detection fields (populated later if blue_team_enabled)
+        'has_detection': False,
+        'detection_detected_by': None,
+        'detection_method': None,
+        'detection_source': None,
+        'detection_confidence': None,
+        'detection_is_tp': None,
         'detection_status_tool': None,
         'detection_status_siem': None,
+        'detection_tools': None,
+        'detection_tool_other': None,
+        'detection_tool_detected_at': None,
+        'detection_tool_contained_at': None,
+        'detection_siem_detected_at': None,
+        'detection_siem_contained_at': None,
         'detection_observations': None,
         'detection_evidences': [],
+        # Response fields
+        'has_response': False,
         'response_status': None,
+        'response_responded_by': None,
         'response_started_at': None,
         'response_completed_at': None,
         'response_containment': None,
         'response_eradication': None,
         'response_recovery': None,
+        'response_observations': None,
     }, figure_counter
 
 
@@ -847,23 +863,54 @@ def generate_pentest_report(report):
             all_dets = DetectionLog.objects.filter(
                 pentest=pentest, enabled=True, refuted=False,
                 activity__isnull=False,
-            ).select_related('activity')
+            ).select_related('activity', 'detected_by').prefetch_related('tools')
 
             det_map = {}
             for d in all_dets:
                 det_map[str(d.activity_id)] = d
 
+            def _fmt_dt(dt):
+                return dt.strftime('%d/%m/%Y %H:%M') if dt else None
+
             for idx, act in enumerate(activities):
                 d = det_map.get(str(act.pk))
                 if d and idx < len(findings):
                     has_detections = True
-                    findings[idx]['detection_status_tool'] = DETECTION_STATUS_LABELS.get(
+                    f = findings[idx]
+                    f['has_detection'] = True
+
+                    # Detection info
+                    detected_by = d.detected_by
+                    f['detection_detected_by'] = (
+                        f'{detected_by.first_name} {detected_by.last_name}'.strip()
+                        or detected_by.email
+                    ) if detected_by else None
+                    f['detection_method'] = d.get_detection_method_display()
+                    f['detection_source'] = d.detection_source or None
+                    f['detection_confidence'] = d.get_confidence_display()
+                    f['detection_is_tp'] = 'Sim' if d.is_true_positive else 'Não'
+
+                    # Status
+                    f['detection_status_tool'] = DETECTION_STATUS_LABELS.get(
                         d.status_tool, d.status_tool
                     )
-                    findings[idx]['detection_status_siem'] = DETECTION_STATUS_LABELS.get(
+                    f['detection_status_siem'] = DETECTION_STATUS_LABELS.get(
                         d.status_siem, d.status_siem
                     )
-                    findings[idx]['detection_observations'] = _md_to_html(d.observations)
+
+                    # Tools
+                    tool_names = [t.name for t in d.tools.all()]
+                    if d.tool_other:
+                        tool_names.append(d.tool_other)
+                    f['detection_tools'] = ', '.join(tool_names) if tool_names else None
+
+                    # Timestamps
+                    f['detection_tool_detected_at'] = _fmt_dt(d.tool_detected_at)
+                    f['detection_tool_contained_at'] = _fmt_dt(d.tool_contained_at)
+                    f['detection_siem_detected_at'] = _fmt_dt(d.siem_detected_at)
+                    f['detection_siem_contained_at'] = _fmt_dt(d.siem_contained_at)
+
+                    f['detection_observations'] = _md_to_html(d.observations)
 
                     # Detection evidences
                     det_evs = []
@@ -873,25 +920,26 @@ def generate_pentest_report(report):
                     ).order_by('order', 'created'):
                         figure_counter += 1
                         det_evs.append(_get_evidence_data(ev, figure_counter))
-                    findings[idx]['detection_evidences'] = det_evs
+                    f['detection_evidences'] = det_evs
 
                     # Response data
                     resp = ResponseLog.objects.filter(
                         detection=d, enabled=True,
-                    ).order_by('-response_started_at').first()
+                    ).select_related('responded_by').order_by('-response_started_at').first()
                     if resp:
-                        findings[idx]['response_status'] = resp.get_status_display()
-                        findings[idx]['response_started_at'] = (
-                            resp.response_started_at.strftime('%d/%m/%Y %H:%M')
-                            if resp.response_started_at else None
-                        )
-                        findings[idx]['response_completed_at'] = (
-                            resp.response_completed_at.strftime('%d/%m/%Y %H:%M')
-                            if resp.response_completed_at else None
-                        )
-                        findings[idx]['response_containment'] = _md_to_html(resp.containment_action)
-                        findings[idx]['response_eradication'] = _md_to_html(resp.eradication_action)
-                        findings[idx]['response_recovery'] = _md_to_html(resp.recovery_action)
+                        f['has_response'] = True
+                        f['response_status'] = resp.get_status_display()
+                        responded_by = resp.responded_by
+                        f['response_responded_by'] = (
+                            f'{responded_by.first_name} {responded_by.last_name}'.strip()
+                            or responded_by.email
+                        ) if responded_by else None
+                        f['response_started_at'] = _fmt_dt(resp.response_started_at)
+                        f['response_completed_at'] = _fmt_dt(resp.response_completed_at)
+                        f['response_containment'] = _md_to_html(resp.containment_action)
+                        f['response_eradication'] = _md_to_html(resp.eradication_action)
+                        f['response_recovery'] = _md_to_html(resp.recovery_action)
+                        f['response_observations'] = _md_to_html(resp.observations)
 
         # Risk counts for chart
         risk_counts = Counter(a.risk or 'info' for a in activities)
