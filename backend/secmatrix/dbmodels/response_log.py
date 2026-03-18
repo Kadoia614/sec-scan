@@ -6,6 +6,7 @@ from secmatrix.dbmodels.base import Base
 
 class ResponseLog(Base):
     STATUS_CHOICES = [
+        ('no_incident', 'Não gerou incidente'),
         ('responding', 'Respondendo'),
         ('contained', 'Contido'),
         ('eradicated', 'Erradicado'),
@@ -49,7 +50,7 @@ class ResponseLog(Base):
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
-        default='responding',
+        default='no_incident',
     )
     observations = models.TextField(blank=True, default='')
 

@@ -327,6 +327,7 @@ CONFIDENCE_COLORS = {
 }
 
 RESPONSE_STATUS_LABELS = {
+    'no_incident': 'Não gerou incidente',
     'responding': 'Respondendo',
     'contained': 'Contido',
     'eradicated': 'Erradicado',
@@ -334,7 +335,7 @@ RESPONSE_STATUS_LABELS = {
     'closed': 'Encerrado',
 }
 
-RESPONSE_STATUS_ORDER = ['responding', 'contained', 'eradicated', 'recovered', 'closed']
+RESPONSE_STATUS_ORDER = ['no_incident', 'responding', 'contained', 'eradicated', 'recovered', 'closed']
 
 
 def _generate_confidence_chart(by_confidence):
