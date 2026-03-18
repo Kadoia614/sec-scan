@@ -1,7 +1,7 @@
 import mimetypes
 import os
 
-from django.db import models as db_models
+from django.db import models as db_models, transaction
 from django.conf import settings as django_settings
 from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
@@ -258,6 +258,75 @@ class ActivityDetailView(ActivityBaseView):
         activity.enabled = False
         activity.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ActivityCloneView(ActivityBaseView):
+
+    @require_scope(required_scope='auth')
+    def post(self, request, pk, activity_pk):
+        pentest, error = self.get_pentest(pk, request.user, manage=True)
+        if error:
+            return error
+
+        try:
+            activity = Activity.objects.select_related('technique', 'owasp_item').get(
+                pk=activity_pk, pentest=pentest, enabled=True
+            )
+        except Activity.DoesNotExist:
+            return Response(
+                {'detail': 'Cenário não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        with transaction.atomic():
+            new_activity = Activity.objects.create(
+                pentest=activity.pentest,
+                framework=activity.framework,
+                technique=activity.technique,
+                owasp_item=activity.owasp_item,
+                name=f'{activity.name} (Cópia)',
+                description=activity.description,
+                status=activity.status,
+                risk=activity.risk,
+                caveat_description=activity.caveat_description,
+                origin=activity.origin,
+                destination=activity.destination,
+                recommendation=activity.recommendation,
+                depends_on=activity.depends_on,
+            )
+
+            if activity.owasp_test_guides.exists():
+                new_activity.owasp_test_guides.set(activity.owasp_test_guides.all())
+
+            for ev in activity.evidences.filter(enabled=True):
+                new_ev = ActivityEvidence.objects.create(
+                    activity=new_activity,
+                    file='',
+                    name=ev.name,
+                    file_name=ev.file_name,
+                    file_type=ev.file_type,
+                    order=ev.order,
+                    detection=ev.detection,
+                    team=ev.team,
+                    uploaded_by=ev.uploaded_by,
+                )
+
+                new_base = os.path.join(
+                    'evidences', str(pentest.company_id), str(pentest.id), str(new_ev.id)
+                )
+
+                if ev.file and default_storage.exists(ev.file.name):
+                    with default_storage.open(ev.file.name, 'rb') as f:
+                        new_ev.file = default_storage.save(new_base, ContentFile(f.read()))
+
+                if ev.thumbnail and default_storage.exists(ev.thumbnail.name):
+                    with default_storage.open(ev.thumbnail.name, 'rb') as f:
+                        new_ev.thumbnail = default_storage.save(new_base + '_thumb', ContentFile(f.read()))
+
+                new_ev.save(update_fields=['file', 'thumbnail'])
+
+        serializer = ActivityDetailSerializer(new_activity, context={'request': request})
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
 class ActivityEvidenceListCreateView(ActivityBaseView):

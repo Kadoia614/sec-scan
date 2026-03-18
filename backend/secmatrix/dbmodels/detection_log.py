@@ -115,6 +115,28 @@ class DetectionLog(Base):
     )
     observations = models.TextField(blank=True, default='')
 
+    # Blue Team timestamps
+    tool_detected_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Data/hora da deteccao pela ferramenta',
+    )
+    tool_contained_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Data/hora da contencao pela ferramenta',
+    )
+    siem_detected_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Data/hora da deteccao pelo SIEM',
+    )
+    siem_contained_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text='Data/hora da contencao pelo SIEM',
+    )
+
     # Refutation fields (Purple/Red Team can contest Blue Team detections)
     refuted = models.BooleanField(
         default=False,

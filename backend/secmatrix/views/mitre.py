@@ -76,7 +76,7 @@ class MitreTechniqueDetailView(APIView):
             ).get(pk=pk, enabled=True)
         except MitreTechnique.DoesNotExist:
             return Response(
-                {'error': 'Tecnica nao encontrada.'},
+                {'error': 'Técnica nao encontrada.'},
                 status=status.HTTP_404_NOT_FOUND,
             )
         serializer = MitreTechniqueDetailSerializer(technique)

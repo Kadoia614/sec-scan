@@ -127,7 +127,7 @@ class DetectionBaseView(APIView):
         """Only blue/purple team, company admin, or system admin can write detection data."""
         if not self._is_blue_purple_or_admin(user, pentest):
             return Response(
-                {'detail': 'Apenas membros do Blue Team ou Purple Team podem registrar deteccoes.'},
+                {'detail': 'Apenas membros do Blue Team ou Purple Team podem registrar Detecções.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
         return None
@@ -281,7 +281,7 @@ class DetectionRefuteView(DetectionBaseView):
 
         if not self._is_red_purple_or_admin(request.user, pentest):
             return Response(
-                {'detail': 'Apenas membros do Purple Team ou Red Team podem refutar deteccoes.'},
+                {'detail': 'Apenas membros do Purple Team ou Red Team podem refutar Detecções.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
 

@@ -31,6 +31,7 @@ from secmatrix.views.pentest_type import (
 )
 from secmatrix.views.activity import (
     ActivityListCreateView, ActivityDetailView,
+    ActivityCloneView,
     ActivityEvidenceListCreateView, ActivityEvidenceDetailView,
     ActivityEvidenceReorderView,
     ActivityShareListCreateView, ActivityShareDeleteView,
@@ -126,6 +127,7 @@ urlpatterns = [
     # Activities
     path('api/pentests/<uuid:pk>/activities/', ActivityListCreateView.as_view(), name='activity-list'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/', ActivityDetailView.as_view(), name='activity-detail'),
+    path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/clone/', ActivityCloneView.as_view(), name='activity-clone'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/', ActivityEvidenceListCreateView.as_view(), name='activity-evidence-list'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/reorder/', ActivityEvidenceReorderView.as_view(), name='activity-evidence-reorder'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/<uuid:evidence_pk>/', ActivityEvidenceDetailView.as_view(), name='activity-evidence-detail'),

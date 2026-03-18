@@ -102,7 +102,7 @@ const getPentestId = (pathname) => {
 };
 
 export default function AppLayout({ darkMode, setDarkMode }) {
-  const { user, loading, logout } = useAuth();
+  const { user, loading, logout, appVersion } = useAuth();
   const navigate = useNavigate();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     const saved = localStorage.getItem("sidebarCollapsed");
@@ -565,7 +565,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
               >
                 {!effectiveCollapsed && (
                   <div className="text-xs text-[#999]">
-                    <div className="text-[11px] font-medium text-[#999]">SecMatrix v1.0.0</div>
+                    <div className="text-[11px] font-medium text-[#999]">SecMatrix {appVersion || "v1.0.0"}</div>
                     <div className="text-[10px] text-[#666]">
                       &copy; StrataSec 2026
                     </div>

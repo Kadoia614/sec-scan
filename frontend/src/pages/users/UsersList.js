@@ -133,6 +133,9 @@ export default function UsersList() {
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">
                       E-mail
                     </th>
+                    <th className="text-left px-4 py-3 font-medium text-muted-foreground">
+                      Empresa
+                    </th>
                     <th className="text-center px-4 py-3 font-medium text-muted-foreground">
                       Flags
                     </th>
@@ -152,6 +155,9 @@ export default function UsersList() {
                         <td className="px-4 py-3 font-medium">{fullName}</td>
                         <td className="px-4 py-3 text-muted-foreground">
                           {u.email}
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">
+                          {u.company_name || "—"}
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-center gap-2">

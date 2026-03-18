@@ -71,7 +71,7 @@ class ActivityListSerializer(serializers.ModelSerializer):
             'technique', 'technique_name', 'technique_mitre_id',
             'owasp_item', 'owasp_item_name', 'owasp_item_owasp_id',
             'owasp_test_guides',
-            'depends_on', 'evidence_count',
+            'depends_on', 'recommendation', 'evidence_count',
             'created', 'updated',
         ]
         read_only_fields = ['id', 'created', 'updated']

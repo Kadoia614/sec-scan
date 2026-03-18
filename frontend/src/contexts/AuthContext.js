@@ -11,6 +11,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [appVersion, setAppVersion] = useState("");
   const navigate = useNavigate();
   const renewTimer = useRef(null);
 
@@ -49,6 +50,7 @@ export function AuthProvider({ children }) {
     try {
       const res = await api.get("/api/auth/me/");
       setUser(res.data);
+      if (res.data.app_version) setAppVersion(res.data.app_version);
       startRenewal();
     } catch {
       setUser(null);
@@ -92,6 +94,7 @@ export function AuthProvider({ children }) {
     try {
       const res = await api.get("/api/auth/me/");
       setUser(res.data);
+      if (res.data.app_version) setAppVersion(res.data.app_version);
     } catch {
       // keep userData from login if fetch fails
     }
@@ -105,6 +108,7 @@ export function AuthProvider({ children }) {
     try {
       const res = await api.get("/api/auth/me/");
       setUser(res.data);
+      if (res.data.app_version) setAppVersion(res.data.app_version);
     } catch {
       // keep existing user
     }
@@ -121,7 +125,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthContext.Provider value={{
       user, loading, loginUser, logout, fetchUser,
-      sessionExpired, reauthenticate,
+      sessionExpired, reauthenticate, appVersion,
     }}>
       {children}
     </AuthContext.Provider>
