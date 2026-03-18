@@ -130,9 +130,7 @@ GitHub.sublime-settings
 **/media/*
 **/media/**/*
 
-# Migrations
-**/migrations/*.py
-!**/migrations/__init__.py
+# Migrations — tracked in git so Docker builds include them
 
 #Reinclude all static files
 !backend/secmatrix/static/**
