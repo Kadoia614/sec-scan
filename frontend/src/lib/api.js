@@ -24,6 +24,14 @@ export function getToken() {
   return token;
 }
 
+// Session expired event — emitted instead of hard redirect so UI can
+// show a re-auth modal without losing the current page/form state.
+export const SESSION_EXPIRED_EVENT = "session-expired";
+
+function emitSessionExpired() {
+  window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+}
+
 // Request interceptor — attach Bearer token for authenticated requests
 api.interceptors.request.use((config) => {
   if (token) {
@@ -32,12 +40,17 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Response interceptor — on 401, try refreshing the token once before redirecting
+// Response interceptor — on 401, try refreshing the token once, then emit event
 let isRefreshing = false;
 let refreshSubscribers = [];
 
 function onTokenRefreshed(newToken) {
   refreshSubscribers.forEach((cb) => cb(newToken));
+  refreshSubscribers = [];
+}
+
+function onRefreshFailed() {
+  refreshSubscribers.forEach((cb) => cb(null));
   refreshSubscribers = [];
 }
 
@@ -57,10 +70,14 @@ api.interceptors.response.use(
     ) {
       if (isRefreshing) {
         // Another request is already refreshing — queue this one
-        return new Promise((resolve) => {
+        return new Promise((resolve, reject) => {
           addRefreshSubscriber((newToken) => {
-            originalRequest.headers["Authorization"] = `Bearer ${newToken}`;
-            resolve(api(originalRequest));
+            if (newToken) {
+              originalRequest.headers["Authorization"] = `Bearer ${newToken}`;
+              resolve(api(originalRequest));
+            } else {
+              reject(error);
+            }
           });
         });
       }
@@ -78,8 +95,9 @@ api.interceptors.response.use(
           return api(originalRequest);
         }
       } catch {
-        clearToken();
-        window.location.href = "/login";
+        onRefreshFailed();
+        // Don't hard redirect — emit event so the re-auth modal can appear
+        emitSessionExpired();
       } finally {
         isRefreshing = false;
       }

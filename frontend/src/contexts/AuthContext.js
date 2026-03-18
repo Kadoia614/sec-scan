@@ -1,15 +1,16 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import api, { setToken, clearToken, getToken } from "lib/api";
+import api, { setToken, clearToken, getToken, SESSION_EXPIRED_EVENT } from "lib/api";
 
 const AuthContext = createContext(null);
 
-// Renew token every 10 minutes (token lasts 20 min — extra buffer for throttled tabs)
-const RENEW_INTERVAL_MS = 10 * 60 * 1000;
+// Renew token every 4 minutes (token lasts 20 min — generous buffer)
+const RENEW_INTERVAL_MS = 4 * 60 * 1000;
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const navigate = useNavigate();
   const renewTimer = useRef(null);
 
@@ -28,13 +29,11 @@ export function AuthProvider({ children }) {
         setToken(res.data.token);
       }
     } catch {
-      // Token expired or invalid — force logout
+      // Refresh failed — the interceptor will emit SESSION_EXPIRED_EVENT
+      // Don't force logout here, let the modal handle it
       stopRenewal();
-      clearToken();
-      setUser(null);
-      navigate("/login");
     }
-  }, [stopRenewal, navigate]);
+  }, [stopRenewal]);
 
   const startRenewal = useCallback(() => {
     stopRenewal();
@@ -64,7 +63,7 @@ export function AuthProvider({ children }) {
     return stopRenewal;
   }, [fetchUser, stopRenewal]);
 
-  // Renew token immediately when the tab becomes visible again (handles sleep/inactive)
+  // Renew token immediately when the tab becomes visible again
   useEffect(() => {
     const handleVisibility = () => {
       if (document.visibilityState === "visible" && getToken()) {
@@ -75,11 +74,21 @@ export function AuthProvider({ children }) {
     return () => document.removeEventListener("visibilitychange", handleVisibility);
   }, [renewToken]);
 
+  // Listen for session-expired events from the API interceptor
+  useEffect(() => {
+    const handleExpired = () => {
+      stopRenewal();
+      setSessionExpired(true);
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleExpired);
+  }, [stopRenewal]);
+
   const loginUser = useCallback(async (userData, newToken) => {
     setToken(newToken);
     setUser(userData);
+    setSessionExpired(false);
     startRenewal();
-    // Fetch full user data (includes is_company_admin) from /api/auth/me/
     try {
       const res = await api.get("/api/auth/me/");
       setUser(res.data);
@@ -88,15 +97,32 @@ export function AuthProvider({ children }) {
     }
   }, [startRenewal]);
 
+  // Re-authenticate: called from the session modal after successful login
+  const reauthenticate = useCallback(async (newToken) => {
+    setToken(newToken);
+    setSessionExpired(false);
+    startRenewal();
+    try {
+      const res = await api.get("/api/auth/me/");
+      setUser(res.data);
+    } catch {
+      // keep existing user
+    }
+  }, [startRenewal]);
+
   const logout = useCallback(() => {
     stopRenewal();
     clearToken();
     setUser(null);
+    setSessionExpired(false);
     navigate("/login");
   }, [navigate, stopRenewal]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, loginUser, logout, fetchUser }}>
+    <AuthContext.Provider value={{
+      user, loading, loginUser, logout, fetchUser,
+      sessionExpired, reauthenticate,
+    }}>
       {children}
     </AuthContext.Provider>
   );

@@ -25,6 +25,7 @@ import DetectionList from "pages/pentests/DetectionList";
 import DetectionForm from "pages/pentests/DetectionForm";
 import PentestTypes from "pages/admin/PentestTypes";
 import PentestTypeForm from "pages/admin/PentestTypeForm";
+import SessionExpiredModal from "components/SessionExpiredModal";
 import "./App.css";
 
 function App() {
@@ -42,6 +43,7 @@ function App() {
     <div className="App">
       <BrowserRouter>
         <AuthProvider>
+          <SessionExpiredModal />
           <Routes>
             <Route path="/login" element={<Login />} />
 
