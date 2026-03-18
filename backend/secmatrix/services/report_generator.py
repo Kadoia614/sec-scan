@@ -413,6 +413,205 @@ def _generate_method_chart(by_method):
     return base64.b64encode(buf.read()).decode('utf-8')
 
 
+def _generate_attack_chain_chart(activities, pentest_name):
+    """Generate a dependency graph (attack chain) as a landscape base64 PNG.
+
+    Root node = pentest name.
+    Activities with no depends_on link directly to root.
+    Others follow their depends_on chain.
+    """
+    from matplotlib.patches import FancyBboxPatch
+    import matplotlib.patheffects as pe
+
+    act_list = list(activities)
+    if not act_list:
+        return ''
+
+    by_id = {str(a.pk): a for a in act_list}
+
+    # Build tree
+    children_map = {}  # parent_id -> [activity]
+    roots = []
+    for a in act_list:
+        dep_id = str(a.depends_on_id) if a.depends_on_id else None
+        if not dep_id or dep_id not in by_id:
+            roots.append(a)
+        else:
+            children_map.setdefault(dep_id, []).append(a)
+
+    # Handle orphans
+    visited = set()
+    def _visit(a):
+        if str(a.pk) in visited:
+            return
+        visited.add(str(a.pk))
+        for c in children_map.get(str(a.pk), []):
+            _visit(c)
+    for r in roots:
+        _visit(r)
+    for a in act_list:
+        if str(a.pk) not in visited:
+            roots.append(a)
+            _visit(a)
+
+    # Layout constants (in data coords)
+    NODE_W = 3.0
+    NODE_H = 0.65
+    H_GAP = 0.5
+    V_GAP = 1.2
+
+    # Memoised subtree widths
+    _sw_cache = {}
+    def subtree_w(aid):
+        if aid in _sw_cache:
+            return _sw_cache[aid]
+        ch = children_map.get(aid, [])
+        if not ch:
+            _sw_cache[aid] = NODE_W
+            return NODE_W
+        w = sum(subtree_w(str(c.pk)) for c in ch) + H_GAP * (len(ch) - 1)
+        _sw_cache[aid] = max(NODE_W, w)
+        return _sw_cache[aid]
+
+    # Position nodes
+    positions = {}  # aid -> (cx, cy)  center of node
+    max_y = [0]
+
+    def position_subtree(aid, left, top):
+        sw = subtree_w(aid)
+        cx = left + sw / 2
+        cy = top
+        positions[aid] = (cx, cy)
+        max_y[0] = max(max_y[0], top)
+        ch = children_map.get(aid, [])
+        child_left = left
+        for c in ch:
+            csw = subtree_w(str(c.pk))
+            position_subtree(str(c.pk), child_left, top + NODE_H + V_GAP)
+            child_left += csw + H_GAP
+
+    # Total width for all root trees
+    total_roots_w = sum(subtree_w(str(r.pk)) for r in roots) + H_GAP * max(len(roots) - 1, 0)
+
+    # Root pentest node
+    ROOT_H = 0.55
+    root_y = 0.0
+    first_level_y = ROOT_H + V_GAP
+
+    start_x = 0.0
+    for r in roots:
+        position_subtree(str(r.pk), start_x, first_level_y)
+        start_x += subtree_w(str(r.pk)) + H_GAP
+
+    total_w = max(total_roots_w, NODE_W) + 1.0
+    total_h = max_y[0] + NODE_H + 0.8
+
+    # Root center
+    root_cx = total_w / 2
+    root_cy = root_y
+
+    risk_colors = {
+        'critical': '#a855f7', 'high': '#ef4444', 'medium': '#f97316',
+        'low': '#eab308', 'info': '#3b82f6',
+    }
+    status_labels = {
+        'running': 'Em execução', 'success': 'Sucesso',
+        'failure': 'Sem sucesso', 'caveat': 'Com ressalvas',
+    }
+
+    # Create figure (landscape)
+    fig_w = max(total_w * 1.1, 8)
+    fig_h = max(total_h * 1.1, 4)
+    fig, ax = plt.subplots(figsize=(fig_w, fig_h))
+    ax.set_xlim(-0.5, total_w + 0.5)
+    ax.set_ylim(total_h + 0.4, -0.8)  # inverted y (top-down)
+    ax.set_aspect('equal')
+    ax.axis('off')
+    fig.patch.set_facecolor('#0a0a0a')
+    ax.set_facecolor('#0a0a0a')
+
+    # Draw edges
+    def draw_edge(x1, y1, x2, y2):
+        mid_y = (y1 + y2) / 2
+        ax.plot([x1, x1, x2, x2], [y1, mid_y, mid_y, y2],
+                color='#555', linewidth=1.2, solid_capstyle='round')
+        # Arrowhead
+        arrow_size = 0.08
+        ax.plot([x2 - arrow_size, x2, x2 + arrow_size],
+                [y2 - arrow_size * 1.5, y2, y2 - arrow_size * 1.5],
+                color='#555', linewidth=1.2, solid_capstyle='round')
+
+    # Root → first level edges
+    for r in roots:
+        pos = positions[str(r.pk)]
+        draw_edge(root_cx, root_cy + ROOT_H / 2, pos[0], pos[1] - NODE_H / 2)
+
+    # Parent → children edges
+    def draw_children_edges(aid):
+        ch = children_map.get(aid, [])
+        if not ch:
+            return
+        px, py = positions[aid]
+        for c in ch:
+            cid = str(c.pk)
+            cx, cy = positions[cid]
+            draw_edge(px, py + NODE_H / 2, cx, cy - NODE_H / 2)
+            draw_children_edges(cid)
+    for r in roots:
+        draw_children_edges(str(r.pk))
+
+    # Draw root node
+    root_w_half = min(len(pentest_name) * 0.085 + 0.5, 4.0)
+    root_box = FancyBboxPatch(
+        (root_cx - root_w_half, root_cy - ROOT_H / 2), root_w_half * 2, ROOT_H,
+        boxstyle="round,pad=0.1", facecolor='#059669', edgecolor='#047857', linewidth=1.5,
+    )
+    ax.add_patch(root_box)
+    ax.text(root_cx, root_cy, pentest_name, ha='center', va='center',
+            fontsize=9, fontweight='bold', color='white',
+            path_effects=[pe.withStroke(linewidth=2, foreground='#047857')])
+
+    # Draw activity nodes
+    def truncate(s, mx):
+        return (s[:mx - 1] + '…') if s and len(s) > mx else (s or '')
+
+    for a in act_list:
+        aid = str(a.pk)
+        if aid not in positions:
+            continue
+        cx, cy = positions[aid]
+        risk_color = risk_colors.get(a.risk, '#555')
+
+        # Node box
+        box = FancyBboxPatch(
+            (cx - NODE_W / 2, cy - NODE_H / 2), NODE_W, NODE_H,
+            boxstyle="round,pad=0.08", facecolor='#141422', edgecolor='#2a2a3e', linewidth=0.8,
+        )
+        ax.add_patch(box)
+
+        # Risk accent bar (top)
+        ax.plot([cx - NODE_W / 2 + 0.1, cx + NODE_W / 2 - 0.1],
+                [cy - NODE_H / 2, cy - NODE_H / 2],
+                color=risk_color, linewidth=3, solid_capstyle='round')
+
+        # Activity name
+        name = truncate(a.name, 30)
+        ax.text(cx, cy - 0.08, name, ha='center', va='center',
+                fontsize=7, fontweight='600', color='#eee')
+
+        # Status label
+        status_text = status_labels.get(a.status, a.status or '')
+        ax.text(cx, cy + 0.2, status_text, ha='center', va='center',
+                fontsize=5.5, color='#999')
+
+    plt.tight_layout(pad=0.3)
+    buf = io.BytesIO()
+    fig.savefig(buf, format='png', dpi=200, bbox_inches='tight', facecolor='#0a0a0a')
+    plt.close(fig)
+    buf.seek(0)
+    return base64.b64encode(buf.read()).decode('utf-8')
+
+
 def _compute_blue_team_data(pentest, activities):
     """Compute all blue team data for the PDF report using stats_service."""
     from secmatrix.stats_service import get_or_compute_stats
@@ -948,6 +1147,9 @@ def generate_pentest_report(report):
         # Generate severity chart
         severity_chart_b64 = _generate_severity_chart(risk_counts)
 
+        # Generate attack chain (dependency graph)
+        attack_chain_b64 = _generate_attack_chain_chart(activities, pentest.name)
+
         # Blue team data (only if blue team enabled)
         detection_data = None
         if pentest.blue_team_enabled:
@@ -1070,6 +1272,7 @@ def generate_pentest_report(report):
             'stakeholders': stakeholders,
             'findings': findings,
             'severity_chart_b64': severity_chart_b64,
+            'attack_chain_b64': attack_chain_b64,
             'overview': _md_to_html(report.overview),
             'scope': _md_to_html(report.scope),
             'methodology': _md_to_html(report.methodology),
