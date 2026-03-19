@@ -81,6 +81,73 @@ def compute_pentest_stats(pentest):
         detection_by_method[method] = detection_by_method.get(method, 0) + 1
         detection_by_confidence[conf] = detection_by_confidence.get(conf, 0) + 1
 
+    # ── Per-tool heatmap: tool × status matrix with risk-weighted score ──
+    from secmatrix.models import DetectionTool
+    risk_weights = {'critical': 5, 'high': 4, 'medium': 3, 'low': 2, 'info': 1}
+    status_weights = {
+        'blocked': 1.0, 'partial_block': 0.7, 'detected': 0.5,
+        'partial_detect': 0.3, 'not_detected': 0.0,
+        'not_applicable': 0.0, 'not_integrated': 0.0,
+    }
+
+    # Build per-tool data: for each detection with tools, count status per tool
+    tool_heatmap = {}  # tool_name -> {status -> count}
+    tool_scores_data = {}  # tool_name -> [(status_weight, risk_weight), ...]
+
+    dets_with_tools = all_detections.filter(
+        activity__isnull=False,
+    ).prefetch_related('tools').select_related('activity')
+
+    for det in dets_with_tools:
+        act_risk = det.activity.risk or 'info'
+        rw = risk_weights.get(act_risk, 1)
+        st = det.status_tool
+        sw = status_weights.get(st, 0)
+        for tool in det.tools.all():
+            tn = tool.name
+            if tn not in tool_heatmap:
+                tool_heatmap[tn] = {}
+                tool_scores_data[tn] = []
+            tool_heatmap[tn][st] = tool_heatmap[tn].get(st, 0) + 1
+            tool_scores_data[tn].append((sw, rw))
+
+    # SIEM row: use status_siem for all detections with activity
+    siem_heatmap = {}
+    siem_scores = []
+    for det in dets_with_tools:
+        act_risk = det.activity.risk or 'info'
+        rw = risk_weights.get(act_risk, 1)
+        ss = det.status_siem
+        sw = status_weights.get(ss, 0)
+        siem_heatmap[ss] = siem_heatmap.get(ss, 0) + 1
+        siem_scores.append((sw, rw))
+
+    # Compute scores: weighted average of (status_weight * risk_weight) / max possible
+    def _calc_score(scores_list):
+        if not scores_list:
+            return 0
+        total = sum(sw * rw for sw, rw in scores_list)
+        max_total = sum(rw for _, rw in scores_list)  # max if all were blocked (sw=1.0)
+        return round((total / max_total) * 5, 1) if max_total > 0 else 0
+
+    tool_heatmap_rows = []
+    for tn in sorted(tool_heatmap.keys()):
+        tool_heatmap_rows.append({
+            'tool': tn,
+            'by_status': tool_heatmap[tn],
+            'score': _calc_score(tool_scores_data[tn]),
+        })
+    if siem_heatmap:
+        tool_heatmap_rows.append({
+            'tool': 'SIEM',
+            'by_status': siem_heatmap,
+            'score': _calc_score(siem_scores),
+        })
+
+    _upsert(pentest, 'tool_heatmap', {
+        'rows': tool_heatmap_rows,
+    })
+
     # MTTD per channel (tool vs SIEM) — only true positives
     mttd_tool = _compute_channel_mttd(tp_detections, finished_activities, 'tool_detected_at')
     mttd_siem = _compute_channel_mttd(tp_detections, finished_activities, 'siem_detected_at')
