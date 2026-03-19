@@ -71,7 +71,7 @@ class ActivityListSerializer(serializers.ModelSerializer):
             'technique', 'technique_name', 'technique_mitre_id',
             'owasp_item', 'owasp_item_name', 'owasp_item_owasp_id',
             'owasp_test_guides',
-            'depends_on', 'recommendation', 'evidence_count',
+            'depends_on_activities', 'recommendation', 'evidence_count',
             'created', 'updated',
         ]
         read_only_fields = ['id', 'created', 'updated']
@@ -90,13 +90,20 @@ class ActivityListSerializer(serializers.ModelSerializer):
         return obj.evidences.filter(enabled=True).count()
 
 
+class ActivityDependencySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Activity
+        fields = ['id', 'name']
+        read_only_fields = ['id', 'name']
+
+
 class ActivityDetailSerializer(serializers.ModelSerializer):
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     risk_display = serializers.CharField(source='get_risk_display', read_only=True, default=None)
     technique_name = serializers.SerializerMethodField()
     owasp_item_name = serializers.SerializerMethodField()
     owasp_test_guides = OwaspTestGuideMinimalSerializer(many=True, read_only=True)
-    depends_on_name = serializers.CharField(source='depends_on.name', read_only=True, default=None)
+    depends_on_activities = ActivityDependencySerializer(many=True, read_only=True)
     evidences = serializers.SerializerMethodField()
 
     class Meta:
@@ -107,7 +114,7 @@ class ActivityDetailSerializer(serializers.ModelSerializer):
             'name', 'description', 'start_datetime', 'end_datetime',
             'status', 'status_display', 'risk', 'risk_display',
             'caveat_description', 'recommendation',
-            'origin', 'destination', 'depends_on', 'depends_on_name',
+            'origin', 'destination', 'depends_on_activities',
             'evidences',
             'created', 'updated',
         ]
@@ -134,14 +141,17 @@ class ActivityCreateUpdateSerializer(serializers.ModelSerializer):
     owasp_test_guide_ids = serializers.ListField(
         child=serializers.UUIDField(), required=False, write_only=True,
     )
+    depends_on_ids = serializers.ListField(
+        child=serializers.UUIDField(), required=False, write_only=True,
+    )
 
     class Meta:
         model = Activity
         fields = [
             'name', 'description', 'start_datetime', 'end_datetime',
             'status', 'risk', 'caveat_description', 'recommendation',
-            'origin', 'destination', 'technique', 'owasp_item', 'depends_on',
-            'owasp_test_guide_ids',
+            'origin', 'destination', 'technique', 'owasp_item',
+            'owasp_test_guide_ids', 'depends_on_ids',
         ]
 
     def validate(self, data):
@@ -161,18 +171,28 @@ class ActivityCreateUpdateSerializer(serializers.ModelSerializer):
 
         return data
 
-    def create(self, validated_data):
-        guide_ids = validated_data.pop('owasp_test_guide_ids', [])
-        activity = super().create(validated_data)
-        if guide_ids:
-            guides = OwaspTestGuide.objects.filter(id__in=guide_ids, enabled=True)
-            activity.owasp_test_guides.set(guides)
-        return activity
-
-    def update(self, instance, validated_data):
+    def _set_m2m(self, activity, validated_data):
         guide_ids = validated_data.pop('owasp_test_guide_ids', None)
-        activity = super().update(instance, validated_data)
+        dep_ids = validated_data.pop('depends_on_ids', None)
         if guide_ids is not None:
             guides = OwaspTestGuide.objects.filter(id__in=guide_ids, enabled=True)
             activity.owasp_test_guides.set(guides)
+        if dep_ids is not None:
+            deps = Activity.objects.filter(id__in=dep_ids, enabled=True)
+            activity.depends_on_activities.set(deps)
+
+    def create(self, validated_data):
+        guide_ids = validated_data.pop('owasp_test_guide_ids', [])
+        dep_ids = validated_data.pop('depends_on_ids', [])
+        activity = super().create(validated_data)
+        self._set_m2m(activity, {'owasp_test_guide_ids': guide_ids, 'depends_on_ids': dep_ids})
+        return activity
+
+    def update(self, instance, validated_data):
+        m2m_data = {
+            'owasp_test_guide_ids': validated_data.pop('owasp_test_guide_ids', None),
+            'depends_on_ids': validated_data.pop('depends_on_ids', None),
+        }
+        activity = super().update(instance, validated_data)
+        self._set_m2m(activity, m2m_data)
         return activity

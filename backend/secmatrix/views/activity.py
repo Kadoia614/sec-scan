@@ -294,11 +294,13 @@ class ActivityCloneView(ActivityBaseView):
                 origin=activity.origin,
                 destination=activity.destination,
                 recommendation=activity.recommendation,
-                depends_on=activity.depends_on,
             )
 
             if activity.owasp_test_guides.exists():
                 new_activity.owasp_test_guides.set(activity.owasp_test_guides.all())
+
+            if activity.depends_on_activities.exists():
+                new_activity.depends_on_activities.set(activity.depends_on_activities.all())
 
             for ev in activity.evidences.filter(enabled=True):
                 new_ev = ActivityEvidence.objects.create(

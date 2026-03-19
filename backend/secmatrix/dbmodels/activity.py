@@ -60,12 +60,11 @@ class Activity(Base):
     origin = models.JSONField(default=list, blank=True)
     destination = models.JSONField(default=list, blank=True)
     recommendation = models.TextField(blank=True, default='')
-    depends_on = models.ForeignKey(
+    depends_on_activities = models.ManyToManyField(
         'self',
-        on_delete=models.SET_NULL,
-        null=True,
+        symmetrical=False,
         blank=True,
-        related_name='dependents',
+        related_name='dependent_activities',
     )
 
     class Meta:

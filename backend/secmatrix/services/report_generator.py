@@ -429,15 +429,24 @@ def _generate_attack_chain_chart(activities, pentest_name):
 
     by_id = {str(a.pk): a for a in act_list}
 
-    # Build tree
-    children_map = {}  # parent_id -> [activity]
+    # Build graph (M2M: each activity can depend on multiple parents)
+    # Pre-fetch M2M dependencies
+    dep_map = {}  # activity_id -> [parent_id, ...]
+    for a in act_list:
+        dep_map[str(a.pk)] = [str(d.pk) for d in a.depends_on_activities.all() if str(d.pk) in by_id]
+
+    children_map = {}  # parent_id -> [activity] (tree: each child under first parent)
+    extra_edges = []   # (parent_id, child_id) for additional parents
     roots = []
     for a in act_list:
-        dep_id = str(a.depends_on_id) if a.depends_on_id else None
-        if not dep_id or dep_id not in by_id:
+        parents = dep_map.get(str(a.pk), [])
+        if not parents:
             roots.append(a)
         else:
-            children_map.setdefault(dep_id, []).append(a)
+            # Place under first parent for tree layout
+            children_map.setdefault(parents[0], []).append(a)
+            for parent_id in parents[1:]:
+                extra_edges.append((parent_id, str(a.pk)))
 
     # Handle orphans
     visited = set()
@@ -559,6 +568,16 @@ def _generate_attack_chain_chart(activities, pentest_name):
             draw_children_edges(cid)
     for r in roots:
         draw_children_edges(str(r.pk))
+
+    # Extra edges (additional M2M parents) — dashed
+    for parent_id, child_id in extra_edges:
+        if parent_id in positions and child_id in positions:
+            px, py = positions[parent_id]
+            cx, cy = positions[child_id]
+            mid_y = (py + NODE_H / 2 + cy - NODE_H / 2) / 2
+            ax.plot([px, px, cx, cx],
+                    [py + NODE_H / 2, mid_y, mid_y, cy - NODE_H / 2],
+                    color='#999', linewidth=1.0, linestyle='dashed', solid_capstyle='round')
 
     # Draw root node
     root_w_half = min(len(pentest_name) * 0.085 + 0.5, 4.0)
