@@ -10,6 +10,7 @@ import {
   Users,
   UserPlus,
   Swords,
+  Bot,
   Home,
   Moon,
   Sun,
@@ -66,7 +67,8 @@ const menuStructure = [
     children: [
       { id: "companies", path: "/admin/companies", label: "Empresas", icon: Building2 },
       { id: "pentest-types", path: "/admin/pentest-types", label: "Tipos de Teste", icon: ClipboardList },
-      { id: "settings", path: "/admin/settings", label: "Configuracoes", icon: Settings },
+      { id: "chatgpt", path: "/admin/chatgpt", label: "ChatGPT", icon: Bot },
+      { id: "settings", path: "/admin/settings", label: "Configurações", icon: Settings },
     ],
   },
 ];

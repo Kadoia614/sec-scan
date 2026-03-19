@@ -40,6 +40,7 @@ from secmatrix.dbmodels.detection_evidence import DetectionEvidence
 from secmatrix.dbmodels.refuted_detection import RefutedDetection
 from secmatrix.dbmodels.pentest_requirement import PentestRequirement
 from secmatrix.dbmodels.pentest_stats import PentestStats
+from secmatrix.dbmodels.chatgpt_settings import ChatGPTSettings
 
 
 class UserManager(BaseUserManager):

@@ -24,6 +24,7 @@ import ActivityList from "pages/pentests/ActivityList";
 import DetectionList from "pages/pentests/DetectionList";
 import DetectionForm from "pages/pentests/DetectionForm";
 import DependencyGraph from "pages/pentests/DependencyGraph";
+import ChatGPTSettingsPage from "pages/admin/ChatGPTSettings";
 import PentestTypes from "pages/admin/PentestTypes";
 import PentestTypeForm from "pages/admin/PentestTypeForm";
 import SessionExpiredModal from "components/SessionExpiredModal";
@@ -79,6 +80,7 @@ function App() {
               <Route path="/admin/pentest-types" element={<PentestTypes />} />
               <Route path="/admin/pentest-types/new" element={<PentestTypeForm />} />
               <Route path="/admin/pentest-types/:id/edit" element={<PentestTypeForm />} />
+              <Route path="/admin/chatgpt" element={<ChatGPTSettingsPage />} />
               <Route path="/admin/settings" element={<AdminSettings />} />
             </Route>
 

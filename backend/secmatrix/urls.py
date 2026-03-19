@@ -58,6 +58,7 @@ from secmatrix.views.requirement import (
     RequirementListCreateView, RequirementDetailView,
     RequirementFulfillView,
 )
+from secmatrix.views.chatgpt import ChatGPTSettingsView, PentestGenerateAITextsView
 from secmatrix.views.dashboard import PentestDashboardView
 from secmatrix.views.mitre import (
     MitreTacticListView, MitreTacticDetailView,
@@ -168,6 +169,10 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/responses/<uuid:response_pk>/', ResponseLogDetailView.as_view(), name='response-detail'),
     path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/evidences/', DetectionEvidenceListCreateView.as_view(), name='detection-evidence-list'),
     path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/evidences/<uuid:evidence_pk>/', DetectionEvidenceDetailView.as_view(), name='detection-evidence-detail'),
+
+    # ChatGPT Integration
+    path('api/chatgpt-settings/', ChatGPTSettingsView.as_view(), name='chatgpt-settings'),
+    path('api/pentests/<uuid:pk>/generate-ai-texts/', PentestGenerateAITextsView.as_view(), name='pentest-generate-ai-texts'),
 
     # Evidence download (public, uses single-use token)
     path('api/evidences/download/', EvidenceDownloadView.as_view(), name='evidence-download'),
