@@ -146,7 +146,7 @@ def compute_pentest_stats(pentest):
         return round((total / total_max) * 5, 1)
 
     tool_heatmap_rows = []
-    for tn in sorted(tool_heatmap.keys()):
+    for tn in tool_heatmap.keys():
         tool_heatmap_rows.append({
             'tool': tn,
             'by_status': tool_heatmap[tn],
@@ -158,6 +158,9 @@ def compute_pentest_stats(pentest):
             'by_status': siem_heatmap,
             'score': _calc_score(siem_scores),
         })
+
+    # Sort by score descending, then by name ascending
+    tool_heatmap_rows.sort(key=lambda r: (-r['score'], r['tool']))
 
     _upsert(pentest, 'tool_heatmap', {
         'rows': tool_heatmap_rows,
