@@ -49,7 +49,7 @@ from secmatrix.views.retest import (
 from secmatrix.views.detection import (
     DetectionToolListView,
     DetectionLogListCreateView, DetectionLogDetailView,
-    DetectionRefuteView, RefutedDetectionView,
+    DetectionRefuteView, RefutedDetectionView, RefutedEvidenceDownloadView,
     ResponseLogListCreateView, ResponseLogDetailView,
     DetectionEvidenceListCreateView, DetectionEvidenceDetailView,
     DetectionMetricsView,
@@ -163,6 +163,7 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/', DetectionLogDetailView.as_view(), name='detection-detail'),
     path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/refute/', DetectionRefuteView.as_view(), name='detection-refute'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/refuted-detections/', RefutedDetectionView.as_view(), name='refuted-detections'),
+    path('api/pentests/<uuid:pk>/refuted-detections/<uuid:refuted_pk>/evidences/<uuid:evidence_id>/download/', RefutedEvidenceDownloadView.as_view(), name='refuted-evidence-download'),
     path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/responses/', ResponseLogListCreateView.as_view(), name='response-list'),
     path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/responses/<uuid:response_pk>/', ResponseLogDetailView.as_view(), name='response-detail'),
     path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/evidences/', DetectionEvidenceListCreateView.as_view(), name='detection-evidence-list'),

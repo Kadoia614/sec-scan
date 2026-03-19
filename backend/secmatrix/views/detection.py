@@ -441,7 +441,23 @@ class RefutedDetectionView(DetectionBaseView):
         if error:
             return error
 
+        import base64
+        import mimetypes
+
         from secmatrix.models import RefutedDetection
+
+        def _thumb_b64(thumb_path):
+            if not thumb_path or not default_storage.exists(thumb_path):
+                return None
+            try:
+                mime, _ = mimetypes.guess_type('thumb.jpg')
+                if not mime:
+                    mime = 'application/octet-stream'
+                with default_storage.open(thumb_path, 'rb') as f:
+                    return f'data:{mime};base64,{base64.b64encode(f.read()).decode("ascii")}'
+            except Exception:
+                return None
+
         archives = RefutedDetection.objects.filter(
             pentest=pentest, activity_id=activity_pk, enabled=True,
         ).select_related('refuted_by').order_by('-refuted_at')
@@ -454,17 +470,89 @@ class RefutedDetectionView(DetectionBaseView):
                     f'{arch.refuted_by.first_name} {arch.refuted_by.last_name}'.strip()
                     or arch.refuted_by.email
                 )
+
+            # Enrich evidences with thumbnail_base64
+            enriched_evidences = []
+            for ev in arch.evidences_data:
+                ev_copy = dict(ev)
+                ev_copy['thumbnail_base64'] = _thumb_b64(ev.get('thumbnail', ''))
+                enriched_evidences.append(ev_copy)
+
+            # Enrich response evidences
+            enriched_responses = []
+            for resp in arch.responses_data:
+                resp_copy = dict(resp)
+                resp_evs = []
+                for ev in resp.get('evidences', []):
+                    ev_copy = dict(ev)
+                    ev_copy['thumbnail_base64'] = _thumb_b64(ev.get('thumbnail', ''))
+                    resp_evs.append(ev_copy)
+                resp_copy['evidences'] = resp_evs
+                enriched_responses.append(resp_copy)
+
             result.append({
                 'id': str(arch.id),
                 'detection_data': arch.detection_data,
-                'responses_data': arch.responses_data,
-                'evidences_data': arch.evidences_data,
+                'responses_data': enriched_responses,
+                'evidences_data': enriched_evidences,
                 'refuted_by_name': refuted_by_name,
                 'refuted_at': arch.refuted_at.isoformat() if arch.refuted_at else None,
                 'refutation_reason': arch.refutation_reason,
             })
 
         return Response(result)
+
+
+class RefutedEvidenceDownloadView(DetectionBaseView):
+    """Download a refuted evidence file by its storage path."""
+
+    @require_scope(required_scope='auth')
+    def get(self, request, pk, refuted_pk, evidence_id):
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        import mimetypes as mt
+        from django.http import StreamingHttpResponse
+        from secmatrix.models import RefutedDetection
+
+        try:
+            archive = RefutedDetection.objects.get(
+                pk=refuted_pk, pentest=pentest, enabled=True,
+            )
+        except RefutedDetection.DoesNotExist:
+            return Response(
+                {'detail': 'Arquivo refutado não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # Find evidence in detection or response evidences
+        file_path = None
+        file_name = None
+        all_evs = list(archive.evidences_data)
+        for resp in archive.responses_data:
+            all_evs.extend(resp.get('evidences', []))
+
+        for ev in all_evs:
+            if ev.get('id') == str(evidence_id):
+                file_path = ev.get('file', '')
+                file_name = ev.get('file_name', 'download')
+                break
+
+        if not file_path or not default_storage.exists(file_path):
+            return Response(
+                {'detail': 'Arquivo não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        file_handle = default_storage.open(file_path, 'rb')
+        mime, _ = mt.guess_type(file_name)
+        if not mime:
+            mime = 'application/octet-stream'
+
+        response = StreamingHttpResponse(file_handle, content_type=mime)
+        response['Content-Disposition'] = f'inline; filename="{file_name}"'
+        return response
 
 
 # ──────────────────────────────────────────────
