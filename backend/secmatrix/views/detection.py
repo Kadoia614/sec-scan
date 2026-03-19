@@ -723,10 +723,10 @@ class DetectionMetricsView(DetectionBaseView):
         if error:
             return error
 
-        # All finished red team activities (attack scenarios)
+        # All red team activities (attack scenarios)
         total_activities = Activity.objects.filter(
             pentest=pentest, enabled=True,
-        ).exclude(status='running')
+        )
 
         total_count = total_activities.count()
 

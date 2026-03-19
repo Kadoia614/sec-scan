@@ -118,8 +118,8 @@ def compute_pentest_stats(pentest):
     mttr_seconds = _compute_mttr(pentest)
 
     detection_coverage = 0
-    if finished_count > 0:
-        detection_coverage = round((detected_count / finished_count) * 100, 2)
+    if total_activities > 0:
+        detection_coverage = round((detected_count / total_activities) * 100, 2)
 
     false_positive_rate = 0
     if total_detections > 0:
@@ -139,8 +139,8 @@ def compute_pentest_stats(pentest):
     fully_handled = finished_activities.filter(id__in=activities_with_response).count()
 
     simulation_efficiency = 0
-    if finished_count > 0:
-        simulation_efficiency = round((fully_handled / finished_count) * 100, 2)
+    if total_activities > 0:
+        simulation_efficiency = round((fully_handled / total_activities) * 100, 2)
 
     _upsert(pentest, 'metrics', {
         'mttd_seconds': mttd_seconds,
