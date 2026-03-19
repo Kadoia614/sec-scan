@@ -1107,6 +1107,9 @@ def generate_pentest_report(report):
                         f'{detected_by.first_name} {detected_by.last_name}'.strip()
                         or detected_by.email
                     ) if detected_by else None
+                    # True when blue team actually registered a detection action
+                    has_action = d.status_tool != 'not_detected' or d.status_siem != 'not_detected'
+                    f['detection_has_action'] = has_action
                     f['detection_method'] = d.get_detection_method_display()
                     f['detection_source'] = d.detection_source or None
                     f['detection_confidence'] = d.get_confidence_display()
