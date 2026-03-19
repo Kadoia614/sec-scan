@@ -748,6 +748,8 @@ def _compute_blue_team_data(pentest, activities):
         # Confidence
         'confidence_chart_b64': confidence_chart_b64,
         'confidence_rows': confidence_rows,
+        # Tool efficacy heatmap
+        'tool_heatmap_rows': stats.get('tool_heatmap', {}).get('rows', []),
         # Metrics
         'false_positive_rate': f'{met.get("false_positive_rate", 0):.2f}',
         'true_positives': det.get('true_positives', 0),

@@ -98,6 +98,12 @@ def compute_pentest_stats(pentest):
         activity__isnull=False,
     ).prefetch_related('tools').select_related('activity')
 
+    # Blocking implies detection: also count as detected
+    block_implies_detect = {
+        'blocked': 'detected',
+        'partial_block': 'partial_detect',
+    }
+
     for det in dets_with_tools:
         act_risk = det.activity.risk or 'info'
         rw = risk_weights.get(act_risk, 1)
@@ -109,6 +115,9 @@ def compute_pentest_stats(pentest):
                 tool_heatmap[tn] = {}
                 tool_scores_data[tn] = []
             tool_heatmap[tn][st] = tool_heatmap[tn].get(st, 0) + 1
+            if st in block_implies_detect:
+                implied = block_implies_detect[st]
+                tool_heatmap[tn][implied] = tool_heatmap[tn].get(implied, 0) + 1
             tool_scores_data[tn].append((sw, rw))
 
     # SIEM row: use status_siem for all detections with activity
@@ -120,15 +129,21 @@ def compute_pentest_stats(pentest):
         ss = det.status_siem
         sw = status_weights.get(ss, 0)
         siem_heatmap[ss] = siem_heatmap.get(ss, 0) + 1
+        if ss in block_implies_detect:
+            implied = block_implies_detect[ss]
+            siem_heatmap[implied] = siem_heatmap.get(implied, 0) + 1
         siem_scores.append((sw, rw))
 
-    # Compute scores: weighted average of (status_weight * risk_weight) / max possible
+    # Compute scores: weighted sum / max possible across ALL activities
+    # Activities not handled by the tool count as not_detected (sw=0)
+    all_risk_weights = [risk_weights.get(a.risk or 'info', 1) for a in activities]
+    total_max = sum(all_risk_weights)  # max if every activity were blocked (sw=1.0)
+
     def _calc_score(scores_list):
-        if not scores_list:
+        if not scores_list or total_max == 0:
             return 0
         total = sum(sw * rw for sw, rw in scores_list)
-        max_total = sum(rw for _, rw in scores_list)  # max if all were blocked (sw=1.0)
-        return round((total / max_total) * 5, 1) if max_total > 0 else 0
+        return round((total / total_max) * 5, 1)
 
     tool_heatmap_rows = []
     for tn in sorted(tool_heatmap.keys()):
