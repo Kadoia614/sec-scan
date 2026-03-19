@@ -12,6 +12,7 @@ import {
   Swords,
   Bot,
   Home,
+  FileCode2,
   Moon,
   Sun,
   ChevronLeft,
@@ -63,12 +64,13 @@ const menuStructure = [
     id: "admin",
     icon: Shield,
     label: "Admin",
-    adminOnly: true,
+    requireAnyAdmin: true,
     children: [
-      { id: "companies", path: "/admin/companies", label: "Empresas", icon: Building2 },
-      { id: "pentest-types", path: "/admin/pentest-types", label: "Tipos de Teste", icon: ClipboardList },
-      { id: "chatgpt", path: "/admin/chatgpt", label: "ChatGPT", icon: Bot },
-      { id: "settings", path: "/admin/settings", label: "Configurações", icon: Settings },
+      { id: "companies", path: "/admin/companies", label: "Empresas", icon: Building2, adminOnly: true },
+      { id: "pentest-types", path: "/admin/pentest-types", label: "Tipos de Teste", icon: ClipboardList, adminOnly: true },
+      { id: "chatgpt", path: "/admin/chatgpt", label: "ChatGPT", icon: Bot, adminOnly: true },
+      { id: "settings", path: "/admin/settings", label: "Configurações", icon: Settings, adminOnly: true },
+      { id: "api-docs", path: "/admin/api-docs", label: "API Docs", icon: FileCode2 },
     ],
   },
 ];
@@ -326,13 +328,24 @@ export default function AppLayout({ darkMode, setDarkMode }) {
 
   const renderMenuItem = (item) => {
     if (item.adminOnly && !user?.is_admin) return null;
+    if (item.requireAnyAdmin && !user?.is_admin && !user?.is_company_admin) return null;
     if (item.requireUserAdmin && !user?.is_admin && !user?.is_company_admin) return null;
+
+    // Filter children by visibility
+    const visibleChildren = item.children
+      ? item.children.filter((c) => !(c.adminOnly && !user?.is_admin))
+      : null;
+    const itemWithFilteredChildren = visibleChildren
+      ? { ...item, children: visibleChildren }
+      : item;
 
     // Special rendering for pentests menu
     if (item.dynamic) return renderPentestsMenu();
 
-    const Icon = item.icon;
-    const hasChildren = item.children && item.children.length > 0;
+    // Use filtered children
+    const filteredItem = itemWithFilteredChildren;
+    const Icon = filteredItem.icon;
+    const hasChildren = filteredItem.children && filteredItem.children.length > 0;
     const isExpanded = expandedMenus[item.id];
     const isActive = item.id === activeMenuId;
     const isHovered = hoveredMenu === item.id;
@@ -415,7 +428,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
                 <div className="px-3 py-2 border-b border-[#333]">
                   <span className="font-semibold text-sm text-[#f2f2f2]">{item.label}</span>
                 </div>
-                {item.children.map((child) => {
+                {filteredItem.children.map((child) => {
                   const isChildActive = child.id === activeSubMenuId;
                   return (
                     <Link
@@ -440,7 +453,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
 
         {!effectiveCollapsed && isExpanded && (
           <div className="space-y-0.5 bg-black/20">
-            {item.children.map((child) => {
+            {filteredItem.children.map((child) => {
               const isChildActive = child.id === activeSubMenuId;
               return (
                 <Link

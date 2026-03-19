@@ -56,7 +56,7 @@ def _smart_cast(value: str):
 
 START_TIME = datetime.datetime.now()
 APP_STARTED = str(int(datetime.datetime.now().timestamp()))
-VERSION = 'v1.0.32'
+VERSION = 'v1.0.33'
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -144,6 +144,8 @@ INSTALLED_APPS = [
     'rest_framework',
     'corsheaders',
     'django_filters',
+
+    'drf_spectacular',
 
     'secmatrix'
 ]
@@ -270,6 +272,35 @@ REST_FRAMEWORK = {
         'rest_framework.permissions.IsAuthenticated',
         'secmatrix.permissions.DenyPasswordChangeToken',
     ],
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+# drf-spectacular (Swagger / OpenAPI)
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'SecMatrix API',
+    'DESCRIPTION': 'API do SecMatrix — Plataforma de gestão de testes de invasão da StrataSec.',
+    'VERSION': VERSION,
+    'SERVE_INCLUDE_SCHEMA': False,
+    'TAGS': [
+        {'name': 'Auth', 'description': 'Autenticação e gerenciamento de sessão'},
+        {'name': 'Companies', 'description': 'Gestão de empresas'},
+        {'name': 'Users', 'description': 'Gestão de usuários'},
+        {'name': 'Password Policy', 'description': 'Políticas de senha'},
+        {'name': 'Pentest Types', 'description': 'Tipos de teste e frameworks'},
+        {'name': 'Pentests', 'description': 'Gestão de testes de invasão'},
+        {'name': 'Activities', 'description': 'Atividades e evidências'},
+        {'name': 'Reports', 'description': 'Relatórios PDF'},
+        {'name': 'Retests', 'description': 'Retestes de atividades'},
+        {'name': 'Requirements', 'description': 'Requisitos de teste'},
+        {'name': 'Detections', 'description': 'Detecções e respostas (Blue/Purple Team)'},
+        {'name': 'ChatGPT', 'description': 'Integração com ChatGPT'},
+        {'name': 'MITRE ATT&CK', 'description': 'Base MITRE ATT&CK'},
+        {'name': 'Dashboard', 'description': 'Dashboard e estatísticas'},
+    ],
+    'COMPONENT_SPLIT_REQUEST': True,
+    'SCHEMA_PATH_PREFIX': '/api/',
+    'PREPROCESSING_HOOKS': ['secmatrix.swagger_hooks.custom_preprocessing_hook'],
+    'POSTPROCESSING_HOOKS': ['secmatrix.swagger_hooks.custom_postprocessing_hook'],
 }
 
 # JWE Token settings

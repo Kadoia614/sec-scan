@@ -59,6 +59,9 @@ from secmatrix.views.requirement import (
     RequirementFulfillView,
 )
 from secmatrix.views.chatgpt import ChatGPTSettingsView, PentestGenerateAITextsView
+from secmatrix.views.swagger import (
+    ProtectedSchemaView, ProtectedSwaggerView, ProtectedRedocView,
+)
 from secmatrix.views.dashboard import PentestDashboardView
 from secmatrix.views.mitre import (
     MitreTacticListView, MitreTacticDetailView,
@@ -190,5 +193,10 @@ urlpatterns = [
     path('api/mitre/groups/<uuid:pk>/', MitreGroupDetailView.as_view(), name='mitre-group-detail'),
     path('api/mitre/software/', MitreSoftwareListView.as_view(), name='mitre-software-list'),
     path('api/mitre/software/<uuid:pk>/', MitreSoftwareDetailView.as_view(), name='mitre-software-detail'),
+
+    # API Documentation (Swagger / ReDoc) — admin only
+    path('api/docs/schema/', ProtectedSchemaView.as_view(), name='api-schema'),
+    path('api/docs/swagger/', ProtectedSwaggerView.as_view(url_name='secmatrix:api-schema'), name='api-swagger'),
+    path('api/docs/redoc/', ProtectedRedocView.as_view(url_name='secmatrix:api-schema'), name='api-redoc'),
 
 ]
