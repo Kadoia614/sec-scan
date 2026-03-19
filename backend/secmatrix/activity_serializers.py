@@ -4,7 +4,7 @@ import mimetypes
 from django.core.files.storage import default_storage
 from rest_framework import serializers
 
-from secmatrix.models import Activity, ActivityEvidence, OwaspTestGuide
+from secmatrix.models import Activity, ActivityEvidence, OwaspTestGuide, DetectionLog, ResponseLog
 
 
 class ActivityEvidenceSerializer(serializers.ModelSerializer):
@@ -61,6 +61,8 @@ class ActivityListSerializer(serializers.ModelSerializer):
     owasp_item_owasp_id = serializers.CharField(source='owasp_item.owasp_id', read_only=True, default=None)
     owasp_test_guides = OwaspTestGuideMinimalSerializer(many=True, read_only=True)
     evidence_count = serializers.SerializerMethodField()
+    detection_status = serializers.SerializerMethodField()
+    response_status = serializers.SerializerMethodField()
 
     class Meta:
         model = Activity
@@ -72,6 +74,7 @@ class ActivityListSerializer(serializers.ModelSerializer):
             'owasp_item', 'owasp_item_name', 'owasp_item_owasp_id',
             'owasp_test_guides',
             'depends_on_activities', 'recommendation', 'evidence_count',
+            'detection_status', 'response_status',
             'created', 'updated',
         ]
         read_only_fields = ['id', 'created', 'updated']
@@ -88,6 +91,19 @@ class ActivityListSerializer(serializers.ModelSerializer):
 
     def get_evidence_count(self, obj):
         return obj.evidences.filter(enabled=True).count()
+
+    def get_detection_status(self, obj):
+        det = DetectionLog.objects.filter(
+            activity=obj, enabled=True, refuted=False,
+        ).values_list('status', flat=True).first()
+        return det  # None if no detection
+
+    def get_response_status(self, obj):
+        resp = ResponseLog.objects.filter(
+            detection__activity=obj, detection__enabled=True,
+            detection__refuted=False, enabled=True,
+        ).values_list('status', flat=True).first()
+        return resp  # None if no response
 
 
 class ActivityDependencySerializer(serializers.ModelSerializer):
