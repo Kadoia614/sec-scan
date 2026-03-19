@@ -38,8 +38,8 @@ const menuStructure = [
   {
     id: "dashboard",
     path: "/dashboard",
-    icon: LayoutDashboard,
-    label: "Dashboard",
+    icon: Home,
+    label: "Home",
     children: null,
   },
   {
