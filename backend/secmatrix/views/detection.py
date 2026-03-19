@@ -801,9 +801,16 @@ class DetectionMetricsView(DetectionBaseView):
                 mttr_seconds = total_response_time / mttr_count
 
         # ── Detection Coverage ──
+        # Count activities with detection status indicating some form of detection
+        _detected_statuses = ('blocked', 'partial_block', 'detected', 'partial_detect')
+        overall_detected = all_detections.filter(
+            activity__isnull=False,
+            status__in=_detected_statuses,
+        ).values('activity_id').distinct().count()
+
         detection_coverage = 0
         if total_count > 0:
-            detection_coverage = round((detected_count / total_count) * 100, 2)
+            detection_coverage = round((overall_detected / total_count) * 100, 2)
 
         # ── False Positive Rate ──
         total_detections = all_detections.count()

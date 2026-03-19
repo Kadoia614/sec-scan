@@ -117,9 +117,20 @@ def compute_pentest_stats(pentest):
     mttd_seconds = _compute_mttd(tp_detections, finished_activities)
     mttr_seconds = _compute_mttr(pentest)
 
+    # Coverage based on detection status (same logic as donut charts)
+    _detected_statuses = ('blocked', 'partial_block', 'detected', 'partial_detect')
+    tool_detected = sum(detection_by_status_tool.get(s, 0) for s in _detected_statuses)
+    siem_detected = sum(detection_by_status_siem.get(s, 0) for s in _detected_statuses)
+    # Overall coverage: activity detected by at least one channel
+    overall_detected = sum(detection_by_status.get(s, 0) for s in _detected_statuses)
+
     detection_coverage = 0
+    detection_coverage_tool = 0
+    detection_coverage_siem = 0
     if total_activities > 0:
-        detection_coverage = round((detected_count / total_activities) * 100, 2)
+        detection_coverage = round((overall_detected / total_activities) * 100, 2)
+        detection_coverage_tool = round((tool_detected / total_activities) * 100, 2)
+        detection_coverage_siem = round((siem_detected / total_activities) * 100, 2)
 
     false_positive_rate = 0
     if total_detections > 0:
@@ -148,6 +159,8 @@ def compute_pentest_stats(pentest):
         'mttr_seconds': mttr_seconds,
         'mttr_formatted': _format_duration(mttr_seconds),
         'detection_coverage': detection_coverage,
+        'detection_coverage_tool': detection_coverage_tool,
+        'detection_coverage_siem': detection_coverage_siem,
         'false_positive_rate': false_positive_rate,
         'simulation_efficiency': simulation_efficiency,
         'fully_handled_activities': fully_handled,
