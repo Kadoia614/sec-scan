@@ -35,6 +35,7 @@ class DetectionLog(Base):
         ('threat_hunting', 'Threat Hunting'),
         ('log_analysis', 'Analise de Logs'),
         ('user_report', 'Reporte de Usuario'),
+        ('hardening', 'Hardening'),
         ('other', 'Outro'),
     ]
 
