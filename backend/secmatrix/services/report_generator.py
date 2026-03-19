@@ -772,7 +772,8 @@ def _get_evidence_data(evidence, figure_counter):
         if is_image:
             result['base64'] = base64.b64encode(data).decode('utf-8')
         elif is_text or is_note:
-            result['text_content'] = data.decode('utf-8', errors='replace')
+            raw = data.decode('utf-8', errors='replace')
+            result['text_content'] = _md_to_html(raw) if is_note else raw
     except Exception as e:
         logger.warning(f'Could not read evidence file {evidence.file_name}: {e}')
 
