@@ -701,6 +701,41 @@ class DetectionEvidenceDetailView(DetectionBaseView):
         evidence.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @require_scope(required_scope='auth')
+    def patch(self, request, pk, detection_pk, evidence_pk):
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        write_error = self._check_write_access(request.user, pentest)
+        if write_error:
+            return write_error
+
+        try:
+            evidence = DetectionEvidence.objects.get(
+                pk=evidence_pk, enabled=True,
+            )
+            if evidence.detection:
+                if evidence.detection.pentest_id != pentest.id:
+                    raise DetectionEvidence.DoesNotExist
+            elif evidence.response:
+                if evidence.response.detection.pentest_id != pentest.id:
+                    raise DetectionEvidence.DoesNotExist
+            else:
+                raise DetectionEvidence.DoesNotExist
+        except DetectionEvidence.DoesNotExist:
+            return Response(
+                {'detail': 'Evidencia nao encontrada.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        name = request.data.get('name')
+        if name is not None:
+            evidence.name = name
+            evidence.save(update_fields=['name', 'updated'])
+
+        return Response({'id': str(evidence.id), 'name': evidence.name})
+
 
 # ──────────────────────────────────────────────
 # Metrics
