@@ -1,11 +1,15 @@
 import json
 import logging
+import re
 
 import requests
 
 from secmatrix.models import ChatGPTSettings
 
 logger = logging.getLogger(__name__)
+
+# Models that use max_completion_tokens instead of max_tokens
+NEW_TOKEN_PARAM_MODELS = {'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'o1', 'o1-mini', 'o1-preview', 'o3-mini'}
 
 
 def generate_pentest_texts(pentest):
@@ -31,6 +35,18 @@ def generate_pentest_texts(pentest):
         {'role': 'user', 'content': content_text},
     ]
 
+    # Build request body — newer models use max_completion_tokens
+    model = settings.model
+    body = {
+        'model': model,
+        'messages': messages,
+        'temperature': settings.temperature,
+    }
+    if any(model.startswith(prefix) for prefix in NEW_TOKEN_PARAM_MODELS):
+        body['max_completion_tokens'] = settings.max_tokens
+    else:
+        body['max_tokens'] = settings.max_tokens
+
     # Call OpenAI API
     try:
         response = requests.post(
@@ -39,13 +55,8 @@ def generate_pentest_texts(pentest):
                 'Authorization': f'Bearer {settings.api_key}',
                 'Content-Type': 'application/json',
             },
-            json={
-                'model': settings.model,
-                'messages': messages,
-                'temperature': settings.temperature,
-                'max_tokens': settings.max_tokens,
-            },
-            timeout=120,
+            json=body,
+            timeout=180,
         )
         response.raise_for_status()
     except requests.exceptions.HTTPError as e:
@@ -64,15 +75,7 @@ def generate_pentest_texts(pentest):
     try:
         data = response.json()
         content = data['choices'][0]['message']['content'].strip()
-
-        # Try to parse as JSON
-        # Remove markdown code fences if present
-        if content.startswith('```'):
-            lines = content.split('\n')
-            lines = [l for l in lines if not l.strip().startswith('```')]
-            content = '\n'.join(lines)
-
-        result = json.loads(content)
+        result = _parse_json_response(content)
 
         expected_keys = ['overview', 'scope', 'methodology', 'observations', 'final_considerations']
         for key in expected_keys:
@@ -82,11 +85,39 @@ def generate_pentest_texts(pentest):
         return result
 
     except (json.JSONDecodeError, KeyError, IndexError) as e:
-        logger.error(f'Failed to parse ChatGPT response: {e}\nContent: {content[:500]}')
+        logger.error(f'Failed to parse ChatGPT response: {e}\nContent: {content[:1000]}')
         raise ValueError(
             'Não foi possível interpretar a resposta da IA. '
             'Tente novamente ou ajuste o prompt nas configurações.'
         )
+
+
+def _parse_json_response(content):
+    """Extract and parse JSON from ChatGPT response, handling various formats."""
+    # Try direct JSON parse first
+    try:
+        return json.loads(content)
+    except json.JSONDecodeError:
+        pass
+
+    # Remove markdown code fences (```json ... ``` or ``` ... ```)
+    fenced = re.search(r'```(?:json)?\s*\n?(.*?)\n?\s*```', content, re.DOTALL)
+    if fenced:
+        try:
+            return json.loads(fenced.group(1).strip())
+        except json.JSONDecodeError:
+            pass
+
+    # Try to find JSON object in the text
+    brace_match = re.search(r'\{.*\}', content, re.DOTALL)
+    if brace_match:
+        try:
+            return json.loads(brace_match.group(0))
+        except json.JSONDecodeError:
+            pass
+
+    # Nothing worked — raise so caller can handle
+    raise json.JSONDecodeError('No valid JSON found in response', content, 0)
 
 
 def _build_pentest_text(pentest):
@@ -145,10 +176,10 @@ def _build_pentest_text(pentest):
 
             if act.description:
                 lines.append(f'Descrição: {act.description}')
-            if act.impact:
-                lines.append(f'Impacto: {act.impact}')
-            if act.remediation:
-                lines.append(f'Remediação: {act.remediation}')
+            if act.caveat_description:
+                lines.append(f'Ressalvas: {act.caveat_description}')
+            if act.recommendation:
+                lines.append(f'Recomendação: {act.recommendation}')
 
             lines.append('')
 
