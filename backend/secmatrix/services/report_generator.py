@@ -757,7 +757,6 @@ def _compute_blue_team_data(pentest, activities):
         # Metrics
         'false_positive_rate': f'{met.get("false_positive_rate", 0):.2f}',
         'true_positives': det.get('true_positives', 0),
-        'refuted': det.get('refuted', 0),
         # Response
         'has_responses': has_responses,
         'response_total': resp.get('total', 0),
@@ -1095,20 +1094,10 @@ def generate_pentest_report(report):
             for d in all_dets:
                 det_map[str(d.activity_id)] = d
 
-            # Track refuted detections to suppress section entirely
-            refuted_activity_ids = set(
-                DetectionLog.objects.filter(
-                    pentest=pentest, enabled=True, refuted=True,
-                    activity__isnull=False,
-                ).values_list('activity_id', flat=True)
-            )
-
             def _fmt_dt(dt):
                 return dt.strftime('%d/%m/%Y %H:%M') if dt else None
 
             for idx, act in enumerate(activities):
-                if idx < len(findings) and act.pk in refuted_activity_ids:
-                    findings[idx]['detection_refuted'] = True
                 d = det_map.get(str(act.pk))
                 if d and idx < len(findings):
                     has_detections = True

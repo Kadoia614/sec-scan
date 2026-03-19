@@ -274,35 +274,38 @@ class DetectionLogDetailView(DetectionBaseView):
 class DetectionRefuteView(DetectionBaseView):
     """
     Allows Purple/Red Team to refute a Blue Team detection.
-    Refuted detections are kept for history but excluded from metrics.
+    Moves all detection data, responses, and evidences to RefutedDetection archive.
+    The original DetectionLog is reset to a clean state.
     """
 
     @require_scope(required_scope='auth')
     def post(self, request, pk, detection_pk):
-        """Refute a detection — requires reason."""
+        """Refute a detection — archives data and resets detection."""
         pentest, error = self.get_pentest(pk, request.user)
         if error:
             return error
 
         if not self._is_red_purple_or_admin(request.user, pentest):
             return Response(
-                {'detail': 'Apenas membros do Purple Team ou Red Team podem refutar Detecções.'},
+                {'detail': 'Apenas membros do Purple Team ou Red Team podem refutar detecções.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
         try:
             detection = DetectionLog.objects.select_related(
                 'activity', 'detected_by'
-            ).get(pk=detection_pk, pentest=pentest, enabled=True)
+            ).prefetch_related('tools').get(
+                pk=detection_pk, pentest=pentest, enabled=True
+            )
         except DetectionLog.DoesNotExist:
             return Response(
-                {'detail': 'Deteccao nao encontrada.'},
+                {'detail': 'Detecção não encontrada.'},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         if detection.refuted:
             return Response(
-                {'detail': 'Esta deteccao ja foi refutada.'},
+                {'detail': 'Esta detecção já foi refutada.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -310,58 +313,158 @@ class DetectionRefuteView(DetectionBaseView):
         serializer.is_valid(raise_exception=True)
 
         from django.utils import timezone
+        from secmatrix.models import RefutedDetection, ResponseLog as RespModel
+
+        now = timezone.now()
+
+        # Snapshot detection data
+        detection_data = {
+            'detected_by_id': str(detection.detected_by_id) if detection.detected_by_id else None,
+            'detected_by_name': (
+                f'{detection.detected_by.first_name} {detection.detected_by.last_name}'.strip()
+                or detection.detected_by.email
+            ) if detection.detected_by else None,
+            'detected_at': detection.detected_at.isoformat() if detection.detected_at else None,
+            'detection_method': detection.get_detection_method_display(),
+            'detection_source': detection.detection_source,
+            'alert_triggered_at': detection.alert_triggered_at.isoformat() if detection.alert_triggered_at else None,
+            'is_true_positive': detection.is_true_positive,
+            'confidence': detection.get_confidence_display(),
+            'status': detection.get_status_display(),
+            'status_tool': detection.get_status_tool_display(),
+            'status_siem': detection.get_status_siem_display(),
+            'tool_other': detection.tool_other,
+            'observations': detection.observations,
+            'tool_detected_at': detection.tool_detected_at.isoformat() if detection.tool_detected_at else None,
+            'tool_contained_at': detection.tool_contained_at.isoformat() if detection.tool_contained_at else None,
+            'siem_detected_at': detection.siem_detected_at.isoformat() if detection.siem_detected_at else None,
+            'siem_contained_at': detection.siem_contained_at.isoformat() if detection.siem_contained_at else None,
+            'tools': [t.name for t in detection.tools.all()],
+        }
+
+        # Snapshot responses
+        responses_data = []
+        for resp in RespModel.objects.filter(detection=detection, enabled=True).select_related('responded_by'):
+            resp_evidences = []
+            for ev in DetectionEvidence.objects.filter(response=resp, enabled=True):
+                resp_evidences.append({
+                    'id': str(ev.id),
+                    'file': ev.file.name if ev.file else '',
+                    'thumbnail': ev.thumbnail.name if ev.thumbnail else '',
+                    'name': ev.name,
+                    'file_name': ev.file_name,
+                    'file_type': ev.file_type,
+                    'order': ev.order,
+                })
+            responses_data.append({
+                'id': str(resp.id),
+                'responded_by_name': (
+                    f'{resp.responded_by.first_name} {resp.responded_by.last_name}'.strip()
+                    or resp.responded_by.email
+                ) if resp.responded_by else None,
+                'response_started_at': resp.response_started_at.isoformat() if resp.response_started_at else None,
+                'response_completed_at': resp.response_completed_at.isoformat() if resp.response_completed_at else None,
+                'containment_action': resp.containment_action,
+                'eradication_action': resp.eradication_action,
+                'recovery_action': resp.recovery_action,
+                'status': resp.get_status_display(),
+                'observations': resp.observations,
+                'evidences': resp_evidences,
+            })
+
+        # Snapshot detection evidences
+        evidences_data = []
+        for ev in DetectionEvidence.objects.filter(detection=detection, enabled=True):
+            evidences_data.append({
+                'id': str(ev.id),
+                'file': ev.file.name if ev.file else '',
+                'thumbnail': ev.thumbnail.name if ev.thumbnail else '',
+                'name': ev.name,
+                'file_name': ev.file_name,
+                'file_type': ev.file_type,
+                'order': ev.order,
+            })
+
+        # Create archive
+        RefutedDetection.objects.create(
+            pentest=pentest,
+            activity=detection.activity,
+            detection_log=detection,
+            detection_data=detection_data,
+            responses_data=responses_data,
+            evidences_data=evidences_data,
+            refuted_by=request.user,
+            refuted_at=now,
+            refutation_reason=serializer.validated_data['refutation_reason'],
+        )
+
+        # Reset detection to clean state
         detection.refuted = True
         detection.refuted_by = request.user
-        detection.refuted_at = timezone.now()
+        detection.refuted_at = now
         detection.refutation_reason = serializer.validated_data['refutation_reason']
-        detection.save(update_fields=[
-            'refuted', 'refuted_by', 'refuted_at', 'refutation_reason', 'updated',
-        ])
+        detection.status = 'not_detected'
+        detection.status_tool = 'not_detected'
+        detection.status_siem = 'not_detected'
+        detection.detection_method = 'other'
+        detection.detection_source = ''
+        detection.confidence = 'medium'
+        detection.is_true_positive = True
+        detection.observations = ''
+        detection.tool_other = ''
+        detection.tool_detected_at = None
+        detection.tool_contained_at = None
+        detection.siem_detected_at = None
+        detection.siem_contained_at = None
+        detection.alert_triggered_at = None
+        detection.save()
+        detection.tools.clear()
+
+        # Soft-delete original responses and detection evidences
+        RespModel.objects.filter(detection=detection).update(enabled=False)
+        DetectionEvidence.objects.filter(detection=detection).update(enabled=False)
+
+        pentest.invalidate_stats()
 
         return Response(
             DetectionLogDetailSerializer(detection, context={'request': request}).data,
         )
 
+
+# ──────────────────────────────────────────────
+class RefutedDetectionView(DetectionBaseView):
+    """Get refuted detection archive for an activity."""
+
     @require_scope(required_scope='auth')
-    def delete(self, request, pk, detection_pk):
-        """Undo a refutation — restores the detection to active state."""
+    def get(self, request, pk, activity_pk):
         pentest, error = self.get_pentest(pk, request.user)
         if error:
             return error
 
-        if not self._is_red_purple_or_admin(request.user, pentest):
-            return Response(
-                {'detail': 'Apenas membros do Purple Team ou Red Team podem desfazer refutacoes.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+        from secmatrix.models import RefutedDetection
+        archives = RefutedDetection.objects.filter(
+            pentest=pentest, activity_id=activity_pk, enabled=True,
+        ).select_related('refuted_by').order_by('-refuted_at')
 
-        try:
-            detection = DetectionLog.objects.select_related(
-                'activity', 'detected_by'
-            ).get(pk=detection_pk, pentest=pentest, enabled=True)
-        except DetectionLog.DoesNotExist:
-            return Response(
-                {'detail': 'Deteccao nao encontrada.'},
-                status=status.HTTP_404_NOT_FOUND,
-            )
+        result = []
+        for arch in archives:
+            refuted_by_name = None
+            if arch.refuted_by:
+                refuted_by_name = (
+                    f'{arch.refuted_by.first_name} {arch.refuted_by.last_name}'.strip()
+                    or arch.refuted_by.email
+                )
+            result.append({
+                'id': str(arch.id),
+                'detection_data': arch.detection_data,
+                'responses_data': arch.responses_data,
+                'evidences_data': arch.evidences_data,
+                'refuted_by_name': refuted_by_name,
+                'refuted_at': arch.refuted_at.isoformat() if arch.refuted_at else None,
+                'refutation_reason': arch.refutation_reason,
+            })
 
-        if not detection.refuted:
-            return Response(
-                {'detail': 'Esta deteccao nao esta refutada.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        detection.refuted = False
-        detection.refuted_by = None
-        detection.refuted_at = None
-        detection.refutation_reason = ''
-        detection.save(update_fields=[
-            'refuted', 'refuted_by', 'refuted_at', 'refutation_reason', 'updated',
-        ])
-
-        return Response(
-            DetectionLogDetailSerializer(detection, context={'request': request}).data,
-        )
+        return Response(result)
 
 
 # ──────────────────────────────────────────────

@@ -37,6 +37,7 @@ from secmatrix.dbmodels.detection_tool import DetectionTool
 from secmatrix.dbmodels.detection_log import DetectionLog
 from secmatrix.dbmodels.response_log import ResponseLog
 from secmatrix.dbmodels.detection_evidence import DetectionEvidence
+from secmatrix.dbmodels.refuted_detection import RefutedDetection
 from secmatrix.dbmodels.pentest_requirement import PentestRequirement
 from secmatrix.dbmodels.pentest_stats import PentestStats
 
