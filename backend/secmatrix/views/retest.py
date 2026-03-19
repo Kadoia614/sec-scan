@@ -38,13 +38,19 @@ class RetestBaseView(APIView):
             return False
         return True
 
-    def get_pentest(self, pk, user):
+    def get_pentest(self, pk, user, write=False):
         try:
             pentest = Pentest.objects.select_related('company').get(pk=pk, enabled=True)
         except Pentest.DoesNotExist:
             return None, Response(
                 {'detail': 'Teste de invasao nao encontrado.'},
                 status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if write and pentest.closed:
+            return None, Response(
+                {'detail': 'Este teste está encerrado e não pode ser alterado.'},
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         if not self._can_view_pentest(user, pentest):
@@ -55,8 +61,8 @@ class RetestBaseView(APIView):
 
         return pentest, None
 
-    def get_retest_activity(self, request, pk, retest_pk, retest_activity_pk):
-        pentest, error = self.get_pentest(pk, request.user)
+    def get_retest_activity(self, request, pk, retest_pk, retest_activity_pk, write=False):
+        pentest, error = self.get_pentest(pk, request.user, write=write)
         if error:
             return None, None, error
 
@@ -95,7 +101,7 @@ class RetestListCreateView(RetestBaseView):
 
     @require_scope(required_scope='auth')
     def post(self, request, pk):
-        pentest, error = self.get_pentest(pk, request.user)
+        pentest, error = self.get_pentest(pk, request.user, write=True)
         if error:
             return error
 
@@ -141,7 +147,7 @@ class RetestDetailView(RetestBaseView):
 
     @require_scope(required_scope='auth')
     def put(self, request, pk, retest_pk):
-        pentest, error = self.get_pentest(pk, request.user)
+        pentest, error = self.get_pentest(pk, request.user, write=True)
         if error:
             return error
 
@@ -164,7 +170,7 @@ class RetestDetailView(RetestBaseView):
 
     @require_scope(required_scope='auth')
     def delete(self, request, pk, retest_pk):
-        pentest, error = self.get_pentest(pk, request.user)
+        pentest, error = self.get_pentest(pk, request.user, write=True)
         if error:
             return error
 
@@ -196,7 +202,7 @@ class RetestActivityUpdateView(RetestBaseView):
 
     @require_scope(required_scope='auth')
     def put(self, request, pk, retest_pk, retest_activity_pk):
-        pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk)
+        pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk, write=True)
         if error:
             return error
 
@@ -223,7 +229,7 @@ class RetestEvidenceListCreateView(RetestBaseView):
 
     @require_scope(required_scope='auth')
     def post(self, request, pk, retest_pk, retest_activity_pk):
-        pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk)
+        pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk, write=True)
         if error:
             return error
 
@@ -314,7 +320,7 @@ class RetestEvidenceDetailView(RetestBaseView):
 
     @require_scope(required_scope='auth')
     def delete(self, request, pk, retest_pk, retest_activity_pk, evidence_pk):
-        pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk)
+        pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk, write=True)
         if error:
             return error
 

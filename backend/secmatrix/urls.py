@@ -16,7 +16,7 @@ from secmatrix.views.user import (
 )
 from secmatrix.views.pentest import (
     PentestListCreateView, PentestDetailView,
-    PentestMergeView,
+    PentestCloseReopenView, PentestMergeView,
     PentestHistoryListView,
     PentestMemberListCreateView, PentestMemberDetailView,
     PentestMitreNavView,
@@ -112,6 +112,7 @@ urlpatterns = [
     path('api/pentests/', PentestListCreateView.as_view(), name='pentest-list'),
     path('api/pentests/history/', PentestHistoryListView.as_view(), name='pentest-history'),
     path('api/pentests/<uuid:pk>/', PentestDetailView.as_view(), name='pentest-detail'),
+    path('api/pentests/<uuid:pk>/close-reopen/', PentestCloseReopenView.as_view(), name='pentest-close-reopen'),
     path('api/pentests/<uuid:pk>/merge/', PentestMergeView.as_view(), name='pentest-merge'),
     path('api/pentests/<uuid:pk>/members/', PentestMemberListCreateView.as_view(), name='pentest-member-list'),
     path('api/pentests/<uuid:pk>/members/<uuid:member_pk>/', PentestMemberDetailView.as_view(), name='pentest-member-detail'),

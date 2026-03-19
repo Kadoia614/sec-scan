@@ -125,6 +125,11 @@ class DetectionBaseView(APIView):
 
     def _check_write_access(self, user, pentest):
         """Only blue/purple team, company admin, or system admin can write detection data."""
+        if pentest.closed:
+            return Response(
+                {'detail': 'Este teste está encerrado e não pode ser alterado.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if not self._is_blue_purple_or_admin(user, pentest):
             return Response(
                 {'detail': 'Apenas membros do Blue Team ou Purple Team podem registrar Detecções.'},

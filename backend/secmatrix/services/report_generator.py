@@ -711,15 +711,19 @@ def _compute_blue_team_data(pentest, activities):
         for c in confidence_order
     ]
 
-    # Response summary
+    # Response summary — "no_incident" = total findings minus those with other statuses
     resp_by_status = resp.get('by_status', {})
-    response_rows = [
-        {
-            'label': RESPONSE_STATUS_LABELS.get(st, st),
-            'count': resp_by_status.get(st, 0),
-        }
-        for st in RESPONSE_STATUS_ORDER
-    ]
+    other_response_count = sum(
+        resp_by_status.get(st, 0)
+        for st in RESPONSE_STATUS_ORDER if st != 'no_incident'
+    )
+    no_incident_count = max(total_items - other_response_count, 0)
+    response_rows = []
+    for st in RESPONSE_STATUS_ORDER:
+        if st == 'no_incident':
+            response_rows.append({'label': RESPONSE_STATUS_LABELS[st], 'count': no_incident_count})
+        else:
+            response_rows.append({'label': RESPONSE_STATUS_LABELS.get(st, st), 'count': resp_by_status.get(st, 0)})
     has_responses = resp.get('total', 0) > 0
 
     return {

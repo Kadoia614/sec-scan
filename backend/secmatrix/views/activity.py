@@ -115,6 +115,11 @@ class ActivityBaseView(APIView):
             )
 
         if manage:
+            if pentest.closed:
+                return None, Response(
+                    {'detail': 'Este teste está encerrado e não pode ser alterado.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             if not self._has_pentest_access(user, pentest):
                 return None, Response(
                     {'detail': 'Acesso negado.'},

@@ -145,18 +145,28 @@ def compute_pentest_stats(pentest):
         total = sum(sw * rw for sw, rw in scores_list)
         return round((total / total_max) * 5, 1)
 
+    def _score_color(s):
+        if s >= 4: return '#10b981'   # emerald
+        if s >= 3: return '#eab308'   # yellow
+        if s >= 2: return '#f97316'   # orange
+        return '#ef4444'              # red
+
     tool_heatmap_rows = []
     for tn in tool_heatmap.keys():
+        sc = _calc_score(tool_scores_data[tn])
         tool_heatmap_rows.append({
             'tool': tn,
             'by_status': tool_heatmap[tn],
-            'score': _calc_score(tool_scores_data[tn]),
+            'score': sc,
+            'score_color': _score_color(sc),
         })
     if siem_heatmap:
+        sc = _calc_score(siem_scores)
         tool_heatmap_rows.append({
             'tool': 'SIEM',
             'by_status': siem_heatmap,
-            'score': _calc_score(siem_scores),
+            'score': sc,
+            'score_color': _score_color(sc),
         })
 
     # Sort by score descending, then by name ascending
