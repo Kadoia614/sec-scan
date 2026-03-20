@@ -393,6 +393,9 @@ export default function Profile() {
                 <Key className="h-5 w-5 text-muted-foreground" />
                 <h2 className="text-lg font-semibold">Tokens Cadastrados</h2>
               </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Client ID: <code className="px-1.5 py-0.5 rounded bg-muted border border-border font-mono text-xs">{user?.user_id}</code>
+              </p>
             </CardHeader>
             <CardContent className="p-0">
               {tokensLoading ? (
