@@ -119,6 +119,7 @@ class PersonalAccessTokenListCreateView(APIView):
             access=access,
             expires_at=expires_at,
         )
+        pat.refresh_from_db()
 
         return Response({
             'id': str(pat.id),
