@@ -238,15 +238,20 @@ def generate_layout_thumbnails(template):
                 with open(pptx_path, 'wb') as f:
                     f.write(single_pptx)
 
+                # Use a unique UserInstallation dir to avoid LibreOffice lock issues
+                user_install_dir = os.path.join(tmpdir, 'lo_profile')
+                os.makedirs(user_install_dir, exist_ok=True)
+
                 # Convert to PNG via LibreOffice
                 result = subprocess.run(
                     [
                         lo_bin, '--headless', '--norestore',
+                        f'-env:UserInstallation=file://{user_install_dir}',
                         '--convert-to', 'png',
                         '--outdir', tmpdir,
                         pptx_path,
                     ],
-                    timeout=60,
+                    timeout=30,
                     capture_output=True,
                 )
 
