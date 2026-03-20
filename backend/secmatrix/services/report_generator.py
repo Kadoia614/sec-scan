@@ -1341,13 +1341,15 @@ def generate_pentest_report(report):
         ).write_pdf()
 
         # Save PDF to report
+        epoch = int(datetime.now().timestamp())
         filename = (
-            f'report_{company.name}_{pentest.name}_{report.version}'
+            f'report_{company.name}_{pentest.name}_{report.version}_{epoch}'
             .replace(' ', '_')
             .replace('/', '-')
             + '.pdf'
         )
-        report.file.save(filename, ContentFile(pdf_bytes), save=False)
+        filepath = f'{company.id}/{filename}'
+        report.file.save(filepath, ContentFile(pdf_bytes), save=False)
         report.status = 'completed'
         report.save()
 

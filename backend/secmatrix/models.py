@@ -42,6 +42,9 @@ from secmatrix.dbmodels.pentest_requirement import PentestRequirement
 from secmatrix.dbmodels.pentest_stats import PentestStats
 from secmatrix.dbmodels.chatgpt_settings import ChatGPTSettings
 from secmatrix.dbmodels.personal_access_token import PersonalAccessToken
+from secmatrix.dbmodels.pptx_template import PptxTemplate
+from secmatrix.dbmodels.pptx_slide_layout import PptxSlideLayout
+from secmatrix.dbmodels.pptx_placeholder_mapping import PptxPlaceholderMapping
 
 
 class UserManager(BaseUserManager):

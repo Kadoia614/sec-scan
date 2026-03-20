@@ -1,0 +1,55 @@
+from django.db import models
+
+from secmatrix.dbmodels.base import Base
+
+
+COMPONENT_TYPE_CHOICES = [
+    ('', '(Não mapeado)'),
+    ('cover', 'Capa'),
+    ('summary', 'Visão Geral'),
+    ('scope', 'Escopo'),
+    ('methodology', 'Metodologia'),
+    ('severity_chart', 'Gráfico de Severidade'),
+    ('attack_chain', 'Cadeia de Ataque'),
+    ('finding', 'Achado/Atividade'),
+    ('evidence', 'Evidência'),
+    ('retest_summary', 'Resumo do Reteste'),
+    ('retest_finding', 'Achado do Reteste'),
+    ('detection_summary', 'Resumo de Detecção'),
+    ('detection_chart', 'Gráfico de Detecção'),
+    ('observations', 'Observações'),
+    ('final_considerations', 'Considerações Finais'),
+    ('stakeholders', 'Partes Interessadas'),
+]
+
+
+class PptxSlideLayout(Base):
+    template = models.ForeignKey(
+        'secmatrix.PptxTemplate',
+        on_delete=models.CASCADE,
+        related_name='slide_layouts',
+    )
+    master_name = models.CharField(max_length=255)
+    master_index = models.IntegerField()
+    layout_name = models.CharField(max_length=255)
+    layout_index = models.IntegerField()
+    thumbnail = models.ImageField(
+        upload_to='pptx_thumbnails', blank=True, default='',
+    )
+    placeholder_count = models.IntegerField(default=0)
+    placeholders_json = models.JSONField(
+        default=list, blank=True,
+        help_text='Lista de placeholders: [{idx, name, type, left, top, width, height}]',
+    )
+    component_type = models.CharField(
+        max_length=30, choices=COMPONENT_TYPE_CHOICES,
+        blank=True, default='',
+    )
+
+    class Meta:
+        verbose_name = 'PPTX Slide Layout'
+        verbose_name_plural = 'PPTX Slide Layouts'
+        ordering = ['master_index', 'layout_index']
+
+    def __str__(self):
+        return f'{self.master_name} → {self.layout_name}'

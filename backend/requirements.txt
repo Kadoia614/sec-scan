@@ -24,3 +24,4 @@ dj-database-url
 weasyprint
 matplotlib
 markdown
+python-pptx

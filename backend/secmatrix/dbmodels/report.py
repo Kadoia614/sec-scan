@@ -19,6 +19,11 @@ class Report(Base):
         ('tlp_white', 'TLP:WHITE - Public'),
     ]
 
+    FORMAT_CHOICES = [
+        ('pdf', 'PDF'),
+        ('pptx', 'PPTX'),
+    ]
+
     pentest = models.ForeignKey(
         'secmatrix.Pentest',
         on_delete=models.CASCADE,
@@ -40,6 +45,15 @@ class Report(Base):
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
+        related_name='reports',
+    )
+    format = models.CharField(
+        max_length=10, choices=FORMAT_CHOICES, default='pdf',
+    )
+    pptx_template = models.ForeignKey(
+        'secmatrix.PptxTemplate',
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
         related_name='reports',
     )
     file = models.FileField(upload_to='reports', max_length=500, blank=True, default='')

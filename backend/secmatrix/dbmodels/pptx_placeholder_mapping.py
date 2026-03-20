@@ -1,0 +1,29 @@
+from django.db import models
+
+from secmatrix.dbmodels.base import Base
+
+
+class PptxPlaceholderMapping(Base):
+    slide_layout = models.ForeignKey(
+        'secmatrix.PptxSlideLayout',
+        on_delete=models.CASCADE,
+        related_name='placeholder_mappings',
+    )
+    placeholder_idx = models.IntegerField()
+    placeholder_name = models.CharField(max_length=255, blank=True, default='')
+    placeholder_type = models.CharField(
+        max_length=50, blank=True, default='',
+        help_text='Tipo do placeholder: TITLE, BODY, PICTURE, etc.',
+    )
+    data_field = models.CharField(
+        max_length=100, blank=True, default='',
+        help_text='Campo de dados mapeado para este placeholder',
+    )
+
+    class Meta:
+        verbose_name = 'PPTX Placeholder Mapping'
+        verbose_name_plural = 'PPTX Placeholder Mappings'
+        ordering = ['placeholder_idx']
+
+    def __str__(self):
+        return f'Placeholder {self.placeholder_idx} ({self.placeholder_name}) → {self.data_field}'

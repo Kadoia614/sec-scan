@@ -20,6 +20,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgobject-2.0-0 \
     libharfbuzz0b \
     fonts-liberation \
+    # LibreOffice for PPTX thumbnail generation
+    libreoffice-impress \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
