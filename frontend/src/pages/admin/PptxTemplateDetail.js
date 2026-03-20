@@ -92,7 +92,7 @@ export default function PptxTemplateDetail() {
     setError("");
     try {
       await api.post(`/api/pptx-templates/${id}/reparse/`);
-      await fetchData();
+      navigate("/admin/pptx-templates");
     } catch {
       setError("Erro ao re-processar template.");
     }
