@@ -183,7 +183,18 @@ def _build_single_slide_pptx(source_pptx_bytes, layout_index):
         del source_prs.slides._sldIdLst[0]
 
     # Add single slide with the target layout
-    source_prs.slides.add_slide(target_layout)
+    slide = source_prs.slides.add_slide(target_layout)
+
+    # Fill each placeholder with its name for visual identification
+    for ph in slide.placeholders:
+        try:
+            ph_name = ph.name or f'Placeholder {ph.placeholder_format.idx}'
+            ph_idx = ph.placeholder_format.idx
+            ph_type_int = ph.placeholder_format.type
+            ph_type = PLACEHOLDER_TYPE_MAP.get(ph_type_int, 'UNKNOWN')
+            ph.text = f'[{ph_idx}] {ph_name}\n({ph_type})'
+        except Exception:
+            pass
 
     output = BytesIO()
     source_prs.save(output)
