@@ -2,7 +2,7 @@ import datetime
 import os
 import sys
 import logging
-# import datetime
+import logging.handlers
 import inspect, traceback
 from pathlib import Path
 
@@ -25,7 +25,12 @@ class StrataLogger(object):
             handler = logging.StreamHandler(sys.stdout)
             handler.setLevel(logging.DEBUG)
         else:
-            handler = logging.handlers.SysLogHandler(address='/dev/log')
+            try:
+                handler = logging.handlers.SysLogHandler(address='/dev/log')
+            except (OSError, FileNotFoundError):
+                # Fallback to stderr if /dev/log is not available
+                handler = logging.StreamHandler(sys.stderr)
+                handler.setLevel(logging.DEBUG)
 
         self.logger.handlers.clear()
         self.logger.addHandler(handler)
