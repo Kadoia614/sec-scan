@@ -9,6 +9,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock,
+  RefreshCw,
 } from "lucide-react";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { useAuth } from "contexts/AuthContext";
@@ -111,6 +112,17 @@ export default function PptxTemplates() {
       );
     } finally {
       setUploading(false);
+    }
+  };
+
+  const handleReparse = async (templateId) => {
+    setError("");
+    try {
+      await api.post(`/api/pptx-templates/${templateId}/reparse/`);
+      setSuccess("Reprocessamento iniciado...");
+      await fetchTemplates();
+    } catch {
+      setError("Erro ao reprocessar template.");
     }
   };
 
@@ -335,6 +347,15 @@ export default function PptxTemplates() {
                 >
                   <Settings className="h-4 w-4" />
                   Configurar Layouts
+                </button>
+              )}
+              {(activeTemplate.parse_stage === "error" || (!activeTemplate.parse_process_alive && activeTemplate.parse_pid > 0)) && (
+                <button
+                  onClick={() => handleReparse(activeTemplate.id)}
+                  className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium bg-yellow-500 text-black hover:bg-yellow-400 transition-colors"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  Reprocessar
                 </button>
               )}
               <button
