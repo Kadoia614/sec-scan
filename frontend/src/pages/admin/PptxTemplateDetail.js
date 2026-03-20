@@ -9,6 +9,8 @@ import {
   AlertCircle,
   CheckCircle2,
   Image,
+  Check,
+  X,
 } from "lucide-react";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { useAuth } from "contexts/AuthContext";
@@ -22,7 +24,8 @@ export default function PptxTemplateDetail() {
   const [componentTypes, setComponentTypes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [activeComponent, setActiveComponent] = useState(null);
 
   const fetchData = useCallback(async () => {
     try {
@@ -68,23 +71,65 @@ export default function PptxTemplateDetail() {
     };
   }, [template?.parsed, id]);
 
+  // Auto-select first component on load
+  useEffect(() => {
+    if (componentTypes.length > 0 && !activeComponent) {
+      setActiveComponent(componentTypes[0].component_type);
+    }
+  }, [componentTypes, activeComponent]);
+
   if (!user?.is_admin) {
     return <Navigate to="/dashboard" replace />;
   }
 
-  const handleComponentTypeChange = async (layoutId, componentType) => {
-    setSaving((prev) => ({ ...prev, [layoutId]: true }));
+  const handleSelectLayout = async (layoutId) => {
+    setSaving(true);
+    setError("");
     try {
+      // Clear previous layout assignment for this component type
+      const layouts = template.slide_layouts || [];
+      const previousLayout = layouts.find(
+        (l) => l.component_type === activeComponent
+      );
+      if (previousLayout && previousLayout.id !== layoutId) {
+        await api.put(
+          `/api/pptx-templates/${id}/layouts/${previousLayout.id}/`,
+          { component_type: "" }
+        );
+      }
+      // Assign new layout
       await api.put(`/api/pptx-templates/${id}/layouts/${layoutId}/`, {
-        component_type: componentType,
+        component_type: activeComponent,
       });
-      // Refresh
       const res = await api.get(`/api/pptx-templates/${id}/`);
       setTemplate(res.data);
     } catch {
-      setError("Erro ao atualizar tipo de componente.");
+      setError("Erro ao atribuir layout.");
     } finally {
-      setSaving((prev) => ({ ...prev, [layoutId]: false }));
+      setSaving(false);
+    }
+  };
+
+  const handleClearLayout = async () => {
+    setSaving(true);
+    setError("");
+    try {
+      const layouts = template.slide_layouts || [];
+      const assigned = layouts.find(
+        (l) => l.component_type === activeComponent
+      );
+      if (assigned) {
+        await api.put(
+          `/api/pptx-templates/${id}/layouts/${assigned.id}/`,
+          { component_type: "" }
+        );
+        const res = await api.get(`/api/pptx-templates/${id}/`);
+        setTemplate(res.data);
+      }
+    } catch {
+      setError("Erro ao remover atribuição.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -114,15 +159,21 @@ export default function PptxTemplateDetail() {
     );
   }
 
-  // Group layouts by master
   const layouts = template.slide_layouts || [];
-  const masters = {};
-  for (const layout of layouts) {
-    if (!masters[layout.master_name]) {
-      masters[layout.master_name] = [];
-    }
-    masters[layout.master_name].push(layout);
-  }
+
+  // Build map: component_type -> assigned layout
+  const assignedMap = {};
+  layouts.forEach((l) => {
+    if (l.component_type) assignedMap[l.component_type] = l;
+  });
+
+  // Currently assigned layout for active component
+  const assignedLayout = activeComponent ? assignedMap[activeComponent] : null;
+
+  // Active component info
+  const activeComponentInfo = componentTypes.find(
+    (ct) => ct.component_type === activeComponent
+  );
 
   return (
     <div className="animate-fade-in">
@@ -139,7 +190,7 @@ export default function PptxTemplateDetail() {
             {template.name}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Configure o mapeamento de layouts para componentes do relatório.
+            Selecione um componente e atribua o layout desejado.
           </p>
         </div>
         <button
@@ -158,90 +209,7 @@ export default function PptxTemplateDetail() {
         </div>
       )}
 
-      {/* Masters & Layouts */}
-      {Object.entries(masters).map(([masterName, masterLayouts]) => (
-        <Card key={masterName} className="mb-6">
-          <CardHeader>
-            <div className="flex items-center gap-2">
-              <FileSliders className="h-4 w-4 text-muted-foreground" />
-              <h2 className="text-base font-semibold">{masterName}</h2>
-              <span className="text-xs text-muted-foreground">
-                ({masterLayouts.length} layouts)
-              </span>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {masterLayouts.map((layout) => (
-                <div
-                  key={layout.id}
-                  className="border border-border rounded-lg p-3 hover:bg-muted/30 transition-colors"
-                >
-                  {/* Thumbnail */}
-                  <div className="aspect-video bg-muted/50 rounded-md mb-3 flex items-center justify-center overflow-hidden">
-                    {layout.thumbnail_base64 ? (
-                      <img
-                        src={layout.thumbnail_base64}
-                        alt={layout.layout_name}
-                        className="w-full h-full object-contain"
-                      />
-                    ) : (
-                      <Image className="h-8 w-8 text-muted-foreground/30" />
-                    )}
-                  </div>
-
-                  {/* Layout Info */}
-                  <h3 className="text-sm font-medium mb-1 truncate">
-                    {layout.layout_name}
-                  </h3>
-                  <p className="text-xs text-muted-foreground mb-2">
-                    {layout.placeholder_count} placeholders
-                  </p>
-
-                  {/* Component Type Selector */}
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={layout.component_type || ""}
-                      onChange={(e) =>
-                        handleComponentTypeChange(layout.id, e.target.value)
-                      }
-                      disabled={saving[layout.id]}
-                      className="flex-1 rounded-md border border-input bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
-                    >
-                      <option value="">(Não mapeado)</option>
-                      {componentTypes.map((ct) => (
-                        <option key={ct.component_type} value={ct.component_type}>
-                          {ct.label}
-                        </option>
-                      ))}
-                    </select>
-                    {saving[layout.id] && (
-                      <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
-                    )}
-                  </div>
-
-                  {/* Configure Placeholders Button */}
-                  {layout.component_type && (
-                    <button
-                      onClick={() =>
-                        navigate(
-                          `/admin/pptx-templates/${id}/layouts/${layout.id}/mapping`
-                        )
-                      }
-                      className="mt-2 w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-input hover:bg-muted transition-colors"
-                    >
-                      <Settings className="h-3 w-3" />
-                      Configurar Placeholders
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      ))}
-
-      {layouts.length === 0 && (
+      {layouts.length === 0 ? (
         <Card>
           <CardContent className="py-12">
             <div className="text-center">
@@ -252,6 +220,205 @@ export default function PptxTemplateDetail() {
             </div>
           </CardContent>
         </Card>
+      ) : (
+        <div className="flex gap-6">
+          {/* Left sidebar — Component types */}
+          <div className="w-64 shrink-0">
+            <div className="sticky top-6 space-y-1">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-3 px-2">
+                Componentes do Relatório
+              </p>
+              {componentTypes.map((ct) => {
+                const isActive = activeComponent === ct.component_type;
+                const isAssigned = !!assignedMap[ct.component_type];
+
+                return (
+                  <button
+                    key={ct.component_type}
+                    onClick={() => setActiveComponent(ct.component_type)}
+                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs transition-colors ${
+                      isActive
+                        ? "bg-primary text-primary-foreground"
+                        : "hover:bg-muted text-foreground"
+                    }`}
+                  >
+                    <span className="truncate">{ct.label}</span>
+                    {isAssigned && (
+                      <CheckCircle2
+                        className={`h-3.5 w-3.5 shrink-0 ml-2 ${
+                          isActive ? "text-primary-foreground" : "text-emerald-500"
+                        }`}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+
+              {/* Summary */}
+              <div className="mt-4 pt-4 border-t border-border px-2">
+                <p className="text-[10px] text-muted-foreground">
+                  {Object.keys(assignedMap).length} de {componentTypes.length} configurados
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Right content — Layout selection */}
+          <div className="flex-1 min-w-0">
+            {activeComponentInfo && (
+              <>
+                {/* Active component header */}
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h2 className="text-lg font-semibold">
+                      {activeComponentInfo.label}
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      {assignedLayout
+                        ? `Layout atribuído: ${assignedLayout.layout_name}`
+                        : "Nenhum layout atribuído"}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {assignedLayout && (
+                      <>
+                        <button
+                          onClick={() =>
+                            navigate(
+                              `/admin/pptx-templates/${id}/layouts/${assignedLayout.id}/mapping`
+                            )
+                          }
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
+                        >
+                          <Settings className="h-3 w-3" />
+                          Placeholders
+                        </button>
+                        <button
+                          onClick={handleClearLayout}
+                          disabled={saving}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-destructive text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50"
+                        >
+                          <X className="h-3 w-3" />
+                          Remover
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Assigned layout preview */}
+                {assignedLayout && (
+                  <Card className="mb-6 border-emerald-500/30 bg-emerald-500/5">
+                    <CardContent className="py-4">
+                      <div className="flex items-center gap-4">
+                        <div className="w-48 shrink-0 aspect-video bg-muted/50 rounded-md overflow-hidden flex items-center justify-center">
+                          {assignedLayout.thumbnail_base64 ? (
+                            <img
+                              src={assignedLayout.thumbnail_base64}
+                              alt={assignedLayout.layout_name}
+                              className="w-full h-full object-contain"
+                            />
+                          ) : (
+                            <Image className="h-6 w-6 text-muted-foreground/30" />
+                          )}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2 mb-1">
+                            <Check className="h-4 w-4 text-emerald-500" />
+                            <span className="text-sm font-semibold">
+                              {assignedLayout.layout_name}
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {assignedLayout.master_name} — {assignedLayout.placeholder_count} placeholders
+                          </p>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Available layouts grid */}
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-3">
+                  {assignedLayout ? "Alterar para outro layout" : "Selecionar layout"}
+                </p>
+                <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                  {layouts.map((layout) => {
+                    const isSelected = assignedLayout?.id === layout.id;
+                    const isUsedByOther =
+                      layout.component_type &&
+                      layout.component_type !== activeComponent;
+                    const otherLabel = isUsedByOther
+                      ? componentTypes.find(
+                          (ct) => ct.component_type === layout.component_type
+                        )?.label
+                      : null;
+
+                    return (
+                      <button
+                        key={layout.id}
+                        onClick={() => {
+                          if (!isSelected && !isUsedByOther && !saving) {
+                            handleSelectLayout(layout.id);
+                          }
+                        }}
+                        disabled={saving || isUsedByOther}
+                        className={`text-left border rounded-lg p-3 transition-colors ${
+                          isSelected
+                            ? "border-emerald-500 bg-emerald-500/10"
+                            : isUsedByOther
+                              ? "border-border opacity-40 cursor-not-allowed"
+                              : "border-border hover:border-primary/50 hover:bg-muted/30 cursor-pointer"
+                        }`}
+                      >
+                        {/* Thumbnail */}
+                        <div className="aspect-video bg-muted/50 rounded-md mb-2 flex items-center justify-center overflow-hidden">
+                          {layout.thumbnail_base64 ? (
+                            <img
+                              src={layout.thumbnail_base64}
+                              alt={layout.layout_name}
+                              className="w-full h-full object-contain"
+                            />
+                          ) : (
+                            <Image className="h-6 w-6 text-muted-foreground/30" />
+                          )}
+                        </div>
+
+                        {/* Layout info */}
+                        <p className="text-xs font-medium truncate">
+                          {layout.layout_name}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground truncate">
+                          {layout.master_name} — {layout.placeholder_count} ph
+                        </p>
+
+                        {/* Status */}
+                        {isSelected && (
+                          <span className="flex items-center gap-1 mt-1.5 text-[10px] text-emerald-500 font-medium">
+                            <Check className="h-3 w-3" />
+                            Selecionado
+                          </span>
+                        )}
+                        {isUsedByOther && (
+                          <span className="mt-1.5 text-[10px] text-muted-foreground italic block truncate">
+                            Usado em: {otherLabel}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {saving && (
+                  <div className="flex items-center gap-2 mt-4 text-sm text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Salvando...
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
