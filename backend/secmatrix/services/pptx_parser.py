@@ -221,11 +221,16 @@ def generate_layout_thumbnails(template):
         parse_current_layout=0, parsed=False,
     )
 
+    total = len(layouts)
     for idx, layout in enumerate(layouts):
+        num = idx + 1
+        print(f'Thumbnail {num} de {total}: {layout.layout_name}...', flush=True)
+
         try:
             # Build a single-slide PPTX for this layout
             single_pptx = _build_single_slide_pptx(source_bytes, idx)
             if not single_pptx:
+                print(f'  ✗ Não foi possível criar PPTX para layout {idx}', flush=True)
                 logger.warning(
                     f'Could not build PPTX for layout index {idx} '
                     f'({layout.layout_name})'
@@ -242,23 +247,25 @@ def generate_layout_thumbnails(template):
                 user_install_dir = os.path.join(tmpdir, 'lo_profile')
                 os.makedirs(user_install_dir, exist_ok=True)
 
-                # Convert to PNG via LibreOffice
+                # Convert to PNG via LibreOffice (one at a time)
+                cmd = (
+                    f'{lo_bin} --headless --norestore '
+                    f'-env:UserInstallation=file://{user_install_dir} '
+                    f'--convert-to png --outdir {tmpdir} {pptx_path}'
+                )
                 result = subprocess.run(
-                    [
-                        lo_bin, '--headless', '--norestore',
-                        f'-env:UserInstallation=file://{user_install_dir}',
-                        '--convert-to', 'png',
-                        '--outdir', tmpdir,
-                        pptx_path,
-                    ],
+                    cmd,
+                    shell=True,
                     timeout=30,
                     capture_output=True,
                 )
 
                 if result.returncode != 0:
+                    stderr = result.stderr.decode().strip()
+                    print(f'  ✗ LibreOffice falhou: {stderr}', flush=True)
                     logger.warning(
                         f'LibreOffice conversion failed for layout '
-                        f'{layout.layout_name}: {result.stderr.decode()}'
+                        f'{layout.layout_name}: {stderr}'
                     )
                     continue
 
@@ -267,6 +274,7 @@ def generate_layout_thumbnails(template):
                     f for f in os.listdir(tmpdir) if f.endswith('.png')
                 ]
                 if not png_files:
+                    print(f'  ✗ Nenhum PNG gerado', flush=True)
                     logger.warning(
                         f'No PNG generated for layout {layout.layout_name}'
                     )
@@ -281,20 +289,24 @@ def generate_layout_thumbnails(template):
                     filename, ContentFile(png_data), save=True,
                 )
                 generated += 1
+                print(f'  ✓ OK', flush=True)
 
         except subprocess.TimeoutExpired:
+            print(f'  ✗ Timeout (30s)', flush=True)
             logger.warning(
                 f'LibreOffice timed out for layout {layout.layout_name}'
             )
         except Exception as e:
+            print(f'  ✗ Erro: {e}', flush=True)
             logger.warning(
                 f'Failed to generate thumbnail for layout '
                 f'{layout.layout_name}: {e}'
             )
         finally:
-            _save_progress(template, parse_current_layout=idx + 1)
+            _save_progress(template, parse_current_layout=num)
 
+    print(f'\nThumbnails gerados: {generated}/{total}', flush=True)
     logger.info(
-        f'Generated {generated}/{len(layouts)} thumbnails '
+        f'Generated {generated}/{total} thumbnails '
         f'for template {template.id}'
     )
