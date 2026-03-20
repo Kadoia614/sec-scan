@@ -22,6 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-liberation \
     # LibreOffice for PPTX thumbnail generation
     libreoffice-impress \
+    libreoffice-draw \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .

@@ -1,8 +1,13 @@
 """Parse PPTX template files and extract slide layouts + placeholders."""
+import copy
 import logging
 import os
+import shutil
 import subprocess
 import tempfile
+import zipfile
+from io import BytesIO
+from lxml import etree
 
 from pptx import Presentation
 from pptx.util import Emu
@@ -105,13 +110,65 @@ def parse_pptx_template(template):
     return template
 
 
-def generate_layout_thumbnails(template):
-    """Generate PNG thumbnails for each slide layout using LibreOffice.
+def _find_libreoffice():
+    """Find the LibreOffice binary path."""
+    for candidate in ['libreoffice', 'soffice', '/usr/bin/libreoffice',
+                       '/usr/bin/soffice', '/opt/libreoffice/program/soffice']:
+        if shutil.which(candidate):
+            return candidate
+    return None
 
-    Uses LibreOffice headless to convert the PPTX to images, then maps
-    each image to the corresponding slide layout.
+
+def _build_single_slide_pptx(source_pptx_bytes, layout_index):
+    """Build a PPTX with a single slide using the given layout index.
+
+    Manipulates the PPTX XML directly to create a presentation with
+    exactly one slide based on the specified layout from the source.
+    """
+    source_prs = Presentation(BytesIO(source_pptx_bytes))
+
+    # Flatten all layouts across masters in order
+    all_layouts = []
+    for master in source_prs.slide_masters:
+        for layout in master.slide_layouts:
+            all_layouts.append(layout)
+
+    if layout_index >= len(all_layouts):
+        return None
+
+    target_layout = all_layouts[layout_index]
+
+    # Remove all existing slides from the source presentation
+    # and add a single slide with the target layout
+    while len(source_prs.slides) > 0:
+        rId = source_prs.slides._sldIdLst[0].rId
+        source_prs.part.drop_rel(rId)
+        del source_prs.slides._sldIdLst[0]
+
+    # Add single slide with the target layout
+    source_prs.slides.add_slide(target_layout)
+
+    output = BytesIO()
+    source_prs.save(output)
+    return output.getvalue()
+
+
+def generate_layout_thumbnails(template):
+    """Generate PNG thumbnails for each slide layout.
+
+    Strategy: for each layout, create a single-slide PPTX using that layout,
+    convert it to PNG via LibreOffice headless, and save the result.
+    This ensures each layout gets its own accurate thumbnail.
     """
     from secmatrix.models import PptxSlideLayout
+
+    lo_bin = _find_libreoffice()
+    if not lo_bin:
+        logger.warning(
+            'LibreOffice not found — skipping thumbnail generation. '
+            'Install libreoffice-impress for thumbnail support.'
+        )
+        return
 
     layouts = list(
         PptxSlideLayout.objects.filter(template=template, enabled=True)
@@ -122,64 +179,80 @@ def generate_layout_thumbnails(template):
         logger.warning(f'No layouts found for template {template.id}')
         return
 
-    # Create a temporary PPTX with one slide per layout
+    # Read the source PPTX bytes once
     template.file.open('rb')
-    source_prs = Presentation(template.file)
+    source_bytes = template.file.read()
     template.file.close()
 
-    # Build a new presentation with one slide per layout for thumbnails
-    temp_prs = Presentation()
-    temp_prs.slide_width = source_prs.slide_width
-    temp_prs.slide_height = source_prs.slide_height
+    generated = 0
 
-    layout_order = []
-    for master in source_prs.slide_masters:
-        for layout in master.slide_layouts:
-            temp_prs.slides.add_slide(layout)
-            layout_order.append(layout.name)
-
-    with tempfile.TemporaryDirectory() as tmpdir:
-        # Save temp PPTX
-        temp_pptx_path = os.path.join(tmpdir, 'layouts.pptx')
-        temp_prs.save(temp_pptx_path)
-
-        # Convert to PNG using LibreOffice
+    for idx, layout in enumerate(layouts):
         try:
-            subprocess.run(
-                [
-                    'libreoffice', '--headless', '--convert-to', 'png',
-                    '--outdir', tmpdir, temp_pptx_path,
-                ],
-                check=True, timeout=120,
-                capture_output=True,
-            )
-        except FileNotFoundError:
-            logger.warning(
-                'LibreOffice not found — skipping thumbnail generation. '
-                'Install libreoffice-impress for thumbnail support.'
-            )
-            return
-        except subprocess.CalledProcessError as e:
-            logger.error(f'LibreOffice conversion failed: {e.stderr.decode()}')
-            return
+            # Build a single-slide PPTX for this layout
+            single_pptx = _build_single_slide_pptx(source_bytes, idx)
+            if not single_pptx:
+                logger.warning(
+                    f'Could not build PPTX for layout index {idx} '
+                    f'({layout.layout_name})'
+                )
+                continue
 
-        # LibreOffice generates either a single PNG (1 slide) or numbered PNGs
-        # For multi-slide: layouts-1.png, layouts-2.png, etc.
-        # For single slide: layouts.png
-        png_files = sorted([
-            f for f in os.listdir(tmpdir)
-            if f.endswith('.png')
-        ])
+            with tempfile.TemporaryDirectory() as tmpdir:
+                # Save single-slide PPTX
+                pptx_path = os.path.join(tmpdir, 'slide.pptx')
+                with open(pptx_path, 'wb') as f:
+                    f.write(single_pptx)
 
-        # Map PNGs to layouts
-        for idx, layout in enumerate(layouts):
-            if idx < len(png_files):
-                png_path = os.path.join(tmpdir, png_files[idx])
+                # Convert to PNG via LibreOffice
+                result = subprocess.run(
+                    [
+                        lo_bin, '--headless', '--norestore',
+                        '--convert-to', 'png',
+                        '--outdir', tmpdir,
+                        pptx_path,
+                    ],
+                    timeout=60,
+                    capture_output=True,
+                )
+
+                if result.returncode != 0:
+                    logger.warning(
+                        f'LibreOffice conversion failed for layout '
+                        f'{layout.layout_name}: {result.stderr.decode()}'
+                    )
+                    continue
+
+                # Find the generated PNG
+                png_files = [
+                    f for f in os.listdir(tmpdir) if f.endswith('.png')
+                ]
+                if not png_files:
+                    logger.warning(
+                        f'No PNG generated for layout {layout.layout_name}'
+                    )
+                    continue
+
+                png_path = os.path.join(tmpdir, png_files[0])
                 with open(png_path, 'rb') as f:
                     png_data = f.read()
+
                 filename = f'layout_{template.id}_{layout.id}.png'
-                layout.thumbnail.save(filename, ContentFile(png_data), save=True)
+                layout.thumbnail.save(
+                    filename, ContentFile(png_data), save=True,
+                )
+                generated += 1
+
+        except subprocess.TimeoutExpired:
+            logger.warning(
+                f'LibreOffice timed out for layout {layout.layout_name}'
+            )
+        except Exception as e:
+            logger.warning(
+                f'Failed to generate thumbnail for layout '
+                f'{layout.layout_name}: {e}'
+            )
 
     logger.info(
-        f'Generated {len(png_files)} thumbnails for template {template.id}'
+        f'Generated {generated}/{len(layouts)} thumbnails '
+        f'for template {template.id}'
     )
