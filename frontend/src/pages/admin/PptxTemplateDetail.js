@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useParams, useNavigate, Navigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -455,9 +456,9 @@ export default function PptxTemplateDetail() {
         </div>
       )}
 
-      {/* Placeholder Mapping Modal */}
-      {phModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+      {/* Placeholder Mapping Modal — rendered via portal to escape overflow containers */}
+      {phModal && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60">
           <div className="bg-background border border-border rounded-xl shadow-xl w-full max-w-3xl mx-4 max-h-[85vh] flex flex-col animate-fade-in">
             {/* Modal header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-border">
@@ -571,7 +572,8 @@ export default function PptxTemplateDetail() {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
