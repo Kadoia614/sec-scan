@@ -410,7 +410,11 @@ def _parse_template_background(template_id):
     uWSGI worker recycling and browser refreshes.
     """
     manage_py = os.path.join(django_settings.BASE_DIR, 'manage.py')
+    # sys.executable may point to uWSGI instead of Python; find the real python
     python = sys.executable
+    if not python or 'uwsgi' in python.lower():
+        import shutil
+        python = shutil.which('python3') or shutil.which('python') or 'python3'
 
     # Log output to DATA_DIR/pptx_parse.log
     log_dir = str(getattr(django_settings, 'DATA_DIR', django_settings.BASE_DIR))
