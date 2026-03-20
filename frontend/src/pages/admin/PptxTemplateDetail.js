@@ -11,6 +11,7 @@ import {
   Image,
   Check,
   X,
+  Save,
 } from "lucide-react";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { useAuth } from "contexts/AuthContext";
@@ -26,6 +27,14 @@ export default function PptxTemplateDetail() {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [activeComponent, setActiveComponent] = useState(null);
+
+  // Placeholder mapping modal state
+  const [phModal, setPhModal] = useState(null); // { componentType, label, layout }
+  const [phMappings, setPhMappings] = useState([]);
+  const [phFields, setPhFields] = useState([]);
+  const [phLoading, setPhLoading] = useState(false);
+  const [phSaving, setPhSaving] = useState(false);
+  const [phSuccess, setPhSuccess] = useState("");
 
   const fetchData = useCallback(async () => {
     try {
@@ -122,6 +131,54 @@ export default function PptxTemplateDetail() {
       navigate("/admin/pptx-templates");
     } catch {
       setError("Erro ao re-processar template.");
+    }
+  };
+
+  const openPlaceholderModal = async (compType) => {
+    const ct = componentTypes.find((c) => c.component_type === compType);
+    const layouts = template.slide_layouts || [];
+    const cm = (template.component_mappings || []).find(
+      (m) => m.component_type === compType
+    );
+    const layout = cm ? layouts.find((l) => l.id === cm.slide_layout) : null;
+
+    setPhModal({ componentType: compType, label: ct?.label || compType, layout });
+    setPhFields(ct?.available_data_fields || []);
+    setPhLoading(true);
+    setPhSuccess("");
+
+    try {
+      const res = await api.get(
+        `/api/pptx-templates/${id}/component-mappings/${compType}/placeholders/`
+      );
+      setPhMappings(res.data.map((m) => ({ ...m })));
+    } catch {
+      setPhMappings([]);
+    } finally {
+      setPhLoading(false);
+    }
+  };
+
+  const handlePhFieldChange = (mappingId, dataField) => {
+    setPhMappings((prev) =>
+      prev.map((m) => (m.id === mappingId ? { ...m, data_field: dataField } : m))
+    );
+  };
+
+  const handlePhSave = async () => {
+    setPhSaving(true);
+    setPhSuccess("");
+    try {
+      const res = await api.put(
+        `/api/pptx-templates/${id}/component-mappings/${phModal.componentType}/placeholders/`,
+        { mappings: phMappings.map((m) => ({ id: m.id, data_field: m.data_field || "" })) }
+      );
+      setPhMappings(res.data.map((m) => ({ ...m })));
+      setPhSuccess("Mapeamentos salvos com sucesso.");
+    } catch {
+      setError("Erro ao salvar mapeamentos.");
+    } finally {
+      setPhSaving(false);
     }
   };
 
@@ -269,11 +326,7 @@ export default function PptxTemplateDetail() {
                     {assignedLayout && (
                       <>
                         <button
-                          onClick={() =>
-                            navigate(
-                              `/admin/pptx-templates/${id}/component/${activeComponent}/mapping`
-                            )
-                          }
+                          onClick={() => openPlaceholderModal(activeComponent)}
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
                         >
                           <Settings className="h-3 w-3" />
@@ -398,6 +451,125 @@ export default function PptxTemplateDetail() {
                 )}
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Placeholder Mapping Modal */}
+      {phModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+          <div className="bg-background border border-border rounded-xl shadow-xl w-full max-w-3xl mx-4 max-h-[85vh] flex flex-col animate-fade-in">
+            {/* Modal header */}
+            <div className="flex items-center justify-between px-6 py-4 border-b border-border">
+              <div>
+                <h2 className="text-lg font-semibold">Mapeamento de Placeholders</h2>
+                <p className="text-xs text-muted-foreground">
+                  {phModal.layout ? `${phModal.layout.master_name} → ${phModal.layout.layout_name}` : ""}
+                  <span className="ml-2 px-2 py-0.5 rounded bg-primary/10 text-primary text-xs font-medium">
+                    {phModal.label}
+                  </span>
+                </p>
+              </div>
+              <button
+                onClick={() => setPhModal(null)}
+                className="p-1.5 rounded-md hover:bg-muted transition-colors"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Modal body */}
+            <div className="flex-1 overflow-y-auto px-6 py-4">
+              {phLoading ? (
+                <div className="flex justify-center py-8">
+                  <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                </div>
+              ) : phMappings.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-8">
+                  Nenhum placeholder encontrado.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {/* Thumbnail */}
+                  {phModal.layout?.thumbnail_base64 && (
+                    <div className="lg:col-span-2 mb-2">
+                      <div className="aspect-video max-w-md mx-auto bg-muted/50 rounded-md overflow-hidden flex items-center justify-center">
+                        <img
+                          src={phModal.layout.thumbnail_base64}
+                          alt={phModal.layout.layout_name}
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Placeholder mappings */}
+                  {phMappings.map((mapping) => (
+                    <div
+                      key={mapping.id}
+                      className="flex items-center gap-3 p-3 rounded-md border border-border"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium truncate">
+                          {mapping.placeholder_name || `Placeholder ${mapping.placeholder_idx}`}
+                        </div>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <span className="text-xs text-muted-foreground">
+                            IDX: {mapping.placeholder_idx}
+                          </span>
+                          <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                            {mapping.placeholder_type}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="w-44 shrink-0">
+                        <select
+                          value={mapping.data_field || ""}
+                          onChange={(e) => handlePhFieldChange(mapping.id, e.target.value)}
+                          className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
+                        >
+                          <option value="">(Não mapeado)</option>
+                          {phFields.map((field) => (
+                            <option key={field} value={field}>
+                              {field}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {phSuccess && (
+                <div className="mt-4 p-3 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-sm flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
+                  {phSuccess}
+                </div>
+              )}
+            </div>
+
+            {/* Modal footer */}
+            <div className="flex justify-end gap-3 px-6 py-4 border-t border-border">
+              <button
+                onClick={() => setPhModal(null)}
+                className="px-4 py-2 rounded-md text-sm font-medium border border-input hover:bg-muted transition-colors"
+              >
+                Fechar
+              </button>
+              <button
+                onClick={handlePhSave}
+                disabled={phSaving || phMappings.length === 0}
+                className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 transition-colors disabled:opacity-50"
+              >
+                {phSaving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Save className="h-4 w-4" />
+                )}
+                {phSaving ? "Salvando..." : "Salvar"}
+              </button>
+            </div>
           </div>
         </div>
       )}
