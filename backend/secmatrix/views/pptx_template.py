@@ -411,26 +411,35 @@ def _parse_template_background(template_id):
     """
     manage_py = os.path.join(django_settings.BASE_DIR, 'manage.py')
     python = sys.executable
-    cmd = f'{python} {manage_py} parse_pptx_template {template_id}'
 
     # Log output to DATA_DIR/pptx_parse.log
     log_dir = str(getattr(django_settings, 'DATA_DIR', django_settings.BASE_DIR))
     os.makedirs(log_dir, exist_ok=True)
     log_file = os.path.join(log_dir, 'pptx_parse.log')
 
+    # Ensure proper PATH for LibreOffice and other tools
+    env = os.environ.copy()
+    env['PATH'] = (
+        '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:'
+        f"/bin:/usr/games:/usr/local/games:/snap/bin:{env.get('PATH', '')}"
+    )
+
     try:
         fout = open(log_file, 'a')
     except Exception:
-        fout = subprocess.DEVNULL
+        fout = None
 
     try:
-        logger.info(f'Launching background parse: {cmd}')
+        args = [python, manage_py, 'parse_pptx_template', str(template_id)]
+        logger.info(f'Launching background parse: {" ".join(args)}')
         proc = subprocess.Popen(
-            cmd,
-            shell=True,
-            stdout=fout if fout != subprocess.DEVNULL else subprocess.DEVNULL,
-            stderr=fout if fout != subprocess.DEVNULL else subprocess.DEVNULL,
+            args,
+            env=env,
+            stdout=fout if fout else subprocess.DEVNULL,
+            stderr=fout if fout else subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL,
             start_new_session=True,
+            close_fds=True,
         )
         # Save PID for monitoring
         try:
