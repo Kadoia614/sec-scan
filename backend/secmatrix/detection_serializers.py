@@ -124,6 +124,7 @@ class DetectionLogListSerializer(serializers.ModelSerializer):
     activity_name = serializers.CharField(source='activity.name', read_only=True, default=None)
     evidence_count = serializers.SerializerMethodField()
     response_count = serializers.SerializerMethodField()
+    earliest_response_started_at = serializers.SerializerMethodField()
     refuted_by_name = serializers.SerializerMethodField()
     refuted_by_email = serializers.EmailField(source='refuted_by.email', read_only=True, default=None)
     tools = DetectionToolSerializer(many=True, read_only=True)
@@ -145,7 +146,7 @@ class DetectionLogListSerializer(serializers.ModelSerializer):
             'observations',
             'refuted', 'refuted_by', 'refuted_by_name', 'refuted_by_email',
             'refuted_at', 'refutation_reason',
-            'evidence_count', 'response_count',
+            'evidence_count', 'response_count', 'earliest_response_started_at',
             'created', 'updated',
         ]
         read_only_fields = ['id', 'created', 'updated']
@@ -165,6 +166,10 @@ class DetectionLogListSerializer(serializers.ModelSerializer):
 
     def get_response_count(self, obj):
         return obj.responses.filter(enabled=True).count()
+
+    def get_earliest_response_started_at(self, obj):
+        resp = obj.responses.filter(enabled=True).order_by('response_started_at').first()
+        return resp.response_started_at if resp else None
 
 
 class DetectionLogDetailSerializer(serializers.ModelSerializer):
