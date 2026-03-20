@@ -31,6 +31,8 @@ export default function PptxTemplates() {
     description: "",
     file: null,
   });
+  const [updatingFile, setUpdatingFile] = useState(false);
+  const fileInputRef = React.useRef(null);
 
   const fetchTemplates = useCallback(async () => {
     try {
@@ -123,6 +125,29 @@ export default function PptxTemplates() {
       await fetchTemplates();
     } catch {
       setError("Erro ao reprocessar template.");
+    }
+  };
+
+  const handleUpdateFile = async (templateId, file) => {
+    if (!file) return;
+    setUpdatingFile(true);
+    setError("");
+    setSuccess("");
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      await api.post(`/api/pptx-templates/${templateId}/upload-file/`, formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      setSuccess("Arquivo atualizado! Reprocessando layouts...");
+      await fetchTemplates();
+    } catch (err) {
+      setError(
+        err.response?.data?.detail || "Erro ao atualizar arquivo do template."
+      );
+    } finally {
+      setUpdatingFile(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
@@ -337,7 +362,7 @@ export default function PptxTemplates() {
               </div>
             )}
 
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
               {activeTemplate.parsed && (
                 <button
                   onClick={() =>
@@ -349,6 +374,29 @@ export default function PptxTemplates() {
                   Configurar Layouts
                 </button>
               )}
+              {/* Update file */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pptx"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files[0];
+                  if (file) handleUpdateFile(activeTemplate.id, file);
+                }}
+              />
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                disabled={updatingFile}
+                className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium border border-input hover:bg-muted transition-colors disabled:opacity-50"
+              >
+                {updatingFile ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Upload className="h-4 w-4" />
+                )}
+                {updatingFile ? "Enviando..." : "Atualizar Arquivo"}
+              </button>
               {(activeTemplate.parse_stage === "error" || (!activeTemplate.parse_process_alive && activeTemplate.parse_pid > 0)) && (
                 <button
                   onClick={() => handleReparse(activeTemplate.id)}

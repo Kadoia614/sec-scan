@@ -4,6 +4,7 @@ import subprocess
 import sys
 
 from rest_framework import serializers, status
+from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -159,6 +160,61 @@ class PptxTemplateDetailView(APIView):
         template.enabled = False
         template.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PptxTemplateUploadFileView(APIView):
+    """Replace the PPTX file on an existing template and re-parse."""
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    @extend_schema(
+        summary='Enviar novo arquivo PPTX para template existente',
+        request=inline_serializer(
+            name='PptxTemplateFileUploadRequest',
+            fields={'file': serializers.FileField()},
+        ),
+        responses={200: PptxTemplateDetailSerializer},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def post(self, request, pk):
+        """Upload a new PPTX file to replace the existing one, then re-parse."""
+        try:
+            template = PptxTemplate.objects.get(pk=pk, enabled=True)
+        except PptxTemplate.DoesNotExist:
+            return Response(
+                {'detail': 'Template não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        new_file = request.FILES.get('file')
+        if not new_file:
+            return Response(
+                {'detail': 'Arquivo PPTX é obrigatório.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not new_file.name.lower().endswith('.pptx'):
+            return Response(
+                {'detail': 'O arquivo deve ser um PPTX válido (.pptx).'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Replace file
+        template.file = new_file
+        template.parsed = False
+        template.parse_stage = ''
+        template.parse_total_layouts = 0
+        template.parse_current_layout = 0
+        template.parse_pid = 0
+        template.parse_error = ''
+        template.save()
+
+        # Re-parse in background
+        _parse_template_background(template.id)
+
+        return Response(
+            PptxTemplateDetailSerializer(template, context={'request': request}).data,
+        )
 
 
 class PptxTemplateReparseView(APIView):
