@@ -65,8 +65,13 @@ class ReportListCreateView(PentestBaseView):
     )
     @require_scope(required_scope='auth')
     def post(self, request, pk):
-        """Generate a new report for a pentest."""
-        pentest, error = self.get_pentest(pk, request.user, manage=True)
+        """Generate a new report for a pentest.
+
+        System admins can generate reports even for closed pentests.
+        """
+        # Admins can generate reports on closed pentests
+        manage = not request.user.is_admin
+        pentest, error = self.get_pentest(pk, request.user, manage=manage)
         if error:
             return error
 
