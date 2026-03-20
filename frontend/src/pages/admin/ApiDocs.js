@@ -160,10 +160,38 @@ export default function ApiDocs() {
         }
         .dark .swagger-container .swagger-ui .opblock-body pre,
         .dark .swagger-container .swagger-ui .opblock-body .highlight-code,
-        .dark .swagger-container .swagger-ui .opblock-body pre.microlight {
+        .dark .swagger-container .swagger-ui .opblock-body pre.microlight,
+        .dark .swagger-container .swagger-ui .highlight-code > .microlight,
+        .dark .swagger-container .swagger-ui pre.microlight,
+        .dark .swagger-container .swagger-ui .renderedMarkdown code,
+        .dark .swagger-container .swagger-ui .body-param textarea,
+        .dark .swagger-container .swagger-ui .response-col_description__inner div.highlight-code,
+        .dark .swagger-container .swagger-ui .response-col_description__inner pre,
+        .dark .swagger-container .swagger-ui .request-body-column pre,
+        .dark .swagger-container .swagger-ui .example-value-render pre {
           background: #141b2a !important;
           color: #cbd5e1 !important;
-          border-radius: 4px;
+          border-radius: 4px !important;
+          border: 1px solid #1e293b !important;
+        }
+        /* Example Value / Schema tabs text */
+        .dark .swagger-container .swagger-ui .tab-header .tab-item button,
+        .dark .swagger-container .swagger-ui .opblock-body .tab-header .tab-item button {
+          color: #64748b !important;
+        }
+        .dark .swagger-container .swagger-ui .tab-header .tab-item.active button {
+          color: #e2e8f0 !important;
+        }
+        /* JSON syntax colors inside code blocks */
+        .dark .swagger-container .swagger-ui .microlight .headerline,
+        .dark .swagger-container .swagger-ui .microlight span {
+          color: #cbd5e1 !important;
+        }
+        .dark .swagger-container .swagger-ui .microlight .string {
+          color: #86efac !important;
+        }
+        .dark .swagger-container .swagger-ui .microlight .number {
+          color: #93c5fd !important;
         }
         .dark .swagger-container .swagger-ui table thead tr th,
         .dark .swagger-container .swagger-ui table thead tr td,
@@ -290,13 +318,18 @@ export default function ApiDocs() {
           color: #e2e8f0 !important;
           border-color: #64748b !important;
         }
-        /* Response body / example */
+        /* Response body / example — catch all code blocks */
         .dark .swagger-container .swagger-ui .microlight,
         .dark .swagger-container .swagger-ui .example,
-        .dark .swagger-container .swagger-ui .example.microlight {
+        .dark .swagger-container .swagger-ui .example.microlight,
+        .dark .swagger-container .swagger-ui pre[class*="microlight"],
+        .dark .swagger-container .swagger-ui .highlight-code pre,
+        .dark .swagger-container .swagger-ui .body-param__text,
+        .dark .swagger-container .swagger-ui textarea.body-param__text {
           background: #141b2a !important;
           color: #cbd5e1 !important;
-          border-color: #1e293b !important;
+          border: 1px solid #1e293b !important;
+          border-radius: 4px !important;
         }
         /* Content type selects */
         .dark .swagger-container .swagger-ui .response-control-media-type__accept-message {
