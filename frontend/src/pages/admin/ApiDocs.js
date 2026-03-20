@@ -175,6 +175,12 @@ export default function ApiDocs() {
           border: 1px solid #444 !important;
         }
         /* Example Value / Schema tabs text */
+        .dark .swagger-container .swagger-ui .tab li {
+          color: #64748b !important;
+        }
+        .dark .swagger-container .swagger-ui .tab li.active {
+          color: #e2e8f0 !important;
+        }
         .dark .swagger-container .swagger-ui .tab-header .tab-item button,
         .dark .swagger-container .swagger-ui .opblock-body .tab-header .tab-item button {
           color: #64748b !important;
