@@ -156,6 +156,52 @@ def _find_libreoffice():
     return None
 
 
+def _create_placeholder_image(label, width=400, height=300):
+    """Create a simple PNG placeholder image with a label text."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except ImportError:
+        return None
+
+    width = max(width, 100)
+    height = max(height, 80)
+    img = Image.new('RGB', (width, height), color=(45, 45, 55))
+    draw = ImageDraw.Draw(img)
+
+    # Draw border
+    draw.rectangle(
+        [(2, 2), (width - 3, height - 3)],
+        outline=(100, 100, 120), width=2,
+    )
+
+    # Draw diagonal cross
+    draw.line([(2, 2), (width - 3, height - 3)], fill=(70, 70, 85), width=1)
+    draw.line([(width - 3, 2), (2, height - 3)], fill=(70, 70, 85), width=1)
+
+    # Draw text
+    try:
+        font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 14)
+    except Exception:
+        font = ImageFont.load_default()
+
+    bbox = draw.textbbox((0, 0), label, font=font)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    x = (width - tw) // 2
+    y = (height - th) // 2
+
+    # Background for text
+    draw.rectangle(
+        [(x - 6, y - 4), (x + tw + 6, y + th + 4)],
+        fill=(30, 30, 40),
+    )
+    draw.text((x, y), label, fill=(180, 180, 200), font=font)
+
+    buf = BytesIO()
+    img.save(buf, format='PNG')
+    buf.seek(0)
+    return buf
+
+
 def _build_single_slide_pptx(source_pptx_bytes, layout_index):
     """Build a PPTX with a single slide using the given layout index.
 
@@ -192,7 +238,18 @@ def _build_single_slide_pptx(source_pptx_bytes, layout_index):
             ph_idx = ph.placeholder_format.idx
             ph_type_int = ph.placeholder_format.type
             ph_type = PLACEHOLDER_TYPE_MAP.get(ph_type_int, 'UNKNOWN')
-            ph.text = f'[{ph_idx}] {ph_name}\n({ph_type})'
+
+            # For picture placeholders, insert a generated placeholder image
+            if ph_type == 'PICTURE':
+                img_stream = _create_placeholder_image(
+                    f'[{ph_idx}] {ph_name}',
+                    int(ph.width / 914400 * 72) if ph.width else 400,
+                    int(ph.height / 914400 * 72) if ph.height else 300,
+                )
+                if img_stream:
+                    ph.insert_picture(img_stream)
+            else:
+                ph.text = f'[{ph_idx}] {ph_name}\n({ph_type})'
         except Exception:
             pass
 
