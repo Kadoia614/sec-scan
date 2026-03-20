@@ -164,9 +164,9 @@ export default function PptxLayoutMapping() {
           </CardHeader>
           <CardContent>
             <div className="aspect-video bg-muted/50 rounded-md flex items-center justify-center overflow-hidden">
-              {layout.thumbnail_url ? (
+              {layout.thumbnail_base64 ? (
                 <img
-                  src={layout.thumbnail_url}
+                  src={layout.thumbnail_base64}
                   alt={layout.layout_name}
                   className="w-full h-full object-contain"
                 />

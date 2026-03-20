@@ -1,5 +1,8 @@
+import base64
+import mimetypes
 import os
 
+from django.core.files.storage import default_storage
 from rest_framework import serializers
 
 from secmatrix.models import PptxTemplate, PptxSlideLayout, PptxPlaceholderMapping
@@ -28,48 +31,54 @@ class PptxPlaceholderMappingSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'placeholder_idx', 'placeholder_name', 'placeholder_type']
 
 
+def _thumbnail_to_base64(thumbnail_field):
+    """Convert a thumbnail ImageField to a data URI base64 string."""
+    if not thumbnail_field:
+        return None
+    try:
+        mime, _ = mimetypes.guess_type(thumbnail_field.name or 'thumb.png')
+        if not mime:
+            mime = 'image/png'
+        with default_storage.open(thumbnail_field.name, 'rb') as f:
+            content = f.read()
+        b64 = base64.b64encode(content).decode('ascii')
+        return f'data:{mime};base64,{b64}'
+    except Exception:
+        return None
+
+
 class PptxSlideLayoutSerializer(serializers.ModelSerializer):
     placeholder_mappings = PptxPlaceholderMappingSerializer(many=True, read_only=True)
-    thumbnail_url = serializers.SerializerMethodField()
+    thumbnail_base64 = serializers.SerializerMethodField()
 
     class Meta:
         model = PptxSlideLayout
         fields = [
             'id', 'master_name', 'master_index', 'layout_name', 'layout_index',
-            'thumbnail_url', 'placeholder_count', 'placeholders_json',
+            'thumbnail_base64', 'placeholder_count', 'placeholders_json',
             'component_type', 'placeholder_mappings',
         ]
         read_only_fields = [
             'id', 'master_name', 'master_index', 'layout_name', 'layout_index',
-            'thumbnail_url', 'placeholder_count', 'placeholders_json',
+            'thumbnail_base64', 'placeholder_count', 'placeholders_json',
         ]
 
-    def get_thumbnail_url(self, obj):
-        if obj.thumbnail:
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(obj.thumbnail.url)
-            return obj.thumbnail.url
-        return None
+    def get_thumbnail_base64(self, obj):
+        return _thumbnail_to_base64(obj.thumbnail)
 
 
 class PptxSlideLayoutListSerializer(serializers.ModelSerializer):
-    thumbnail_url = serializers.SerializerMethodField()
+    thumbnail_base64 = serializers.SerializerMethodField()
 
     class Meta:
         model = PptxSlideLayout
         fields = [
             'id', 'master_name', 'master_index', 'layout_name', 'layout_index',
-            'thumbnail_url', 'placeholder_count', 'component_type',
+            'thumbnail_base64', 'placeholder_count', 'component_type',
         ]
 
-    def get_thumbnail_url(self, obj):
-        if obj.thumbnail:
-            request = self.context.get('request')
-            if request:
-                return request.build_absolute_uri(obj.thumbnail.url)
-            return obj.thumbnail.url
-        return None
+    def get_thumbnail_base64(self, obj):
+        return _thumbnail_to_base64(obj.thumbnail)
 
 
 class PptxTemplateListSerializer(serializers.ModelSerializer):

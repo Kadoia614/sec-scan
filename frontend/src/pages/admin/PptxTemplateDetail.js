@@ -179,9 +179,9 @@ export default function PptxTemplateDetail() {
                 >
                   {/* Thumbnail */}
                   <div className="aspect-video bg-muted/50 rounded-md mb-3 flex items-center justify-center overflow-hidden">
-                    {layout.thumbnail_url ? (
+                    {layout.thumbnail_base64 ? (
                       <img
-                        src={layout.thumbnail_url}
+                        src={layout.thumbnail_base64}
                         alt={layout.layout_name}
                         className="w-full h-full object-contain"
                       />
