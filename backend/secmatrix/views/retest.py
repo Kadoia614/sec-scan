@@ -3,11 +3,12 @@ import os
 from django.db import models as db_models
 from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
 from secmatrix.models import Pentest, Activity, Retest, RetestActivity, RetestEvidence
@@ -86,6 +87,10 @@ class RetestBaseView(APIView):
 
 class RetestListCreateView(RetestBaseView):
 
+    @extend_schema(
+        summary='Listar retestes de um pentest',
+        responses={200: RetestListSerializer(many=True)},
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -99,6 +104,11 @@ class RetestListCreateView(RetestBaseView):
         serializer = RetestListSerializer(retests, many=True)
         return Response(serializer.data)
 
+    @extend_schema(
+        summary='Criar reteste para um pentest',
+        request=RetestCreateSerializer,
+        responses={201: RetestDetailSerializer},
+    )
     @require_scope(required_scope='auth')
     def post(self, request, pk):
         pentest, error = self.get_pentest(pk, request.user, write=True)
@@ -126,6 +136,10 @@ class RetestListCreateView(RetestBaseView):
 
 class RetestDetailView(RetestBaseView):
 
+    @extend_schema(
+        summary='Obter detalhes de um reteste',
+        responses={200: RetestDetailSerializer},
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk, retest_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -145,6 +159,11 @@ class RetestDetailView(RetestBaseView):
         serializer = RetestDetailSerializer(retest)
         return Response(serializer.data)
 
+    @extend_schema(
+        summary='Atualizar reteste',
+        request=RetestCreateSerializer,
+        responses={200: RetestDetailSerializer},
+    )
     @require_scope(required_scope='auth')
     def put(self, request, pk, retest_pk):
         pentest, error = self.get_pentest(pk, request.user, write=True)
@@ -168,6 +187,10 @@ class RetestDetailView(RetestBaseView):
         detail = RetestDetailSerializer(retest).data
         return Response(detail)
 
+    @extend_schema(
+        summary='Excluir reteste (soft delete)',
+        responses={204: None},
+    )
     @require_scope(required_scope='auth')
     def delete(self, request, pk, retest_pk):
         pentest, error = self.get_pentest(pk, request.user, write=True)
@@ -191,6 +214,10 @@ class RetestDetailView(RetestBaseView):
 
 class RetestActivityUpdateView(RetestBaseView):
 
+    @extend_schema(
+        summary='Obter detalhes de um apontamento do reteste',
+        responses={200: RetestActivitySerializer},
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk, retest_pk, retest_activity_pk):
         pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk)
@@ -200,6 +227,11 @@ class RetestActivityUpdateView(RetestBaseView):
         serializer = RetestActivitySerializer(ra, context={'request': request})
         return Response(serializer.data)
 
+    @extend_schema(
+        summary='Atualizar apontamento do reteste',
+        request=RetestActivityUpdateSerializer,
+        responses={200: RetestActivitySerializer},
+    )
     @require_scope(required_scope='auth')
     def put(self, request, pk, retest_pk, retest_activity_pk):
         pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk, write=True)
@@ -217,6 +249,10 @@ class RetestActivityUpdateView(RetestBaseView):
 class RetestEvidenceListCreateView(RetestBaseView):
     parser_classes = [MultiPartParser, FormParser]
 
+    @extend_schema(
+        summary='Listar evidências de um apontamento do reteste',
+        responses={200: RetestEvidenceSerializer(many=True)},
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk, retest_pk, retest_activity_pk):
         pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk)
@@ -227,6 +263,21 @@ class RetestEvidenceListCreateView(RetestBaseView):
         serializer = RetestEvidenceSerializer(evidences, many=True, context={'request': request})
         return Response(serializer.data)
 
+    @extend_schema(
+        summary='Enviar evidência para apontamento do reteste',
+        request=inline_serializer(
+            name='RetestEvidenceUploadRequest',
+            fields={
+                'file': serializers.FileField(help_text='Arquivo da evidência'),
+                'file_type': serializers.ChoiceField(
+                    choices=['image', 'text', 'source_code', 'note', 'other'],
+                    required=False,
+                    help_text='Tipo do arquivo (auto-detectado para imagens)',
+                ),
+            },
+        ),
+        responses={201: RetestEvidenceSerializer},
+    )
     @require_scope(required_scope='auth')
     def post(self, request, pk, retest_pk, retest_activity_pk):
         pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk, write=True)
@@ -318,6 +369,10 @@ class RetestEvidenceListCreateView(RetestBaseView):
 class RetestEvidenceDetailView(RetestBaseView):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
+    @extend_schema(
+        summary='Excluir evidência do reteste (soft delete)',
+        responses={204: None},
+    )
     @require_scope(required_scope='auth')
     def delete(self, request, pk, retest_pk, retest_activity_pk, evidence_pk):
         pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk, write=True)

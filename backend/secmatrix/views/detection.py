@@ -4,11 +4,13 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import models as db_models
 from django.db.models import Avg, Count, Q, F, ExpressionWrapper, DurationField
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
 from secmatrix.models import (
@@ -32,6 +34,12 @@ class DetectionToolListView(APIView):
     """List all enabled detection tools (for dropdown)."""
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        summary='Listar ferramentas de detecção habilitadas',
+        responses={
+            200: DetectionToolSerializer(many=True),
+        },
+    )
     @require_scope(required_scope='auth')
     def get(self, request):
         tools = DetectionTool.objects.filter(enabled=True)
@@ -144,6 +152,22 @@ class DetectionBaseView(APIView):
 
 class DetectionLogListCreateView(DetectionBaseView):
 
+    @extend_schema(
+        summary='Listar detecções de um pentest',
+        parameters=[
+            inline_serializer(
+                name='DetectionLogListFilters',
+                fields={
+                    'activity': serializers.UUIDField(required=False),
+                    'is_true_positive': serializers.BooleanField(required=False),
+                    'status': serializers.CharField(required=False),
+                },
+            ),
+        ],
+        responses={
+            200: DetectionLogListSerializer(many=True),
+        },
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -169,6 +193,13 @@ class DetectionLogListCreateView(DetectionBaseView):
         serializer = DetectionLogListSerializer(detections, many=True)
         return Response(serializer.data)
 
+    @extend_schema(
+        summary='Criar registro de detecção',
+        request=DetectionLogCreateUpdateSerializer,
+        responses={
+            201: DetectionLogDetailSerializer,
+        },
+    )
     @require_scope(required_scope='auth')
     def post(self, request, pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -218,6 +249,12 @@ class DetectionLogDetailView(DetectionBaseView):
             )
         return pentest, detection, None
 
+    @extend_schema(
+        summary='Obter detalhes de uma detecção',
+        responses={
+            200: DetectionLogDetailSerializer,
+        },
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk, detection_pk):
         pentest, detection, error = self._get_detection(pk, detection_pk, request.user)
@@ -227,6 +264,13 @@ class DetectionLogDetailView(DetectionBaseView):
         serializer = DetectionLogDetailSerializer(detection, context={'request': request})
         return Response(serializer.data)
 
+    @extend_schema(
+        summary='Atualizar registro de detecção',
+        request=DetectionLogCreateUpdateSerializer,
+        responses={
+            200: DetectionLogDetailSerializer,
+        },
+    )
     @require_scope(required_scope='auth')
     def put(self, request, pk, detection_pk):
         pentest, detection, error = self._get_detection(pk, detection_pk, request.user)
@@ -252,6 +296,12 @@ class DetectionLogDetailView(DetectionBaseView):
             DetectionLogDetailSerializer(detection, context={'request': request}).data,
         )
 
+    @extend_schema(
+        summary='Excluir registro de detecção',
+        responses={
+            204: None,
+        },
+    )
     @require_scope(required_scope='auth')
     def delete(self, request, pk, detection_pk):
         pentest, detection, error = self._get_detection(pk, detection_pk, request.user)
@@ -278,6 +328,13 @@ class DetectionRefuteView(DetectionBaseView):
     The original DetectionLog is reset to a clean state.
     """
 
+    @extend_schema(
+        summary='Refutar uma detecção',
+        request=DetectionRefuteSerializer,
+        responses={
+            200: DetectionLogDetailSerializer,
+        },
+    )
     @require_scope(required_scope='auth')
     def post(self, request, pk, detection_pk):
         """Refute a detection — archives data and resets detection."""
@@ -435,6 +492,24 @@ class DetectionRefuteView(DetectionBaseView):
 class RefutedDetectionView(DetectionBaseView):
     """Get refuted detection archive for an activity."""
 
+    @extend_schema(
+        summary='Listar detecções refutadas de uma atividade',
+        responses={
+            200: inline_serializer(
+                name='RefutedDetectionListResponse',
+                fields={
+                    'id': serializers.CharField(),
+                    'detection_data': serializers.DictField(),
+                    'responses_data': serializers.ListField(child=serializers.DictField()),
+                    'evidences_data': serializers.ListField(child=serializers.DictField()),
+                    'refuted_by_name': serializers.CharField(allow_null=True),
+                    'refuted_at': serializers.CharField(allow_null=True),
+                    'refutation_reason': serializers.CharField(),
+                },
+                many=True,
+            ),
+        },
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk, activity_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -506,6 +581,23 @@ class RefutedDetectionView(DetectionBaseView):
 class RefutedEvidenceDownloadView(DetectionBaseView):
     """Download a refuted evidence file by its storage path."""
 
+    @extend_schema(
+        summary='Baixar arquivo de evidência refutada',
+        responses={
+            200: inline_serializer(
+                name='RefutedEvidenceDownloadResponse',
+                fields={
+                    'file': serializers.CharField(help_text='Conteúdo binário do arquivo (streaming)'),
+                },
+            ),
+            404: inline_serializer(
+                name='RefutedEvidenceDownloadError404',
+                fields={
+                    'detail': serializers.CharField(),
+                },
+            ),
+        },
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk, refuted_pk, evidence_id):
         pentest, error = self.get_pentest(pk, request.user)
@@ -561,6 +653,12 @@ class RefutedEvidenceDownloadView(DetectionBaseView):
 
 class ResponseLogListCreateView(DetectionBaseView):
 
+    @extend_schema(
+        summary='Listar respostas de uma detecção',
+        responses={
+            200: ResponseLogListSerializer(many=True),
+        },
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk, detection_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -581,6 +679,13 @@ class ResponseLogListCreateView(DetectionBaseView):
         serializer = ResponseLogListSerializer(responses, many=True)
         return Response(serializer.data)
 
+    @extend_schema(
+        summary='Criar registro de resposta para uma detecção',
+        request=ResponseLogCreateUpdateSerializer,
+        responses={
+            201: ResponseLogDetailSerializer,
+        },
+    )
     @require_scope(required_scope='auth')
     def post(self, request, pk, detection_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -637,6 +742,12 @@ class ResponseLogDetailView(DetectionBaseView):
             )
         return pentest, response_log, None
 
+    @extend_schema(
+        summary='Obter detalhes de uma resposta',
+        responses={
+            200: ResponseLogDetailSerializer,
+        },
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk, detection_pk, response_pk):
         pentest, response_log, error = self._get_response(
@@ -648,6 +759,13 @@ class ResponseLogDetailView(DetectionBaseView):
         serializer = ResponseLogDetailSerializer(response_log, context={'request': request})
         return Response(serializer.data)
 
+    @extend_schema(
+        summary='Atualizar registro de resposta',
+        request=ResponseLogCreateUpdateSerializer,
+        responses={
+            200: ResponseLogDetailSerializer,
+        },
+    )
     @require_scope(required_scope='auth')
     def put(self, request, pk, detection_pk, response_pk):
         pentest, response_log, error = self._get_response(
@@ -667,6 +785,12 @@ class ResponseLogDetailView(DetectionBaseView):
             ResponseLogDetailSerializer(response_log, context={'request': request}).data,
         )
 
+    @extend_schema(
+        summary='Excluir registro de resposta',
+        responses={
+            204: None,
+        },
+    )
     @require_scope(required_scope='auth')
     def delete(self, request, pk, detection_pk, response_pk):
         pentest, response_log, error = self._get_response(
@@ -691,6 +815,12 @@ class ResponseLogDetailView(DetectionBaseView):
 class DetectionEvidenceListCreateView(DetectionBaseView):
     parser_classes = [MultiPartParser, FormParser]
 
+    @extend_schema(
+        summary='Listar evidências de uma detecção',
+        responses={
+            200: DetectionEvidenceSerializer(many=True),
+        },
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk, detection_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -713,6 +843,20 @@ class DetectionEvidenceListCreateView(DetectionBaseView):
         )
         return Response(serializer.data)
 
+    @extend_schema(
+        summary='Fazer upload de evidência para uma detecção',
+        request=inline_serializer(
+            name='DetectionEvidenceUploadRequest',
+            fields={
+                'file': serializers.FileField(),
+                'file_type': serializers.CharField(required=False),
+                'response_id': serializers.UUIDField(required=False),
+            },
+        ),
+        responses={
+            201: DetectionEvidenceSerializer,
+        },
+    )
     @require_scope(required_scope='auth')
     def post(self, request, pk, detection_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -820,6 +964,23 @@ class DetectionEvidenceListCreateView(DetectionBaseView):
 
 class DetectionEvidenceDetailView(DetectionBaseView):
 
+    @extend_schema(
+        summary='Baixar arquivo de evidência de detecção',
+        responses={
+            200: inline_serializer(
+                name='DetectionEvidenceDownloadResponse',
+                fields={
+                    'file': serializers.CharField(help_text='Conteúdo binário do arquivo (streaming)'),
+                },
+            ),
+            404: inline_serializer(
+                name='DetectionEvidenceDownloadError404',
+                fields={
+                    'detail': serializers.CharField(),
+                },
+            ),
+        },
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk, detection_pk, evidence_pk):
         """Download a detection evidence file."""
@@ -863,6 +1024,12 @@ class DetectionEvidenceDetailView(DetectionBaseView):
         response['Content-Disposition'] = f'inline; filename="{evidence.file_name}"'
         return response
 
+    @extend_schema(
+        summary='Excluir evidência de detecção',
+        responses={
+            204: None,
+        },
+    )
     @require_scope(required_scope='auth')
     def delete(self, request, pk, detection_pk, evidence_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -897,6 +1064,24 @@ class DetectionEvidenceDetailView(DetectionBaseView):
         evidence.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
+    @extend_schema(
+        summary='Atualizar nome da evidência de detecção',
+        request=inline_serializer(
+            name='DetectionEvidencePatchRequest',
+            fields={
+                'name': serializers.CharField(required=False),
+            },
+        ),
+        responses={
+            200: inline_serializer(
+                name='DetectionEvidencePatchResponse',
+                fields={
+                    'id': serializers.CharField(),
+                    'name': serializers.CharField(),
+                },
+            ),
+        },
+    )
     @require_scope(required_scope='auth')
     def patch(self, request, pk, detection_pk, evidence_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -948,6 +1133,55 @@ class DetectionMetricsView(DetectionBaseView):
     - Simulation Efficiency
     """
 
+    @extend_schema(
+        summary='Obter métricas de detecção do pentest',
+        responses={
+            200: inline_serializer(
+                name='DetectionMetricsResponse',
+                fields={
+                    'summary': inline_serializer(
+                        name='DetectionMetricsSummary',
+                        fields={
+                            'total_activities': serializers.IntegerField(),
+                            'detected_activities': serializers.IntegerField(),
+                            'undetected_activities': serializers.IntegerField(),
+                            'total_detections': serializers.IntegerField(),
+                            'true_positive_detections': serializers.IntegerField(),
+                            'false_positive_detections': serializers.IntegerField(),
+                            'fully_handled_activities': serializers.IntegerField(),
+                        },
+                    ),
+                    'metrics': inline_serializer(
+                        name='DetectionMetricsValues',
+                        fields={
+                            'mttd_seconds': serializers.FloatField(allow_null=True),
+                            'mttd_formatted': serializers.CharField(allow_null=True),
+                            'mttr_seconds': serializers.FloatField(allow_null=True),
+                            'mttr_formatted': serializers.CharField(allow_null=True),
+                            'detection_coverage': serializers.FloatField(),
+                            'false_positive_rate': serializers.FloatField(),
+                            'false_negative_rate': serializers.FloatField(),
+                            'simulation_efficiency': serializers.FloatField(),
+                        },
+                    ),
+                    'activity_breakdown': inline_serializer(
+                        name='DetectionMetricsActivityBreakdown',
+                        fields={
+                            'activity_id': serializers.CharField(),
+                            'activity_name': serializers.CharField(),
+                            'status': serializers.CharField(),
+                            'risk': serializers.CharField(),
+                            'technique_name': serializers.CharField(allow_null=True),
+                            'detection_status': serializers.CharField(),
+                            'detect_time_seconds': serializers.FloatField(allow_null=True),
+                            'response_time_seconds': serializers.FloatField(allow_null=True),
+                        },
+                        many=True,
+                    ),
+                },
+            ),
+        },
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk):
         pentest, error = self.get_pentest(pk, request.user)

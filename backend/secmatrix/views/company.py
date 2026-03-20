@@ -1,5 +1,7 @@
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.response import Response
+
+from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.dbmodels.company_password_policy import CompanyPasswordPolicy
 from secmatrix.dbmodels.password_policy import PasswordPolicy
@@ -11,12 +13,21 @@ from secmatrix.views.base import CompanyBaseView
 
 class CompanyListCreateView(CompanyBaseView):
 
+    @extend_schema(
+        summary="Listar empresas",
+        responses={200: CompanySerializer(many=True)},
+    )
     @require_scope(required_scope='admin')
     def get(self, request):
         companies = Company.objects.filter(enabled=True)
         serializer = CompanySerializer(companies, many=True)
         return Response(serializer.data)
 
+    @extend_schema(
+        summary="Criar empresa",
+        request=CompanySerializer,
+        responses={201: CompanySerializer},
+    )
     @require_scope(required_scope='admin')
     def post(self, request):
         serializer = CompanySerializer(data=request.data)
@@ -40,6 +51,15 @@ class CompanyListCreateView(CompanyBaseView):
 
 class CompanyDetailView(CompanyBaseView):
 
+    @extend_schema(
+        summary="Obter detalhes da empresa",
+        responses={
+            200: CompanySerializer,
+            404: inline_serializer('CompanyNotFound', fields={
+                'detail': serializers.CharField(),
+            }),
+        },
+    )
     @require_scope(required_scope='admin')
     def get(self, request, pk):
         company, error = self.get_company(pk, request.user)
@@ -49,6 +69,16 @@ class CompanyDetailView(CompanyBaseView):
         serializer = CompanySerializer(company)
         return Response(serializer.data)
 
+    @extend_schema(
+        summary="Atualizar empresa",
+        request=CompanySerializer,
+        responses={
+            200: CompanySerializer,
+            404: inline_serializer('CompanyUpdateNotFound', fields={
+                'detail': serializers.CharField(),
+            }),
+        },
+    )
     @require_scope(required_scope='admin')
     def put(self, request, pk):
         company, error = self.get_company(pk, request.user)
@@ -60,6 +90,15 @@ class CompanyDetailView(CompanyBaseView):
         serializer.save()
         return Response(serializer.data)
 
+    @extend_schema(
+        summary="Excluir empresa (soft delete)",
+        responses={
+            204: None,
+            404: inline_serializer('CompanyDeleteNotFound', fields={
+                'detail': serializers.CharField(),
+            }),
+        },
+    )
     @require_scope(required_scope='admin')
     def delete(self, request, pk):
         company, error = self.get_company(pk, request.user)

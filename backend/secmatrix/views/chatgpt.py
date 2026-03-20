@@ -1,9 +1,11 @@
 import logging
 
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
 from secmatrix.models import ChatGPTSettings, Pentest
@@ -16,6 +18,22 @@ class ChatGPTSettingsView(APIView):
     """GET/PUT the singleton ChatGPT settings."""
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        summary='Obter configurações do ChatGPT',
+        responses={
+            200: inline_serializer(
+                name='ChatGPTSettingsResponse',
+                fields={
+                    'id': serializers.CharField(),
+                    'api_key': serializers.CharField(),
+                    'model': serializers.CharField(),
+                    'temperature': serializers.FloatField(),
+                    'max_tokens': serializers.IntegerField(),
+                    'prompt': serializers.CharField(),
+                },
+            ),
+        },
+    )
     @require_scope('admin')
     def get(self, request):
         settings = ChatGPTSettings.get_settings()
@@ -28,6 +46,32 @@ class ChatGPTSettingsView(APIView):
             'prompt': settings.prompt,
         })
 
+    @extend_schema(
+        summary='Atualizar configurações do ChatGPT',
+        request=inline_serializer(
+            name='ChatGPTSettingsUpdateRequest',
+            fields={
+                'api_key': serializers.CharField(required=False),
+                'model': serializers.CharField(required=False),
+                'temperature': serializers.FloatField(required=False),
+                'max_tokens': serializers.IntegerField(required=False),
+                'prompt': serializers.CharField(required=False),
+            },
+        ),
+        responses={
+            200: inline_serializer(
+                name='ChatGPTSettingsUpdateResponse',
+                fields={
+                    'id': serializers.CharField(),
+                    'api_key': serializers.CharField(),
+                    'model': serializers.CharField(),
+                    'temperature': serializers.FloatField(),
+                    'max_tokens': serializers.IntegerField(),
+                    'prompt': serializers.CharField(),
+                },
+            ),
+        },
+    )
     @require_scope('admin')
     def put(self, request):
         settings = ChatGPTSettings.get_settings()
@@ -58,6 +102,40 @@ class PentestGenerateAITextsView(APIView):
     """POST: Generate pentest report texts using ChatGPT."""
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        summary='Gerar textos do relatório via ChatGPT',
+        request=None,
+        responses={
+            200: inline_serializer(
+                name='PentestGenerateAITextsResponse',
+                fields={
+                    'overview': serializers.CharField(),
+                    'scope': serializers.CharField(),
+                    'methodology': serializers.CharField(),
+                    'observations': serializers.CharField(),
+                    'final_considerations': serializers.CharField(),
+                },
+            ),
+            400: inline_serializer(
+                name='PentestGenerateAITextsError400',
+                fields={
+                    'detail': serializers.CharField(),
+                },
+            ),
+            403: inline_serializer(
+                name='PentestGenerateAITextsError403',
+                fields={
+                    'detail': serializers.CharField(),
+                },
+            ),
+            404: inline_serializer(
+                name='PentestGenerateAITextsError404',
+                fields={
+                    'detail': serializers.CharField(),
+                },
+            ),
+        },
+    )
     def post(self, request, pk):
         # Check access
         if not request.user.is_admin:

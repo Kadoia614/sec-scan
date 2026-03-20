@@ -4,10 +4,11 @@ import threading
 
 from django.db import close_old_connections
 from django.http import FileResponse
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
 from secmatrix.models import Pentest, Report, Retest
@@ -36,6 +37,10 @@ def _generate_report_async(report_id):
 
 class ReportListCreateView(PentestBaseView):
 
+    @extend_schema(
+        summary='Listar relatórios de um pentest',
+        responses={200: ReportListSerializer(many=True)},
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk):
         """List all reports for a pentest."""
@@ -49,6 +54,11 @@ class ReportListCreateView(PentestBaseView):
         serializer = ReportListSerializer(reports, many=True)
         return Response(serializer.data)
 
+    @extend_schema(
+        summary='Gerar novo relatório para um pentest',
+        request=ReportCreateSerializer,
+        responses={201: ReportDetailSerializer},
+    )
     @require_scope(required_scope='auth')
     def post(self, request, pk):
         """Generate a new report for a pentest."""
@@ -103,6 +113,10 @@ class ReportListCreateView(PentestBaseView):
 
 class ReportDetailView(PentestBaseView):
 
+    @extend_schema(
+        summary='Obter detalhes de um relatório',
+        responses={200: ReportDetailSerializer},
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk, report_pk):
         """Get report details."""
@@ -123,6 +137,10 @@ class ReportDetailView(PentestBaseView):
         serializer = ReportDetailSerializer(report)
         return Response(serializer.data)
 
+    @extend_schema(
+        summary='Excluir relatório (soft delete)',
+        responses={204: None},
+    )
     @require_scope(required_scope='auth')
     def delete(self, request, pk, report_pk):
         """Soft delete a report."""
@@ -145,6 +163,16 @@ class ReportDetailView(PentestBaseView):
 
 class ReportDownloadView(PentestBaseView):
 
+    @extend_schema(
+        summary='Baixar relatório PDF gerado',
+        responses={
+            200: {
+                'type': 'string',
+                'format': 'binary',
+                'description': 'Arquivo PDF do relatório',
+            },
+        },
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk, report_pk):
         """Download the generated PDF report."""
@@ -186,6 +214,22 @@ class ReportDownloadView(PentestBaseView):
 
 class ReportRegenerateView(PentestBaseView):
 
+    @extend_schema(
+        summary='Regenerar relatório existente',
+        request=inline_serializer(
+            name='ReportRegenerateRequest',
+            fields={
+                'overview': serializers.CharField(required=False, allow_blank=True),
+                'scope': serializers.CharField(required=False, allow_blank=True),
+                'methodology': serializers.CharField(required=False, allow_blank=True),
+                'observations': serializers.CharField(required=False, allow_blank=True),
+                'final_considerations': serializers.CharField(required=False, allow_blank=True),
+                'classification': serializers.CharField(required=False),
+                'version': serializers.CharField(required=False),
+            },
+        ),
+        responses={200: ReportDetailSerializer},
+    )
     @require_scope(required_scope='auth')
     def post(self, request, pk, report_pk):
         """Regenerate an existing report."""

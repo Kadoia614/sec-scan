@@ -6,11 +6,12 @@ from django.conf import settings as django_settings
 from django.core.files.storage import default_storage
 from django.core.files.base import ContentFile
 from django.http import FileResponse
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
 from secmatrix.models import Activity, ActivityEvidence, ActivityShare, DownloadToken, Pentest, PentestMember, MitreTechnique, User
@@ -137,6 +138,26 @@ class ActivityBaseView(APIView):
 
 class ActivityListCreateView(ActivityBaseView):
 
+    @extend_schema(
+        summary='Listar cenários de um pentest',
+        parameters=[
+            {
+                'name': 'technique',
+                'in': 'query',
+                'required': False,
+                'schema': {'type': 'string', 'format': 'uuid'},
+                'description': 'Filtrar por técnica MITRE',
+            },
+            {
+                'name': 'owasp_item',
+                'in': 'query',
+                'required': False,
+                'schema': {'type': 'string', 'format': 'uuid'},
+                'description': 'Filtrar por item OWASP',
+            },
+        ],
+        responses={200: ActivityListSerializer(many=True)},
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -161,6 +182,11 @@ class ActivityListCreateView(ActivityBaseView):
         serializer = ActivityListSerializer(activities, many=True)
         return Response(serializer.data)
 
+    @extend_schema(
+        summary='Criar cenário em um pentest',
+        request=ActivityCreateUpdateSerializer,
+        responses={201: ActivityDetailSerializer},
+    )
     @require_scope(required_scope='auth')
     def post(self, request, pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -179,6 +205,10 @@ class ActivityListCreateView(ActivityBaseView):
 
 class ActivityDetailView(ActivityBaseView):
 
+    @extend_schema(
+        summary='Obter detalhes de um cenário',
+        responses={200: ActivityDetailSerializer},
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk, activity_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -198,6 +228,11 @@ class ActivityDetailView(ActivityBaseView):
         serializer = ActivityDetailSerializer(activity, context={'request': request})
         return Response(serializer.data)
 
+    @extend_schema(
+        summary='Atualizar cenário (completo)',
+        request=ActivityCreateUpdateSerializer,
+        responses={200: ActivityDetailSerializer},
+    )
     @require_scope(required_scope='auth')
     def put(self, request, pk, activity_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -221,6 +256,11 @@ class ActivityDetailView(ActivityBaseView):
             ActivityDetailSerializer(activity, context={'request': request}).data,
         )
 
+    @extend_schema(
+        summary='Atualizar cenário (parcial)',
+        request=ActivityCreateUpdateSerializer,
+        responses={200: ActivityDetailSerializer},
+    )
     @require_scope(required_scope='auth')
     def patch(self, request, pk, activity_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -244,6 +284,10 @@ class ActivityDetailView(ActivityBaseView):
             ActivityDetailSerializer(activity, context={'request': request}).data,
         )
 
+    @extend_schema(
+        summary='Excluir cenário (soft delete)',
+        responses={204: None},
+    )
     @require_scope(required_scope='auth')
     def delete(self, request, pk, activity_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -267,6 +311,11 @@ class ActivityDetailView(ActivityBaseView):
 
 class ActivityCloneView(ActivityBaseView):
 
+    @extend_schema(
+        summary='Clonar cenário',
+        request=None,
+        responses={201: ActivityDetailSerializer},
+    )
     @require_scope(required_scope='auth')
     def post(self, request, pk, activity_pk):
         pentest, error = self.get_pentest(pk, request.user, manage=True)
@@ -341,6 +390,10 @@ class ActivityCloneView(ActivityBaseView):
 class ActivityEvidenceListCreateView(ActivityBaseView):
     parser_classes = [MultiPartParser, FormParser]
 
+    @extend_schema(
+        summary='Listar evidências de um cenário',
+        responses={200: ActivityEvidenceSerializer(many=True)},
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk, activity_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -363,6 +416,21 @@ class ActivityEvidenceListCreateView(ActivityBaseView):
         )
         return Response(serializer.data)
 
+    @extend_schema(
+        summary='Enviar evidência para um cenário',
+        request=inline_serializer(
+            name='ActivityEvidenceUploadRequest',
+            fields={
+                'file': serializers.FileField(help_text='Arquivo da evidência'),
+                'file_type': serializers.ChoiceField(
+                    choices=['image', 'text', 'source_code', 'note', 'other'],
+                    required=False,
+                    help_text='Tipo do arquivo (auto-detectado para imagens)',
+                ),
+            },
+        ),
+        responses={201: ActivityEvidenceSerializer},
+    )
     @require_scope(required_scope='auth')
     def post(self, request, pk, activity_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -488,6 +556,22 @@ class ActivityEvidenceDetailView(ActivityBaseView):
             )
         return evidence, None
 
+    @extend_schema(
+        summary='Atualizar evidência (parcial)',
+        request=inline_serializer(
+            name='ActivityEvidencePatchRequest',
+            fields={
+                'name': serializers.CharField(required=False, help_text='Nome da evidência'),
+                'order': serializers.IntegerField(required=False, help_text='Ordem de exibição'),
+                'file_type': serializers.ChoiceField(
+                    choices=['image', 'text', 'source_code', 'note', 'other'],
+                    required=False,
+                    help_text='Tipo do arquivo',
+                ),
+            },
+        ),
+        responses={200: ActivityEvidenceSerializer},
+    )
     @require_scope(required_scope='auth')
     def patch(self, request, pk, activity_pk, evidence_pk):
         evidence, error = self._get_evidence(request, pk, activity_pk, evidence_pk)
@@ -537,6 +621,10 @@ class ActivityEvidenceDetailView(ActivityBaseView):
         serializer = ActivityEvidenceSerializer(evidence, context={'request': request})
         return Response(serializer.data)
 
+    @extend_schema(
+        summary='Excluir evidência (soft delete)',
+        responses={204: None},
+    )
     @require_scope(required_scope='auth')
     def delete(self, request, pk, activity_pk, evidence_pk):
         evidence, error = self._get_evidence(request, pk, activity_pk, evidence_pk)
@@ -550,6 +638,19 @@ class ActivityEvidenceDetailView(ActivityBaseView):
 
 class ActivityEvidenceReorderView(ActivityBaseView):
 
+    @extend_schema(
+        summary='Reordenar evidências de um cenário',
+        request=inline_serializer(
+            name='ActivityEvidenceReorderRequest',
+            fields={
+                'order': serializers.ListField(
+                    child=serializers.UUIDField(),
+                    help_text='Lista ordenada de IDs das evidências',
+                ),
+            },
+        ),
+        responses={200: ActivityEvidenceSerializer(many=True)},
+    )
     @require_scope(required_scope='auth')
     def post(self, request, pk, activity_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -587,6 +688,22 @@ class ActivityEvidenceReorderView(ActivityBaseView):
 
 class ActivityShareListCreateView(ActivityBaseView):
 
+    @extend_schema(
+        summary='Listar compartilhamentos de um cenário',
+        responses={
+            200: inline_serializer(
+                name='ActivityShareListResponse',
+                fields={
+                    'id': serializers.UUIDField(),
+                    'user_id': serializers.UUIDField(),
+                    'user_name': serializers.CharField(),
+                    'user_email': serializers.EmailField(),
+                    'created': serializers.DateTimeField(),
+                },
+                many=True,
+            ),
+        },
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk, activity_pk):
         pentest, error = self.get_pentest(pk, request.user, manage=True)
@@ -616,6 +733,27 @@ class ActivityShareListCreateView(ActivityBaseView):
         ]
         return Response(data)
 
+    @extend_schema(
+        summary='Compartilhar cenário com um usuário',
+        request=inline_serializer(
+            name='ActivityShareCreateRequest',
+            fields={
+                'user_id': serializers.UUIDField(help_text='ID do usuário para compartilhar'),
+            },
+        ),
+        responses={
+            201: inline_serializer(
+                name='ActivityShareCreateResponse',
+                fields={
+                    'id': serializers.UUIDField(),
+                    'user_id': serializers.UUIDField(),
+                    'user_name': serializers.CharField(),
+                    'user_email': serializers.EmailField(),
+                    'created': serializers.DateTimeField(),
+                },
+            ),
+        },
+    )
     @require_scope(required_scope='auth')
     def post(self, request, pk, activity_pk):
         pentest, error = self.get_pentest(pk, request.user, manage=True)
@@ -673,6 +811,10 @@ class ActivityShareListCreateView(ActivityBaseView):
 
 class ActivityShareDeleteView(ActivityBaseView):
 
+    @extend_schema(
+        summary='Remover compartilhamento de cenário',
+        responses={204: None},
+    )
     @require_scope(required_scope='auth')
     def delete(self, request, pk, activity_pk, share_pk):
         pentest, error = self.get_pentest(pk, request.user, manage=True)
@@ -700,6 +842,18 @@ class ActivityShareDeleteView(ActivityBaseView):
 class EvidenceDownloadTokenView(ActivityBaseView):
     """Generates a single-use download token for an evidence file."""
 
+    @extend_schema(
+        summary='Gerar token de download para evidência',
+        request=None,
+        responses={
+            200: inline_serializer(
+                name='EvidenceDownloadTokenResponse',
+                fields={
+                    'token': serializers.CharField(help_text='Token de uso único para download'),
+                },
+            ),
+        },
+    )
     @require_scope(required_scope='auth')
     def post(self, request, pk, activity_pk, evidence_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -728,6 +882,25 @@ class EvidenceDownloadView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
 
+    @extend_schema(
+        summary='Baixar arquivo de evidência via token',
+        parameters=[
+            {
+                'name': 'token',
+                'in': 'query',
+                'required': True,
+                'schema': {'type': 'string'},
+                'description': 'Token de uso único para download',
+            },
+        ],
+        responses={
+            200: {
+                'type': 'string',
+                'format': 'binary',
+                'description': 'Arquivo da evidência',
+            },
+        },
+    )
     def get(self, request):
         token_str = request.query_params.get('token')
         if not token_str:

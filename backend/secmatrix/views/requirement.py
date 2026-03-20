@@ -1,8 +1,9 @@
 from django.utils import timezone
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
 from secmatrix.models import Pentest, PentestMember, PentestRequirement
@@ -72,6 +73,10 @@ class RequirementBaseView(APIView):
 
 class RequirementListCreateView(RequirementBaseView):
 
+    @extend_schema(
+        summary='Listar requisitos de um pentest',
+        responses={200: PentestRequirementListSerializer(many=True)},
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -84,6 +89,11 @@ class RequirementListCreateView(RequirementBaseView):
         serializer = PentestRequirementListSerializer(requirements, many=True)
         return Response(serializer.data)
 
+    @extend_schema(
+        summary='Criar requisito em um pentest',
+        request=PentestRequirementCreateUpdateSerializer,
+        responses={201: PentestRequirementListSerializer},
+    )
     @require_scope(required_scope='auth')
     def post(self, request, pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -118,6 +128,10 @@ class RequirementDetailView(RequirementBaseView):
         except PentestRequirement.DoesNotExist:
             return None
 
+    @extend_schema(
+        summary='Obter detalhes de um requisito',
+        responses={200: PentestRequirementListSerializer},
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk, requirement_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -132,6 +146,11 @@ class RequirementDetailView(RequirementBaseView):
             )
         return Response(PentestRequirementListSerializer(requirement).data)
 
+    @extend_schema(
+        summary='Atualizar requisito',
+        request=PentestRequirementCreateUpdateSerializer,
+        responses={200: PentestRequirementListSerializer},
+    )
     @require_scope(required_scope='auth')
     def put(self, request, pk, requirement_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -158,6 +177,10 @@ class RequirementDetailView(RequirementBaseView):
         serializer.save()
         return Response(PentestRequirementListSerializer(requirement).data)
 
+    @extend_schema(
+        summary='Excluir requisito (soft delete)',
+        responses={204: None},
+    )
     @require_scope(required_scope='auth')
     def delete(self, request, pk, requirement_pk):
         pentest, error = self.get_pentest(pk, request.user)
@@ -185,6 +208,11 @@ class RequirementDetailView(RequirementBaseView):
 class RequirementFulfillView(RequirementBaseView):
     """Blue team (or admin/purple) can mark a requirement as fulfilled."""
 
+    @extend_schema(
+        summary='Marcar requisito como atendido ou não atendido',
+        request=PentestRequirementFulfillSerializer,
+        responses={200: PentestRequirementListSerializer},
+    )
     @require_scope(required_scope='auth')
     def post(self, request, pk, requirement_pk):
         pentest, error = self.get_pentest(pk, request.user)

@@ -1,7 +1,9 @@
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.dbmodels.password_policy import PasswordPolicy
 from secmatrix.dbmodels.company_password_policy import CompanyPasswordPolicy
@@ -14,12 +16,26 @@ class SystemPasswordPolicyView(APIView):
     """GET/PUT system-wide password policy. Admin only."""
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        summary="Obter política de senha do sistema",
+        responses={200: PasswordPolicySerializer},
+    )
     @require_scope(required_scope='admin')
     def get(self, request):
         policy = PasswordPolicy.get_active()
         serializer = PasswordPolicySerializer(policy)
         return Response(serializer.data)
 
+    @extend_schema(
+        summary="Atualizar política de senha do sistema",
+        request=PasswordPolicySerializer,
+        responses={
+            200: PasswordPolicySerializer,
+            400: inline_serializer('SystemPolicyBadRequest', fields={
+                'min_length': serializers.ListField(child=serializers.CharField()),
+            }),
+        },
+    )
     @require_scope(required_scope='admin')
     def put(self, request):
         policy = PasswordPolicy.get_active()
@@ -40,6 +56,15 @@ class SystemPasswordPolicyView(APIView):
 class CompanyPasswordPolicyView(CompanyBaseView):
     """GET/PUT password policy for a specific company. Admin or company admin."""
 
+    @extend_schema(
+        summary="Obter política de senha da empresa",
+        responses={
+            200: CompanyPasswordPolicySerializer,
+            404: inline_serializer('CompanyPolicyNotFound', fields={
+                'detail': serializers.CharField(),
+            }),
+        },
+    )
     def get(self, request, pk):
         company, error = self.get_company(pk, request.user)
         if error:
@@ -52,6 +77,19 @@ class CompanyPasswordPolicyView(CompanyBaseView):
         serializer = CompanyPasswordPolicySerializer(policy)
         return Response(serializer.data)
 
+    @extend_schema(
+        summary="Atualizar política de senha da empresa",
+        request=CompanyPasswordPolicySerializer,
+        responses={
+            200: CompanyPasswordPolicySerializer,
+            400: inline_serializer('CompanyPolicyBadRequest', fields={
+                'min_length': serializers.ListField(child=serializers.CharField()),
+            }),
+            404: inline_serializer('CompanyPolicyUpdateNotFound', fields={
+                'detail': serializers.CharField(),
+            }),
+        },
+    )
     def put(self, request, pk):
         company, error = self.get_company(pk, request.user)
         if error:

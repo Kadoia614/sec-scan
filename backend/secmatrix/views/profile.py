@@ -1,10 +1,12 @@
 import logging
 
 from django.utils import timezone
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
 from secmatrix.models import PersonalAccessToken
@@ -16,6 +18,36 @@ class ProfileUpdateView(APIView):
     """Update the authenticated user's profile (first_name, last_name, password)."""
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        summary="Atualizar perfil do usuário autenticado",
+        request=inline_serializer(
+            name="ProfileUpdateRequest",
+            fields={
+                "first_name": serializers.CharField(required=False),
+                "last_name": serializers.CharField(required=False),
+                "current_password": serializers.CharField(required=False),
+                "new_password": serializers.CharField(required=False),
+                "confirm_password": serializers.CharField(required=False),
+            },
+        ),
+        responses={
+            200: inline_serializer(
+                name="ProfileUpdateResponse",
+                fields={
+                    "user_id": serializers.CharField(),
+                    "email": serializers.EmailField(),
+                    "first_name": serializers.CharField(),
+                    "last_name": serializers.CharField(),
+                },
+            ),
+            400: inline_serializer(
+                name="ProfileUpdateErrorResponse",
+                fields={
+                    "detail": serializers.CharField(),
+                },
+            ),
+        },
+    )
     @require_scope('auth')
     def put(self, request):
         user = request.user
@@ -67,6 +99,26 @@ class PersonalAccessTokenListCreateView(APIView):
     """List and create PATs for the authenticated user."""
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        summary="Listar tokens de acesso pessoal do usuário",
+        responses={
+            200: inline_serializer(
+                name="PersonalAccessTokenListResponse",
+                fields={
+                    "id": serializers.CharField(),
+                    "name": serializers.CharField(),
+                    "token_prefix": serializers.CharField(),
+                    "access": serializers.CharField(),
+                    "expires_at": serializers.CharField(),
+                    "is_expired": serializers.BooleanField(),
+                    "revoked": serializers.BooleanField(),
+                    "last_used_at": serializers.CharField(allow_null=True),
+                    "created": serializers.CharField(),
+                },
+                many=True,
+            ),
+        },
+    )
     @require_scope('auth')
     def get(self, request):
         tokens = PersonalAccessToken.objects.filter(
@@ -89,6 +141,37 @@ class PersonalAccessTokenListCreateView(APIView):
 
         return Response(data)
 
+    @extend_schema(
+        summary="Criar token de acesso pessoal",
+        request=inline_serializer(
+            name="PersonalAccessTokenCreateRequest",
+            fields={
+                "name": serializers.CharField(),
+                "expires_at": serializers.CharField(),
+                "access": serializers.ChoiceField(choices=["read", "write"], required=False, default="read"),
+            },
+        ),
+        responses={
+            201: inline_serializer(
+                name="PersonalAccessTokenCreateResponse",
+                fields={
+                    "id": serializers.CharField(),
+                    "name": serializers.CharField(),
+                    "token": serializers.CharField(),
+                    "token_prefix": serializers.CharField(),
+                    "access": serializers.CharField(),
+                    "expires_at": serializers.CharField(),
+                    "created": serializers.CharField(),
+                },
+            ),
+            400: inline_serializer(
+                name="PersonalAccessTokenCreateErrorResponse",
+                fields={
+                    "detail": serializers.CharField(),
+                },
+            ),
+        },
+    )
     @require_scope('auth')
     def post(self, request):
         name = (request.data.get('name') or '').strip()
@@ -136,6 +219,23 @@ class PersonalAccessTokenRevokeView(APIView):
     """Revoke a PAT."""
     permission_classes = [IsAuthenticated]
 
+    @extend_schema(
+        summary="Revogar token de acesso pessoal",
+        responses={
+            200: inline_serializer(
+                name="PersonalAccessTokenRevokeResponse",
+                fields={
+                    "detail": serializers.CharField(),
+                },
+            ),
+            404: inline_serializer(
+                name="PersonalAccessTokenRevokeErrorResponse",
+                fields={
+                    "detail": serializers.CharField(),
+                },
+            ),
+        },
+    )
     @require_scope('auth')
     def post(self, request, pat_pk):
         try:

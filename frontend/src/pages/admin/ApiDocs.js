@@ -156,7 +156,22 @@ export default function ApiDocs() {
           border-color: rgba(168,85,247,0.3) !important;
         }
         .dark .swagger-container .swagger-ui .opblock-body {
-          background: #0f172a !important;
+          background: transparent !important;
+        }
+        .dark .swagger-container .swagger-ui .opblock.opblock-get .opblock-body {
+          background: rgba(59,130,246,0.04) !important;
+        }
+        .dark .swagger-container .swagger-ui .opblock.opblock-post .opblock-body {
+          background: rgba(34,197,94,0.04) !important;
+        }
+        .dark .swagger-container .swagger-ui .opblock.opblock-put .opblock-body {
+          background: rgba(249,115,22,0.04) !important;
+        }
+        .dark .swagger-container .swagger-ui .opblock.opblock-delete .opblock-body {
+          background: rgba(239,68,68,0.04) !important;
+        }
+        .dark .swagger-container .swagger-ui .opblock.opblock-patch .opblock-body {
+          background: rgba(168,85,247,0.04) !important;
         }
         .dark .swagger-container .swagger-ui .opblock-body pre,
         .dark .swagger-container .swagger-ui .opblock-body .highlight-code {
@@ -229,8 +244,23 @@ export default function ApiDocs() {
         }
         /* Expanded operation sections */
         .dark .swagger-container .swagger-ui .opblock-section-header {
-          background: #1e293b !important;
+          background: rgba(255,255,255,0.03) !important;
           border-bottom-color: #334155 !important;
+        }
+        .dark .swagger-container .swagger-ui .opblock.opblock-get .opblock-section-header {
+          background: rgba(59,130,246,0.08) !important;
+        }
+        .dark .swagger-container .swagger-ui .opblock.opblock-post .opblock-section-header {
+          background: rgba(34,197,94,0.08) !important;
+        }
+        .dark .swagger-container .swagger-ui .opblock.opblock-put .opblock-section-header {
+          background: rgba(249,115,22,0.08) !important;
+        }
+        .dark .swagger-container .swagger-ui .opblock.opblock-delete .opblock-section-header {
+          background: rgba(239,68,68,0.08) !important;
+        }
+        .dark .swagger-container .swagger-ui .opblock.opblock-patch .opblock-section-header {
+          background: rgba(168,85,247,0.08) !important;
         }
         .dark .swagger-container .swagger-ui .opblock-section-header h4,
         .dark .swagger-container .swagger-ui .opblock-section-header label {

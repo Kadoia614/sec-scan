@@ -1,7 +1,9 @@
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
 from secmatrix.models import Pentest, PentestMember
@@ -26,6 +28,21 @@ class PentestDashboardView(APIView):
             pentest=pentest, user=user, enabled=True,
         ).exists()
 
+    @extend_schema(
+        summary="Obter estatísticas do dashboard do teste de invasão",
+        responses={200: inline_serializer(
+            name='PentestDashboardResponse',
+            fields={
+                'pentest_id': serializers.CharField(),
+                'pentest_name': serializers.CharField(),
+                'stats_updated': serializers.BooleanField(),
+                'stats': serializers.DictField(
+                    child=serializers.JSONField(),
+                    help_text='Estatísticas calculadas do teste (atividades, detecções, retestes, etc.)',
+                ),
+            },
+        )},
+    )
     @require_scope(required_scope='auth')
     def get(self, request, pk):
         try:
