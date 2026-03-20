@@ -12,7 +12,9 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 from django.conf import settings as django_settings
 
 from secmatrix.decorators import require_scope
-from secmatrix.models import PptxTemplate, PptxSlideLayout, PptxPlaceholderMapping
+from secmatrix.models import (
+    PptxTemplate, PptxSlideLayout, PptxComponentMapping, PptxPlaceholderMapping,
+)
 from secmatrix.dbmodels.pptx_slide_layout import COMPONENT_TYPE_CHOICES
 from secmatrix.pptx_serializers import (
     PptxTemplateListSerializer,
@@ -24,6 +26,8 @@ from secmatrix.pptx_serializers import (
     PptxPlaceholderMappingSerializer,
     PptxPlaceholderMappingBulkUpdateSerializer,
     PptxComponentTypeSerializer,
+    PptxComponentMappingSerializer,
+    PptxComponentMappingCreateUpdateSerializer,
 )
 from secmatrix.services.pptx_generator import COMPONENT_DATA_FIELDS
 
@@ -378,6 +382,186 @@ class PptxLayoutMappingsView(APIView):
         return Response(
             PptxPlaceholderMappingSerializer(mappings, many=True).data,
         )
+
+
+class PptxComponentMappingView(APIView):
+    """Manage component-to-layout mappings for a template."""
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary='Listar mapeamentos componente→layout',
+        responses={200: PptxComponentMappingSerializer(many=True)},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def get(self, request, pk):
+        try:
+            template = PptxTemplate.objects.get(pk=pk, enabled=True)
+        except PptxTemplate.DoesNotExist:
+            return Response(
+                {'detail': 'Template não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        mappings = PptxComponentMapping.objects.filter(
+            template=template, enabled=True,
+        ).select_related('slide_layout').prefetch_related('placeholder_mappings')
+        return Response(PptxComponentMappingSerializer(mappings, many=True).data)
+
+    @extend_schema(
+        summary='Criar/atualizar mapeamento componente→layout',
+        request=PptxComponentMappingCreateUpdateSerializer,
+        responses={200: PptxComponentMappingSerializer},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def post(self, request, pk):
+        try:
+            template = PptxTemplate.objects.get(pk=pk, enabled=True)
+        except PptxTemplate.DoesNotExist:
+            return Response(
+                {'detail': 'Template não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        ser = PptxComponentMappingCreateUpdateSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+
+        component_type = ser.validated_data['component_type']
+        layout_id = ser.validated_data['slide_layout_id']
+
+        try:
+            layout = PptxSlideLayout.objects.get(
+                pk=layout_id, template=template, enabled=True,
+            )
+        except PptxSlideLayout.DoesNotExist:
+            return Response(
+                {'detail': 'Layout não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # Create or update
+        cm, created = PptxComponentMapping.objects.update_or_create(
+            template=template, component_type=component_type,
+            defaults={'slide_layout': layout, 'enabled': True},
+        )
+
+        # If newly created, copy placeholder mappings from the layout
+        if created:
+            for ph in layout.placeholders_json or []:
+                PptxPlaceholderMapping.objects.create(
+                    component_mapping=cm,
+                    placeholder_idx=ph['idx'],
+                    placeholder_name=ph.get('name', ''),
+                    placeholder_type=ph.get('type', ''),
+                )
+        else:
+            # Layout changed — recreate placeholder mappings
+            old_layout_id = PptxComponentMapping.objects.filter(
+                pk=cm.pk,
+            ).values_list('slide_layout_id', flat=True).first()
+            if str(old_layout_id) != str(layout_id):
+                cm.placeholder_mappings.all().delete()
+                for ph in layout.placeholders_json or []:
+                    PptxPlaceholderMapping.objects.create(
+                        component_mapping=cm,
+                        placeholder_idx=ph['idx'],
+                        placeholder_name=ph.get('name', ''),
+                        placeholder_type=ph.get('type', ''),
+                    )
+
+        cm.refresh_from_db()
+        return Response(PptxComponentMappingSerializer(cm).data)
+
+
+class PptxComponentMappingDeleteView(APIView):
+    """Delete a component mapping."""
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary='Remover mapeamento componente→layout',
+        responses={204: None},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def delete(self, request, pk, component_type):
+        try:
+            template = PptxTemplate.objects.get(pk=pk, enabled=True)
+        except PptxTemplate.DoesNotExist:
+            return Response(
+                {'detail': 'Template não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        deleted, _ = PptxComponentMapping.objects.filter(
+            template=template, component_type=component_type,
+        ).delete()
+
+        if not deleted:
+            return Response(
+                {'detail': 'Mapeamento não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PptxComponentMappingPlaceholdersView(APIView):
+    """Manage placeholder mappings for a component mapping."""
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary='Listar placeholders de um mapeamento componente→layout',
+        responses={200: PptxPlaceholderMappingSerializer(many=True)},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def get(self, request, pk, component_type):
+        try:
+            cm = PptxComponentMapping.objects.get(
+                template_id=pk, component_type=component_type, enabled=True,
+            )
+        except PptxComponentMapping.DoesNotExist:
+            return Response(
+                {'detail': 'Mapeamento não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        mappings = cm.placeholder_mappings.filter(enabled=True).order_by('placeholder_idx')
+        return Response(PptxPlaceholderMappingSerializer(mappings, many=True).data)
+
+    @extend_schema(
+        summary='Atualizar placeholders de um mapeamento em lote',
+        request=PptxPlaceholderMappingBulkUpdateSerializer,
+        responses={200: PptxPlaceholderMappingSerializer(many=True)},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def put(self, request, pk, component_type):
+        try:
+            cm = PptxComponentMapping.objects.get(
+                template_id=pk, component_type=component_type, enabled=True,
+            )
+        except PptxComponentMapping.DoesNotExist:
+            return Response(
+                {'detail': 'Mapeamento não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        ser = PptxPlaceholderMappingBulkUpdateSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+
+        mapping_ids = {
+            str(m.id): m for m in cm.placeholder_mappings.filter(enabled=True)
+        }
+
+        for item in ser.validated_data['mappings']:
+            mapping = mapping_ids.get(str(item['id']))
+            if mapping:
+                mapping.data_field = item['data_field']
+                mapping.save()
+
+        mappings = cm.placeholder_mappings.filter(enabled=True).order_by('placeholder_idx')
+        return Response(PptxPlaceholderMappingSerializer(mappings, many=True).data)
 
 
 class PptxComponentTypesView(APIView):

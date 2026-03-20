@@ -68,6 +68,8 @@ from secmatrix.views.pptx_template import (
     PptxTemplateReparseView, PptxTemplateActiveView,
     PptxLayoutListView, PptxLayoutDetailView, PptxLayoutMappingsView,
     PptxComponentTypesView,
+    PptxComponentMappingView, PptxComponentMappingDeleteView,
+    PptxComponentMappingPlaceholdersView,
 )
 from secmatrix.views.swagger import (
     ProtectedSchemaView, ProtectedSwaggerView, ProtectedRedocView,
@@ -197,6 +199,9 @@ urlpatterns = [
     path('api/pptx-templates/<uuid:pk>/layouts/', PptxLayoutListView.as_view(), name='pptx-layout-list'),
     path('api/pptx-templates/<uuid:pk>/layouts/<uuid:layout_pk>/', PptxLayoutDetailView.as_view(), name='pptx-layout-detail'),
     path('api/pptx-templates/<uuid:pk>/layouts/<uuid:layout_pk>/mappings/', PptxLayoutMappingsView.as_view(), name='pptx-layout-mappings'),
+    path('api/pptx-templates/<uuid:pk>/component-mappings/', PptxComponentMappingView.as_view(), name='pptx-component-mapping'),
+    path('api/pptx-templates/<uuid:pk>/component-mappings/<str:component_type>/', PptxComponentMappingDeleteView.as_view(), name='pptx-component-mapping-delete'),
+    path('api/pptx-templates/<uuid:pk>/component-mappings/<str:component_type>/placeholders/', PptxComponentMappingPlaceholdersView.as_view(), name='pptx-component-mapping-placeholders'),
     path('api/pptx-component-types/', PptxComponentTypesView.as_view(), name='pptx-component-types'),
 
     # ChatGPT Integration

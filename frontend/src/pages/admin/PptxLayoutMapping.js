@@ -13,11 +13,12 @@ import { useAuth } from "contexts/AuthContext";
 import api from "lib/api";
 
 export default function PptxLayoutMapping() {
-  const { id, layoutId } = useParams();
+  const { id, componentType } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [layout, setLayout] = useState(null);
-  const [componentTypes, setComponentTypes] = useState([]);
+  const [componentLabel, setComponentLabel] = useState("");
+  const [availableFields, setAvailableFields] = useState([]);
   const [mappings, setMappings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -26,22 +27,33 @@ export default function PptxLayoutMapping() {
 
   const fetchData = useCallback(async () => {
     try {
-      const [layoutRes, typesRes] = await Promise.all([
-        api.get(`/api/pptx-templates/${id}/layouts/${layoutId}/`),
+      const [templateRes, typesRes, placeholdersRes] = await Promise.all([
+        api.get(`/api/pptx-templates/${id}/`),
         api.get("/api/pptx-component-types/"),
+        api.get(`/api/pptx-templates/${id}/component-mappings/${componentType}/placeholders/`),
       ]);
-      setLayout(layoutRes.data);
-      setComponentTypes(typesRes.data);
 
-      // Initialize mappings from layout response
-      const layoutMappings = layoutRes.data.placeholder_mappings || [];
-      setMappings(layoutMappings.map((m) => ({ ...m })));
+      // Find the component mapping and its layout
+      const cm = (templateRes.data.component_mappings || []).find(
+        (m) => m.component_type === componentType
+      );
+      if (cm) {
+        const layoutObj = (templateRes.data.slide_layouts || []).find(
+          (l) => l.id === cm.slide_layout
+        );
+        setLayout(layoutObj || null);
+      }
+
+      const ct = typesRes.data.find((t) => t.component_type === componentType);
+      setComponentLabel(ct?.label || componentType);
+      setAvailableFields(ct?.available_data_fields || []);
+      setMappings(placeholdersRes.data.map((m) => ({ ...m })));
     } catch {
-      setError("Erro ao carregar dados do layout.");
+      setError("Erro ao carregar dados do mapeamento.");
     } finally {
       setLoading(false);
     }
-  }, [id, layoutId]);
+  }, [id, componentType]);
 
   useEffect(() => {
     fetchData();
@@ -71,7 +83,7 @@ export default function PptxLayoutMapping() {
         })),
       };
       const res = await api.put(
-        `/api/pptx-templates/${id}/layouts/${layoutId}/mappings/`,
+        `/api/pptx-templates/${id}/component-mappings/${componentType}/placeholders/`,
         payload
       );
       setMappings(res.data.map((m) => ({ ...m })));
@@ -91,20 +103,6 @@ export default function PptxLayoutMapping() {
     );
   }
 
-  if (!layout) {
-    return (
-      <div className="animate-fade-in text-center py-12">
-        <p className="text-sm text-muted-foreground">Layout não encontrado.</p>
-      </div>
-    );
-  }
-
-  // Get available fields for this component type
-  const currentType = componentTypes.find(
-    (ct) => ct.component_type === layout.component_type
-  );
-  const availableFields = currentType?.available_data_fields || [];
-
   return (
     <div className="animate-fade-in">
       {/* Header */}
@@ -120,12 +118,10 @@ export default function PptxLayoutMapping() {
             Mapeamento de Placeholders
           </h1>
           <p className="text-sm text-muted-foreground">
-            {layout.master_name} &rarr; {layout.layout_name}
-            {currentType && (
-              <span className="ml-2 px-2 py-0.5 rounded bg-primary/10 text-primary text-xs font-medium">
-                {currentType.label}
-              </span>
-            )}
+            {layout ? `${layout.master_name} → ${layout.layout_name}` : ""}
+            <span className="ml-2 px-2 py-0.5 rounded bg-primary/10 text-primary text-xs font-medium">
+              {componentLabel}
+            </span>
           </p>
         </div>
         <button
@@ -164,7 +160,7 @@ export default function PptxLayoutMapping() {
           </CardHeader>
           <CardContent>
             <div className="aspect-video bg-muted/50 rounded-md flex items-center justify-center overflow-hidden">
-              {layout.thumbnail_base64 ? (
+              {layout?.thumbnail_base64 ? (
                 <img
                   src={layout.thumbnail_base64}
                   alt={layout.layout_name}
@@ -192,7 +188,7 @@ export default function PptxLayoutMapping() {
           <CardContent>
             {mappings.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-4">
-                Nenhum placeholder encontrado neste layout.
+                Nenhum placeholder encontrado.
               </p>
             ) : (
               <div className="space-y-3">

@@ -142,7 +142,7 @@ def generate_pptx_report(report):
     for each component, and fills placeholders with report data.
     """
     from secmatrix.services.report_data_collector import collect_report_data
-    from secmatrix.models import PptxSlideLayout, PptxPlaceholderMapping
+    from secmatrix.models import PptxComponentMapping
 
     report.status = 'generating'
     report.save()
@@ -170,14 +170,14 @@ def generate_pptx_report(report):
             'observations', 'final_considerations', 'stakeholders',
         ]
 
-        mapped_layouts = PptxSlideLayout.objects.filter(
+        # Load component mappings (component_type → layout + placeholders)
+        component_mappings = PptxComponentMapping.objects.filter(
             template=template, enabled=True,
-        ).exclude(component_type='').prefetch_related('placeholder_mappings')
+        ).select_related('slide_layout').prefetch_related('placeholder_mappings')
 
-        # Organize layouts by component type
-        layouts_by_type = {}
-        for layout in mapped_layouts:
-            layouts_by_type[layout.component_type] = layout
+        mappings_by_type = {}
+        for cm in component_mappings:
+            mappings_by_type[cm.component_type] = cm
 
         # Build the slide layout map from template
         template_layouts = {}
@@ -191,19 +191,19 @@ def generate_pptx_report(report):
 
         def _add_component_slide(component_type, slide_data):
             """Add a slide for a component type with the given data."""
-            db_layout = layouts_by_type.get(component_type)
-            if not db_layout:
+            cm = mappings_by_type.get(component_type)
+            if not cm:
                 return
 
-            pptx_layout = _get_pptx_layout(db_layout)
+            pptx_layout = _get_pptx_layout(cm.slide_layout)
             if not pptx_layout:
                 logger.warning(
-                    f'Layout "{db_layout.layout_name}" not found in template PPTX'
+                    f'Layout "{cm.slide_layout.layout_name}" not found in template PPTX'
                 )
                 return
 
             slide = prs.slides.add_slide(pptx_layout)
-            mappings = list(db_layout.placeholder_mappings.filter(enabled=True))
+            mappings = list(cm.placeholder_mappings.filter(enabled=True))
             _fill_slide_placeholders(slide, mappings, slide_data)
 
         # --- Generate slides in order ---

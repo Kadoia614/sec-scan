@@ -4,10 +4,18 @@ from secmatrix.dbmodels.base import Base
 
 
 class PptxPlaceholderMapping(Base):
+    component_mapping = models.ForeignKey(
+        'secmatrix.PptxComponentMapping',
+        on_delete=models.CASCADE,
+        related_name='placeholder_mappings',
+        null=True, blank=True,
+    )
+    # Legacy FK — kept for backward compat during migration
     slide_layout = models.ForeignKey(
         'secmatrix.PptxSlideLayout',
         on_delete=models.CASCADE,
         related_name='placeholder_mappings',
+        null=True, blank=True,
     )
     placeholder_idx = models.IntegerField()
     placeholder_name = models.CharField(max_length=255, blank=True, default='')

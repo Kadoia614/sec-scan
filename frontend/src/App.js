@@ -90,6 +90,7 @@ function App() {
               <Route path="/admin/pptx-templates" element={<PptxTemplates />} />
               <Route path="/admin/pptx-templates/:id" element={<PptxTemplateDetail />} />
               <Route path="/admin/pptx-templates/:id/layouts/:layoutId/mapping" element={<PptxLayoutMapping />} />
+              <Route path="/admin/pptx-templates/:id/component/:componentType/mapping" element={<PptxLayoutMapping />} />
               <Route path="/admin/chatgpt" element={<ChatGPTSettingsPage />} />
               <Route path="/admin/settings" element={<AdminSettings />} />
               <Route path="/admin/api-docs" element={<ApiDocs />} />

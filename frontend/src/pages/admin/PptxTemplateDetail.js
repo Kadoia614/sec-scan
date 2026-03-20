@@ -86,20 +86,9 @@ export default function PptxTemplateDetail() {
     setSaving(true);
     setError("");
     try {
-      // Clear previous layout assignment for this component type
-      const layouts = template.slide_layouts || [];
-      const previousLayout = layouts.find(
-        (l) => l.component_type === activeComponent
-      );
-      if (previousLayout && previousLayout.id !== layoutId) {
-        await api.put(
-          `/api/pptx-templates/${id}/layouts/${previousLayout.id}/`,
-          { component_type: "" }
-        );
-      }
-      // Assign new layout
-      await api.put(`/api/pptx-templates/${id}/layouts/${layoutId}/`, {
+      await api.post(`/api/pptx-templates/${id}/component-mappings/`, {
         component_type: activeComponent,
+        slide_layout_id: layoutId,
       });
       const res = await api.get(`/api/pptx-templates/${id}/`);
       setTemplate(res.data);
@@ -114,18 +103,11 @@ export default function PptxTemplateDetail() {
     setSaving(true);
     setError("");
     try {
-      const layouts = template.slide_layouts || [];
-      const assigned = layouts.find(
-        (l) => l.component_type === activeComponent
+      await api.delete(
+        `/api/pptx-templates/${id}/component-mappings/${activeComponent}/`
       );
-      if (assigned) {
-        await api.put(
-          `/api/pptx-templates/${id}/layouts/${assigned.id}/`,
-          { component_type: "" }
-        );
-        const res = await api.get(`/api/pptx-templates/${id}/`);
-        setTemplate(res.data);
-      }
+      const res = await api.get(`/api/pptx-templates/${id}/`);
+      setTemplate(res.data);
     } catch {
       setError("Erro ao remover atribuição.");
     } finally {
@@ -161,14 +143,18 @@ export default function PptxTemplateDetail() {
 
   const layouts = template.slide_layouts || [];
 
-  // Build map: component_type -> assigned layout
+  // Build map: component_type -> component mapping (with layout info)
+  const componentMappings = template.component_mappings || [];
   const assignedMap = {};
-  layouts.forEach((l) => {
-    if (l.component_type) assignedMap[l.component_type] = l;
+  componentMappings.forEach((cm) => {
+    // Find the full layout object for thumbnail display
+    const layout = layouts.find((l) => l.id === cm.slide_layout);
+    assignedMap[cm.component_type] = { ...cm, layout };
   });
 
-  // Currently assigned layout for active component
-  const assignedLayout = activeComponent ? assignedMap[activeComponent] : null;
+  // Currently assigned mapping for active component
+  const assignedMapping = activeComponent ? assignedMap[activeComponent] : null;
+  const assignedLayout = assignedMapping?.layout || null;
 
   // Active component info
   const activeComponentInfo = componentTypes.find(
@@ -285,7 +271,7 @@ export default function PptxTemplateDetail() {
                         <button
                           onClick={() =>
                             navigate(
-                              `/admin/pptx-templates/${id}/layouts/${assignedLayout.id}/mapping`
+                              `/admin/pptx-templates/${id}/component/${activeComponent}/mapping`
                             )
                           }
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
@@ -345,30 +331,25 @@ export default function PptxTemplateDetail() {
                 <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                   {layouts.map((layout) => {
                     const isSelected = assignedLayout?.id === layout.id;
-                    const isUsedByOther =
-                      layout.component_type &&
-                      layout.component_type !== activeComponent;
-                    const otherLabel = isUsedByOther
-                      ? componentTypes.find(
-                          (ct) => ct.component_type === layout.component_type
-                        )?.label
-                      : null;
+                    // Find other components using this layout
+                    const usedBy = componentMappings
+                      .filter((cm) => cm.slide_layout === layout.id && cm.component_type !== activeComponent)
+                      .map((cm) => componentTypes.find((ct) => ct.component_type === cm.component_type)?.label)
+                      .filter(Boolean);
 
                     return (
                       <button
                         key={layout.id}
                         onClick={() => {
-                          if (!isSelected && !isUsedByOther && !saving) {
+                          if (!isSelected && !saving) {
                             handleSelectLayout(layout.id);
                           }
                         }}
-                        disabled={saving || isUsedByOther}
+                        disabled={saving}
                         className={`text-left border rounded-lg p-3 transition-colors ${
                           isSelected
                             ? "border-emerald-500 bg-emerald-500/10"
-                            : isUsedByOther
-                              ? "border-border opacity-40 cursor-not-allowed"
-                              : "border-border hover:border-primary/50 hover:bg-muted/30 cursor-pointer"
+                            : "border-border hover:border-primary/50 hover:bg-muted/30 cursor-pointer"
                         }`}
                       >
                         {/* Thumbnail */}
@@ -399,9 +380,9 @@ export default function PptxTemplateDetail() {
                             Selecionado
                           </span>
                         )}
-                        {isUsedByOther && (
-                          <span className="mt-1.5 text-[10px] text-muted-foreground italic block truncate">
-                            Usado em: {otherLabel}
+                        {usedBy.length > 0 && (
+                          <span className="mt-1.5 text-[10px] text-blue-400 block truncate">
+                            Também em: {usedBy.join(", ")}
                           </span>
                         )}
                       </button>
