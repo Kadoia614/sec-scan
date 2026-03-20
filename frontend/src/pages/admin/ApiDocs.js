@@ -169,10 +169,10 @@ export default function ApiDocs() {
         .dark .swagger-container .swagger-ui .response-col_description__inner pre,
         .dark .swagger-container .swagger-ui .request-body-column pre,
         .dark .swagger-container .swagger-ui .example-value-render pre {
-          background: #141b2a !important;
+          background: rgb(51, 51, 51) !important;
           color: #cbd5e1 !important;
           border-radius: 4px !important;
-          border: 1px solid #1e293b !important;
+          border: 1px solid #444 !important;
         }
         /* Example Value / Schema tabs text */
         .dark .swagger-container .swagger-ui .tab-header .tab-item button,
