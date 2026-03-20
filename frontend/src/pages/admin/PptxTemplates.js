@@ -263,8 +263,12 @@ export default function PptxTemplates() {
                   </span>
                 ) : (
                   <span className="flex items-center gap-1 text-sm text-yellow-500">
-                    <Clock className="h-4 w-4" />
-                    Processando...
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {activeTemplate.parse_stage === "layouts" && activeTemplate.parse_total_layouts > 0
+                      ? `Extraindo layouts... ${activeTemplate.parse_current_layout}/${activeTemplate.parse_total_layouts}`
+                      : activeTemplate.parse_stage === "thumbnails" && activeTemplate.parse_total_layouts > 0
+                        ? `Gerando thumbnails... ${activeTemplate.parse_current_layout}/${activeTemplate.parse_total_layouts}`
+                        : "Processando..."}
                   </span>
                 )}
               </div>

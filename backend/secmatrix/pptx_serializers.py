@@ -66,12 +66,15 @@ class PptxTemplateListSerializer(serializers.ModelSerializer):
         model = PptxTemplate
         fields = [
             'id', 'name', 'description', 'parsed',
+            'parse_stage', 'parse_total_layouts', 'parse_current_layout',
             'uploaded_by', 'uploaded_by_name',
             'slide_width', 'slide_height',
             'created', 'updated', 'enabled',
         ]
         read_only_fields = [
-            'id', 'parsed', 'uploaded_by', 'slide_width', 'slide_height',
+            'id', 'parsed',
+            'parse_stage', 'parse_total_layouts', 'parse_current_layout',
+            'uploaded_by', 'slide_width', 'slide_height',
             'created', 'updated',
         ]
 
@@ -90,13 +93,16 @@ class PptxTemplateDetailSerializer(serializers.ModelSerializer):
         model = PptxTemplate
         fields = [
             'id', 'name', 'description', 'parsed',
+            'parse_stage', 'parse_total_layouts', 'parse_current_layout',
             'uploaded_by', 'uploaded_by_name',
             'slide_width', 'slide_height',
             'slide_layouts',
             'created', 'updated', 'enabled',
         ]
         read_only_fields = [
-            'id', 'parsed', 'uploaded_by', 'slide_width', 'slide_height',
+            'id', 'parsed',
+            'parse_stage', 'parse_total_layouts', 'parse_current_layout',
+            'uploaded_by', 'slide_width', 'slide_height',
             'created', 'updated',
         ]
 

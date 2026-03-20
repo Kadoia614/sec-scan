@@ -22,6 +22,12 @@ class PptxTemplate(Base):
         default=0, help_text='Altura do slide em EMUs',
     )
     parsed = models.BooleanField(default=False)
+    parse_total_layouts = models.IntegerField(default=0)
+    parse_current_layout = models.IntegerField(default=0)
+    parse_stage = models.CharField(
+        max_length=30, default='', blank=True,
+        help_text='Etapa atual: layouts, thumbnails, done',
+    )
 
     class Meta:
         verbose_name = 'PPTX Template'

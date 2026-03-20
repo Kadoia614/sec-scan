@@ -49,4 +49,9 @@ class Command(BaseCommand):
             self.stderr.write(f'Erro ao gerar thumbnails: {e}')
             logger.exception(f'Failed to generate thumbnails for {template_id}')
 
+        # Mark as fully done
+        template.parsed = True
+        template.parse_stage = 'done'
+        template.save(update_fields=['parsed', 'parse_stage'])
+
         self.stdout.write(self.style.SUCCESS('Processamento concluído.'))

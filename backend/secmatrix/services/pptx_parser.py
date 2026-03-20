@@ -57,6 +57,19 @@ def parse_pptx_template(template):
     template.slide_width = prs.slide_width
     template.slide_height = prs.slide_height
 
+    # Count total layouts for progress tracking
+    total_layouts = sum(
+        len(list(master.slide_layouts)) for master in prs.slide_masters
+    )
+    template.parse_stage = 'layouts'
+    template.parse_total_layouts = total_layouts
+    template.parse_current_layout = 0
+    template.save(update_fields=[
+        'slide_width', 'slide_height',
+        'parse_stage', 'parse_total_layouts', 'parse_current_layout',
+    ])
+
+    current = 0
     for master_idx, master in enumerate(prs.slide_masters):
         master_name = master.name or f'Slide Master {master_idx + 1}'
 
@@ -100,8 +113,13 @@ def parse_pptx_template(template):
                     placeholder_type=ph_data['type'],
                 )
 
+            current += 1
+            template.parse_current_layout = current
+            template.save(update_fields=['parse_current_layout'])
+
     template.parsed = True
-    template.save()
+    template.parse_stage = 'done'
+    template.save(update_fields=['parsed', 'parse_stage'])
 
     logger.info(
         f'Parsed PPTX template {template.id}: '
@@ -186,6 +204,15 @@ def generate_layout_thumbnails(template):
 
     generated = 0
 
+    # Update progress for thumbnail stage
+    template.parse_stage = 'thumbnails'
+    template.parse_total_layouts = len(layouts)
+    template.parse_current_layout = 0
+    template.parsed = False
+    template.save(update_fields=[
+        'parse_stage', 'parse_total_layouts', 'parse_current_layout', 'parsed',
+    ])
+
     for idx, layout in enumerate(layouts):
         try:
             # Build a single-slide PPTX for this layout
@@ -251,6 +278,9 @@ def generate_layout_thumbnails(template):
                 f'Failed to generate thumbnail for layout '
                 f'{layout.layout_name}: {e}'
             )
+        finally:
+            template.parse_current_layout = idx + 1
+            template.save(update_fields=['parse_current_layout'])
 
     logger.info(
         f'Generated {generated}/{len(layouts)} thumbnails '
