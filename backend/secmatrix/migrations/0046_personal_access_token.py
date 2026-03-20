@@ -20,7 +20,7 @@ class Migration(migrations.Migration):
                 ('enabled', models.BooleanField(default=True)),
                 ('name', models.CharField(max_length=255)),
                 ('token_hash', models.CharField(max_length=128, unique=True)),
-                ('token_prefix', models.CharField(default='', max_length=10)),
+                ('token_prefix', models.CharField(default='', max_length=20)),
                 ('access', models.CharField(choices=[('read', 'Somente leitura'), ('write', 'Leitura e escrita')], default='read', max_length=10)),
                 ('expires_at', models.DateTimeField()),
                 ('last_used_at', models.DateTimeField(blank=True, null=True)),

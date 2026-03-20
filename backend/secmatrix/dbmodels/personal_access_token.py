@@ -19,7 +19,7 @@ class PersonalAccessToken(Base):
     )
     name = models.CharField(max_length=255)
     token_hash = models.CharField(max_length=128, unique=True)
-    token_prefix = models.CharField(max_length=10, default='')
+    token_prefix = models.CharField(max_length=20, default='')
     access = models.CharField(max_length=10, choices=ACCESS_CHOICES, default='read')
     expires_at = models.DateTimeField()
     last_used_at = models.DateTimeField(null=True, blank=True)
