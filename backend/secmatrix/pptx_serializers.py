@@ -115,6 +115,25 @@ class PptxTemplateListSerializer(serializers.ModelSerializer):
         return _is_pid_alive(obj.parse_pid)
 
 
+class PptxComponentMappingSerializer(serializers.ModelSerializer):
+    slide_layout_id = serializers.UUIDField(source='slide_layout.id', read_only=True)
+    slide_layout_name = serializers.CharField(source='slide_layout.layout_name', read_only=True)
+    placeholder_mappings = PptxPlaceholderMappingSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = PptxComponentMapping
+        fields = [
+            'id', 'component_type', 'slide_layout', 'slide_layout_id',
+            'slide_layout_name', 'placeholder_mappings',
+        ]
+        read_only_fields = ['id']
+
+
+class PptxComponentMappingCreateUpdateSerializer(serializers.Serializer):
+    component_type = serializers.ChoiceField(choices=COMPONENT_TYPE_CHOICES)
+    slide_layout_id = serializers.UUIDField()
+
+
 class PptxTemplateDetailSerializer(serializers.ModelSerializer):
     uploaded_by_name = serializers.SerializerMethodField()
     parse_process_alive = serializers.SerializerMethodField()
@@ -188,25 +207,6 @@ class PptxComponentTypeSerializer(serializers.Serializer):
     component_type = serializers.CharField()
     label = serializers.CharField()
     available_data_fields = serializers.ListField(child=serializers.CharField())
-
-
-class PptxComponentMappingSerializer(serializers.ModelSerializer):
-    slide_layout_id = serializers.UUIDField(source='slide_layout.id', read_only=True)
-    slide_layout_name = serializers.CharField(source='slide_layout.layout_name', read_only=True)
-    placeholder_mappings = PptxPlaceholderMappingSerializer(many=True, read_only=True)
-
-    class Meta:
-        model = PptxComponentMapping
-        fields = [
-            'id', 'component_type', 'slide_layout', 'slide_layout_id',
-            'slide_layout_name', 'placeholder_mappings',
-        ]
-        read_only_fields = ['id']
-
-
-class PptxComponentMappingCreateUpdateSerializer(serializers.Serializer):
-    component_type = serializers.ChoiceField(choices=COMPONENT_TYPE_CHOICES)
-    slide_layout_id = serializers.UUIDField()
 
 
 class PptxSlideLayoutComponentUpdateSerializer(serializers.Serializer):
