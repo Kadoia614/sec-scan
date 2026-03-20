@@ -3,7 +3,11 @@ from django.views.generic import RedirectView
 
 from secmatrix.views.auth import (
     EmailStepView, MfaStepView, PasswordStepView, TokenRefreshView,
-    ChangePasswordView,
+    ChangePasswordView, TokenFromPATView,
+)
+from secmatrix.views.profile import (
+    ProfileUpdateView,
+    PersonalAccessTokenListCreateView, PersonalAccessTokenRevokeView,
 )
 from secmatrix.views.company import CompanyListCreateView, CompanyDetailView
 from secmatrix.views.me import MeView
@@ -90,6 +94,12 @@ urlpatterns = [
     path('api/auth/refresh/', TokenRefreshView.as_view(), name='auth-refresh'),
     path('api/auth/me/', MeView.as_view(), name='auth-me'),
     path('api/auth/change-password/', ChangePasswordView.as_view(), name='auth-change-password'),
+    path('api/auth/token/', TokenFromPATView.as_view(), name='auth-token-pat'),
+
+    # Profile & Personal Access Tokens
+    path('api/profile/', ProfileUpdateView.as_view(), name='profile-update'),
+    path('api/profile/tokens/', PersonalAccessTokenListCreateView.as_view(), name='pat-list'),
+    path('api/profile/tokens/<uuid:pat_pk>/revoke/', PersonalAccessTokenRevokeView.as_view(), name='pat-revoke'),
 
     # Company CRUD
     path('api/companies/', CompanyListCreateView.as_view(), name='company-list'),

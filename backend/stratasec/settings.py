@@ -56,7 +56,7 @@ def _smart_cast(value: str):
 
 START_TIME = datetime.datetime.now()
 APP_STARTED = str(int(datetime.datetime.now().timestamp()))
-VERSION = 'v1.0.36'
+VERSION = 'v1.0.37'
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -295,6 +295,7 @@ SPECTACULAR_SETTINGS = {
         {'name': 'Detections', 'description': 'Detecções e respostas (Blue/Purple Team)'},
         {'name': 'ChatGPT', 'description': 'Integração com ChatGPT'},
         {'name': 'MITRE ATT&CK', 'description': 'Base MITRE ATT&CK'},
+        {'name': 'Profile', 'description': 'Perfil do usuário e tokens de acesso pessoal'},
         {'name': 'Dashboard', 'description': 'Dashboard e estatísticas'},
     ],
     'COMPONENT_SPLIT_REQUEST': True,

@@ -28,6 +28,7 @@ import ChatGPTSettingsPage from "pages/admin/ChatGPTSettings";
 import PentestTypes from "pages/admin/PentestTypes";
 import PentestTypeForm from "pages/admin/PentestTypeForm";
 import ApiDocs from "pages/admin/ApiDocs";
+import Profile from "pages/Profile";
 import SessionExpiredModal from "components/SessionExpiredModal";
 import "./App.css";
 
@@ -84,6 +85,7 @@ function App() {
               <Route path="/admin/chatgpt" element={<ChatGPTSettingsPage />} />
               <Route path="/admin/settings" element={<AdminSettings />} />
               <Route path="/admin/api-docs" element={<ApiDocs />} />
+              <Route path="/profile" element={<Profile />} />
             </Route>
 
             <Route path="/" element={<Navigate to="/dashboard" replace />} />

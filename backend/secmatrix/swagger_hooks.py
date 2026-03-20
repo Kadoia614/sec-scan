@@ -20,6 +20,7 @@ TAG_MAP = [
     ('/api/pentests/', 'Pentests'),
     ('/api/chatgpt-settings/', 'ChatGPT'),
     ('/api/detection-tools/', 'Detections'),
+    ('/api/profile/', 'Profile'),
     ('/api/evidences/', 'Activities'),
     ('/api/mitre/', 'MITRE ATT&CK'),
     ('/api/docs/', 'Documentation'),

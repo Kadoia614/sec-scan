@@ -20,6 +20,7 @@ import {
   ChevronDown,
   LogOut,
   List,
+  User,
 } from "lucide-react";
 import { useAuth } from "contexts/AuthContext";
 import { SidebarProvider } from "contexts/SidebarContext";
@@ -511,11 +512,15 @@ export default function AppLayout({ darkMode, setDarkMode }) {
               <span>Home</span>
             </button>
           ) : (
-            <div className="text-sm text-[#999]">
+            <Link
+              to="/profile"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-[#999] hover:text-[#f2f2f2] hover:bg-[#292929] transition-colors"
+            >
+              <User size={16} />
               <span className="font-medium text-[#f2f2f2]">
                 {user?.first_name || user?.email}
               </span>
-            </div>
+            </Link>
           )}
 
           <div className="h-6 w-px bg-[#333]" />

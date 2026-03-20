@@ -41,6 +41,7 @@ from secmatrix.dbmodels.refuted_detection import RefutedDetection
 from secmatrix.dbmodels.pentest_requirement import PentestRequirement
 from secmatrix.dbmodels.pentest_stats import PentestStats
 from secmatrix.dbmodels.chatgpt_settings import ChatGPTSettings
+from secmatrix.dbmodels.personal_access_token import PersonalAccessToken
 
 
 class UserManager(BaseUserManager):

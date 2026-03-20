@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 
 from secmatrix.decorators import require_scope
 from secmatrix.jwe_auth import create_token
-from secmatrix.models import User
+from secmatrix.models import User, PersonalAccessToken
 from secmatrix.serializers import (
     EmailStepSerializer,
     MfaStepSerializer,
@@ -218,4 +218,70 @@ class TokenRefreshView(APIView):
     def post(self, request):
         return Response({
             'token': create_token(request.user),
+        })
+
+
+class TokenFromPATView(APIView):
+    """Authenticate using a Personal Access Token and return a JWE token."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        client_id = (request.data.get('client_id') or '').strip()
+        pat_token = (request.data.get('token') or '').strip()
+
+        if not client_id or not pat_token:
+            return Response(
+                {'detail': 'Os campos client_id e token são obrigatórios.'},
+                status=400,
+            )
+
+        # Validate user
+        try:
+            user = User.objects.get(pk=client_id)
+        except (User.DoesNotExist, ValueError):
+            return Response(
+                {'detail': 'Credenciais inválidas.'},
+                status=401,
+            )
+
+        if not user.is_active:
+            return Response(
+                {'detail': 'Usuário desativado.'},
+                status=401,
+            )
+
+        # Validate PAT
+        token_hash = PersonalAccessToken.hash_token(pat_token)
+        try:
+            pat = PersonalAccessToken.objects.get(
+                user=user,
+                token_hash=token_hash,
+                enabled=True,
+                revoked=False,
+            )
+        except PersonalAccessToken.DoesNotExist:
+            return Response(
+                {'detail': 'Credenciais inválidas.'},
+                status=401,
+            )
+
+        if pat.is_expired:
+            return Response(
+                {'detail': 'Token expirado.'},
+                status=401,
+            )
+
+        # Update last used
+        from django.utils import timezone
+        pat.last_used_at = timezone.now()
+        pat.save(update_fields=['last_used_at', 'updated'])
+
+        # Determine scope based on access level
+        scope = 'auth' if pat.access == 'write' else 'read'
+
+        return Response({
+            'token': create_token(user, scope=scope),
+            'access': pat.access,
+            'expires_at': pat.expires_at.isoformat(),
         })
