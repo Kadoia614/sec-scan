@@ -38,6 +38,21 @@ PLACEHOLDER_TYPE_MAP = {
 }
 
 
+def _save_progress(template, **kwargs):
+    """Save progress fields, ignoring errors if migration not yet applied."""
+    for k, v in kwargs.items():
+        setattr(template, k, v)
+    try:
+        template.save(update_fields=list(kwargs.keys()))
+    except Exception:
+        # Fields may not exist if migration 0050 not applied yet
+        fallback = {k: v for k, v in kwargs.items() if k not in (
+            'parse_stage', 'parse_total_layouts', 'parse_current_layout',
+        )}
+        if fallback:
+            template.save(update_fields=list(fallback.keys()))
+
+
 def parse_pptx_template(template):
     """Parse a PPTX template and extract slide layouts and placeholders.
 
@@ -61,13 +76,11 @@ def parse_pptx_template(template):
     total_layouts = sum(
         len(list(master.slide_layouts)) for master in prs.slide_masters
     )
-    template.parse_stage = 'layouts'
-    template.parse_total_layouts = total_layouts
-    template.parse_current_layout = 0
-    template.save(update_fields=[
-        'slide_width', 'slide_height',
-        'parse_stage', 'parse_total_layouts', 'parse_current_layout',
-    ])
+    _save_progress(
+        template,
+        slide_width=prs.slide_width, slide_height=prs.slide_height,
+        parse_stage='layouts', parse_total_layouts=total_layouts, parse_current_layout=0,
+    )
 
     current = 0
     for master_idx, master in enumerate(prs.slide_masters):
@@ -114,12 +127,9 @@ def parse_pptx_template(template):
                 )
 
             current += 1
-            template.parse_current_layout = current
-            template.save(update_fields=['parse_current_layout'])
+            _save_progress(template, parse_current_layout=current)
 
-    template.parsed = True
-    template.parse_stage = 'done'
-    template.save(update_fields=['parsed', 'parse_stage'])
+    _save_progress(template, parsed=True, parse_stage='done')
 
     logger.info(
         f'Parsed PPTX template {template.id}: '
@@ -205,13 +215,11 @@ def generate_layout_thumbnails(template):
     generated = 0
 
     # Update progress for thumbnail stage
-    template.parse_stage = 'thumbnails'
-    template.parse_total_layouts = len(layouts)
-    template.parse_current_layout = 0
-    template.parsed = False
-    template.save(update_fields=[
-        'parse_stage', 'parse_total_layouts', 'parse_current_layout', 'parsed',
-    ])
+    _save_progress(
+        template,
+        parse_stage='thumbnails', parse_total_layouts=len(layouts),
+        parse_current_layout=0, parsed=False,
+    )
 
     for idx, layout in enumerate(layouts):
         try:
@@ -279,8 +287,7 @@ def generate_layout_thumbnails(template):
                 f'{layout.layout_name}: {e}'
             )
         finally:
-            template.parse_current_layout = idx + 1
-            template.save(update_fields=['parse_current_layout'])
+            _save_progress(template, parse_current_layout=idx + 1)
 
     logger.info(
         f'Generated {generated}/{len(layouts)} thumbnails '

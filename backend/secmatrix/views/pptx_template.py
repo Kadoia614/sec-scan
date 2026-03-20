@@ -180,8 +180,11 @@ class PptxTemplateReparseView(APIView):
         template.parse_stage = ''
         template.parse_total_layouts = 0
         template.parse_current_layout = 0
+        template.parse_pid = 0
+        template.parse_error = ''
         template.save(update_fields=[
             'parsed', 'parse_stage', 'parse_total_layouts', 'parse_current_layout',
+            'parse_pid', 'parse_error',
         ])
 
         # Parse template in background process
@@ -408,18 +411,40 @@ def _parse_template_background(template_id):
     """
     manage_py = os.path.join(django_settings.BASE_DIR, 'manage.py')
     python = sys.executable
+    cmd = f'{python} {manage_py} parse_pptx_template {template_id}'
 
-    log_dir = getattr(django_settings, 'DATA_DIR', django_settings.BASE_DIR)
-    log_file = os.path.join(str(log_dir), 'pptx_parse.log')
+    # Log output to DATA_DIR/pptx_parse.log
+    log_dir = str(getattr(django_settings, 'DATA_DIR', django_settings.BASE_DIR))
+    os.makedirs(log_dir, exist_ok=True)
+    log_file = os.path.join(log_dir, 'pptx_parse.log')
 
     try:
         fout = open(log_file, 'a')
-        subprocess.Popen(
-            [python, manage_py, 'parse_pptx_template', str(template_id)],
-            stdout=fout,
-            stderr=fout,
+    except Exception:
+        fout = subprocess.DEVNULL
+
+    try:
+        logger.info(f'Launching background parse: {cmd}')
+        proc = subprocess.Popen(
+            cmd,
+            shell=True,
+            stdout=fout if fout != subprocess.DEVNULL else subprocess.DEVNULL,
+            stderr=fout if fout != subprocess.DEVNULL else subprocess.DEVNULL,
             start_new_session=True,
         )
-        logger.info(f'Started background parsing for template {template_id}')
+        # Save PID for monitoring
+        try:
+            from secmatrix.models import PptxTemplate
+            PptxTemplate.objects.filter(pk=template_id).update(parse_pid=proc.pid)
+        except Exception:
+            pass
+        logger.info(f'Started background parsing for template {template_id} (pid={proc.pid})')
     except Exception as e:
         logger.exception(f'Failed to start background parsing: {e}')
+        try:
+            from secmatrix.models import PptxTemplate
+            PptxTemplate.objects.filter(pk=template_id).update(
+                parse_stage='error', parse_error=str(e),
+            )
+        except Exception:
+            pass

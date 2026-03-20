@@ -49,13 +49,17 @@ export default function PptxTemplates() {
   // Poll while any template is not yet parsed
   const pollingRef = useRef(null);
   useEffect(() => {
-    const hasPending = templates.some((t) => t.enabled && !t.parsed);
+    const hasPending = templates.some(
+      (t) => t.enabled && !t.parsed && t.parse_stage !== "error"
+    );
     if (hasPending) {
       pollingRef.current = setInterval(async () => {
         try {
           const res = await api.get("/api/pptx-templates/");
           setTemplates(res.data);
-          const stillPending = res.data.some((t) => t.enabled && !t.parsed);
+          const stillPending = res.data.some(
+            (t) => t.enabled && !t.parsed && t.parse_stage !== "error"
+          );
           if (!stillPending && pollingRef.current) {
             clearInterval(pollingRef.current);
             pollingRef.current = null;
@@ -261,6 +265,16 @@ export default function PptxTemplates() {
                     <CheckCircle2 className="h-4 w-4" />
                     Processado
                   </span>
+                ) : activeTemplate.parse_stage === "error" ? (
+                  <span className="flex items-center gap-1 text-sm text-red-500">
+                    <AlertCircle className="h-4 w-4" />
+                    Erro no processamento
+                  </span>
+                ) : !activeTemplate.parse_process_alive && activeTemplate.parse_pid > 0 ? (
+                  <span className="flex items-center gap-1 text-sm text-red-500">
+                    <AlertCircle className="h-4 w-4" />
+                    Processo interrompido
+                  </span>
                 ) : (
                   <span className="flex items-center gap-1 text-sm text-yellow-500">
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -303,6 +317,13 @@ export default function PptxTemplates() {
                 </span>
               </div>
             </div>
+
+            {activeTemplate.parse_error && (
+              <div className="mb-4 p-3 rounded-md bg-destructive/10 border border-destructive/20 text-destructive text-sm">
+                <p className="font-medium mb-1">Erro no processamento:</p>
+                <p className="text-xs font-mono opacity-80">{activeTemplate.parse_error}</p>
+              </div>
+            )}
 
             <div className="flex gap-2">
               {activeTemplate.parsed && (

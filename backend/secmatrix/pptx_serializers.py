@@ -1,8 +1,21 @@
+import os
+
 from rest_framework import serializers
 
 from secmatrix.models import PptxTemplate, PptxSlideLayout, PptxPlaceholderMapping
 from secmatrix.dbmodels.pptx_slide_layout import COMPONENT_TYPE_CHOICES
 from secmatrix.services.pptx_generator import COMPONENT_DATA_FIELDS
+
+
+def _is_pid_alive(pid):
+    """Check if a process with the given PID is still running."""
+    if not pid or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except (OSError, ProcessLookupError):
+        return False
 
 
 class PptxPlaceholderMappingSerializer(serializers.ModelSerializer):
@@ -61,12 +74,14 @@ class PptxSlideLayoutListSerializer(serializers.ModelSerializer):
 
 class PptxTemplateListSerializer(serializers.ModelSerializer):
     uploaded_by_name = serializers.SerializerMethodField()
+    parse_process_alive = serializers.SerializerMethodField()
 
     class Meta:
         model = PptxTemplate
         fields = [
             'id', 'name', 'description', 'parsed',
             'parse_stage', 'parse_total_layouts', 'parse_current_layout',
+            'parse_pid', 'parse_error', 'parse_process_alive',
             'uploaded_by', 'uploaded_by_name',
             'slide_width', 'slide_height',
             'created', 'updated', 'enabled',
@@ -74,6 +89,7 @@ class PptxTemplateListSerializer(serializers.ModelSerializer):
         read_only_fields = [
             'id', 'parsed',
             'parse_stage', 'parse_total_layouts', 'parse_current_layout',
+            'parse_pid', 'parse_error',
             'uploaded_by', 'slide_width', 'slide_height',
             'created', 'updated',
         ]
@@ -84,9 +100,15 @@ class PptxTemplateListSerializer(serializers.ModelSerializer):
             return name or obj.uploaded_by.email
         return None
 
+    def get_parse_process_alive(self, obj):
+        if not obj.parse_pid or obj.parse_pid <= 0:
+            return False
+        return _is_pid_alive(obj.parse_pid)
+
 
 class PptxTemplateDetailSerializer(serializers.ModelSerializer):
     uploaded_by_name = serializers.SerializerMethodField()
+    parse_process_alive = serializers.SerializerMethodField()
     slide_layouts = PptxSlideLayoutListSerializer(many=True, read_only=True)
 
     class Meta:
@@ -94,6 +116,7 @@ class PptxTemplateDetailSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'name', 'description', 'parsed',
             'parse_stage', 'parse_total_layouts', 'parse_current_layout',
+            'parse_pid', 'parse_error', 'parse_process_alive',
             'uploaded_by', 'uploaded_by_name',
             'slide_width', 'slide_height',
             'slide_layouts',
@@ -102,6 +125,7 @@ class PptxTemplateDetailSerializer(serializers.ModelSerializer):
         read_only_fields = [
             'id', 'parsed',
             'parse_stage', 'parse_total_layouts', 'parse_current_layout',
+            'parse_pid', 'parse_error',
             'uploaded_by', 'slide_width', 'slide_height',
             'created', 'updated',
         ]
@@ -111,6 +135,11 @@ class PptxTemplateDetailSerializer(serializers.ModelSerializer):
             name = f'{obj.uploaded_by.first_name} {obj.uploaded_by.last_name}'.strip()
             return name or obj.uploaded_by.email
         return None
+
+    def get_parse_process_alive(self, obj):
+        if not obj.parse_pid or obj.parse_pid <= 0:
+            return False
+        return _is_pid_alive(obj.parse_pid)
 
 
 class PptxTemplateUploadSerializer(serializers.Serializer):

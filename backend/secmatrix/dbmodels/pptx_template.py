@@ -26,7 +26,14 @@ class PptxTemplate(Base):
     parse_current_layout = models.IntegerField(default=0)
     parse_stage = models.CharField(
         max_length=30, default='', blank=True,
-        help_text='Etapa atual: layouts, thumbnails, done',
+        help_text='Etapa atual: layouts, thumbnails, done, error',
+    )
+    parse_pid = models.IntegerField(
+        default=0, help_text='PID do processo de parsing em background',
+    )
+    parse_error = models.TextField(
+        blank=True, default='',
+        help_text='Mensagem de erro caso o parsing falhe',
     )
 
     class Meta:
