@@ -1,0 +1,415 @@
+import logging
+import threading
+
+from rest_framework import serializers, status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from drf_spectacular.utils import extend_schema, inline_serializer
+
+from secmatrix.decorators import require_scope
+from secmatrix.models import PptxTemplate, PptxSlideLayout, PptxPlaceholderMapping
+from secmatrix.dbmodels.pptx_slide_layout import COMPONENT_TYPE_CHOICES
+from secmatrix.pptx_serializers import (
+    PptxTemplateListSerializer,
+    PptxTemplateDetailSerializer,
+    PptxTemplateUploadSerializer,
+    PptxSlideLayoutSerializer,
+    PptxSlideLayoutListSerializer,
+    PptxSlideLayoutComponentUpdateSerializer,
+    PptxPlaceholderMappingSerializer,
+    PptxPlaceholderMappingBulkUpdateSerializer,
+    PptxComponentTypeSerializer,
+)
+from secmatrix.services.pptx_generator import COMPONENT_DATA_FIELDS
+
+logger = logging.getLogger(__name__)
+
+
+class PptxTemplateListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary='Listar templates PPTX',
+        responses={200: PptxTemplateListSerializer(many=True)},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def get(self, request):
+        """List all PPTX templates."""
+        templates = PptxTemplate.objects.filter(
+            enabled=True,
+        ).select_related('uploaded_by')
+        serializer = PptxTemplateListSerializer(templates, many=True)
+        return Response(serializer.data)
+
+    @extend_schema(
+        summary='Upload de novo template PPTX',
+        request={'multipart/form-data': PptxTemplateUploadSerializer},
+        responses={201: PptxTemplateDetailSerializer},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def post(self, request):
+        """Upload a new PPTX template. Deactivates any existing active template."""
+        serializer = PptxTemplateUploadSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        # Deactivate all existing templates
+        PptxTemplate.objects.filter(enabled=True).update(enabled=False)
+
+        template = PptxTemplate.objects.create(
+            name=serializer.validated_data['name'],
+            description=serializer.validated_data.get('description', ''),
+            file=serializer.validated_data['file'],
+            uploaded_by=request.user,
+        )
+
+        # Parse template in background
+        thread = threading.Thread(
+            target=_parse_template_async,
+            args=(template.id,),
+            daemon=True,
+        )
+        thread.start()
+
+        return Response(
+            PptxTemplateDetailSerializer(template, context={'request': request}).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class PptxTemplateDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary='Obter detalhes de um template PPTX',
+        responses={200: PptxTemplateDetailSerializer},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def get(self, request, pk):
+        """Get template details including slide layouts."""
+        try:
+            template = PptxTemplate.objects.select_related('uploaded_by').prefetch_related(
+                'slide_layouts',
+            ).get(pk=pk, enabled=True)
+        except PptxTemplate.DoesNotExist:
+            return Response(
+                {'detail': 'Template não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        serializer = PptxTemplateDetailSerializer(
+            template, context={'request': request},
+        )
+        return Response(serializer.data)
+
+    @extend_schema(
+        summary='Atualizar template PPTX',
+        request=inline_serializer(
+            name='PptxTemplateUpdateRequest',
+            fields={
+                'name': serializers.CharField(required=False),
+                'description': serializers.CharField(required=False, allow_blank=True),
+            },
+        ),
+        responses={200: PptxTemplateDetailSerializer},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def put(self, request, pk):
+        """Update template name/description."""
+        try:
+            template = PptxTemplate.objects.get(pk=pk, enabled=True)
+        except PptxTemplate.DoesNotExist:
+            return Response(
+                {'detail': 'Template não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if 'name' in request.data:
+            template.name = request.data['name']
+        if 'description' in request.data:
+            template.description = request.data['description']
+        template.save()
+
+        return Response(
+            PptxTemplateDetailSerializer(template, context={'request': request}).data,
+        )
+
+    @extend_schema(
+        summary='Excluir template PPTX (soft delete)',
+        responses={204: None},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def delete(self, request, pk):
+        """Soft delete a PPTX template."""
+        try:
+            template = PptxTemplate.objects.get(pk=pk, enabled=True)
+        except PptxTemplate.DoesNotExist:
+            return Response(
+                {'detail': 'Template não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        template.enabled = False
+        template.save()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PptxTemplateReparseView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary='Re-extrair layouts do template PPTX',
+        responses={200: PptxTemplateDetailSerializer},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def post(self, request, pk):
+        """Re-parse the template to extract layouts and placeholders."""
+        try:
+            template = PptxTemplate.objects.get(pk=pk, enabled=True)
+        except PptxTemplate.DoesNotExist:
+            return Response(
+                {'detail': 'Template não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        template.parsed = False
+        template.save()
+
+        thread = threading.Thread(
+            target=_parse_template_async,
+            args=(template.id,),
+            daemon=True,
+        )
+        thread.start()
+
+        return Response(
+            PptxTemplateDetailSerializer(template, context={'request': request}).data,
+        )
+
+
+class PptxTemplateActiveView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary='Obter template PPTX ativo',
+        responses={
+            200: PptxTemplateListSerializer,
+            404: inline_serializer(
+                name='PptxTemplateActiveNotFound',
+                fields={'detail': serializers.CharField()},
+            ),
+        },
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='auth')
+    def get(self, request):
+        """Get the active (enabled) PPTX template, if any."""
+        template = PptxTemplate.objects.filter(
+            enabled=True,
+        ).select_related('uploaded_by').first()
+
+        if not template:
+            return Response(
+                {'detail': 'Nenhum template PPTX ativo.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        return Response(PptxTemplateListSerializer(template).data)
+
+
+class PptxLayoutListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary='Listar layouts do template agrupados por master',
+        responses={200: PptxSlideLayoutListSerializer(many=True)},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def get(self, request, pk):
+        """List all slide layouts for a template, grouped by master."""
+        try:
+            template = PptxTemplate.objects.get(pk=pk, enabled=True)
+        except PptxTemplate.DoesNotExist:
+            return Response(
+                {'detail': 'Template não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        layouts = PptxSlideLayout.objects.filter(
+            template=template, enabled=True,
+        ).order_by('master_index', 'layout_index')
+
+        serializer = PptxSlideLayoutListSerializer(
+            layouts, many=True, context={'request': request},
+        )
+        return Response(serializer.data)
+
+
+class PptxLayoutDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary='Obter detalhes de um layout',
+        responses={200: PptxSlideLayoutSerializer},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def get(self, request, pk, layout_pk):
+        """Get layout details with placeholder mappings."""
+        try:
+            layout = PptxSlideLayout.objects.prefetch_related(
+                'placeholder_mappings',
+            ).get(pk=layout_pk, template_id=pk, enabled=True)
+        except PptxSlideLayout.DoesNotExist:
+            return Response(
+                {'detail': 'Layout não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        serializer = PptxSlideLayoutSerializer(
+            layout, context={'request': request},
+        )
+        return Response(serializer.data)
+
+    @extend_schema(
+        summary='Atualizar component_type de um layout',
+        request=PptxSlideLayoutComponentUpdateSerializer,
+        responses={200: PptxSlideLayoutSerializer},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def put(self, request, pk, layout_pk):
+        """Update the component_type mapping for a layout."""
+        try:
+            layout = PptxSlideLayout.objects.get(
+                pk=layout_pk, template_id=pk, enabled=True,
+            )
+        except PptxSlideLayout.DoesNotExist:
+            return Response(
+                {'detail': 'Layout não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        serializer = PptxSlideLayoutComponentUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        layout.component_type = serializer.validated_data['component_type']
+        layout.save()
+
+        return Response(
+            PptxSlideLayoutSerializer(layout, context={'request': request}).data,
+        )
+
+
+class PptxLayoutMappingsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary='Listar mapeamentos de placeholder de um layout',
+        responses={200: PptxPlaceholderMappingSerializer(many=True)},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def get(self, request, pk, layout_pk):
+        """List placeholder mappings for a layout."""
+        try:
+            layout = PptxSlideLayout.objects.get(
+                pk=layout_pk, template_id=pk, enabled=True,
+            )
+        except PptxSlideLayout.DoesNotExist:
+            return Response(
+                {'detail': 'Layout não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        mappings = PptxPlaceholderMapping.objects.filter(
+            slide_layout=layout, enabled=True,
+        ).order_by('placeholder_idx')
+        serializer = PptxPlaceholderMappingSerializer(mappings, many=True)
+        return Response(serializer.data)
+
+    @extend_schema(
+        summary='Atualizar mapeamentos de placeholder em lote',
+        request=PptxPlaceholderMappingBulkUpdateSerializer,
+        responses={200: PptxPlaceholderMappingSerializer(many=True)},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def put(self, request, pk, layout_pk):
+        """Bulk update data_field for placeholder mappings."""
+        try:
+            layout = PptxSlideLayout.objects.get(
+                pk=layout_pk, template_id=pk, enabled=True,
+            )
+        except PptxSlideLayout.DoesNotExist:
+            return Response(
+                {'detail': 'Layout não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        serializer = PptxPlaceholderMappingBulkUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        mapping_ids = {
+            str(m.id): m
+            for m in PptxPlaceholderMapping.objects.filter(
+                slide_layout=layout, enabled=True,
+            )
+        }
+
+        for item in serializer.validated_data['mappings']:
+            mapping = mapping_ids.get(str(item['id']))
+            if mapping:
+                mapping.data_field = item['data_field']
+                mapping.save()
+
+        # Return updated mappings
+        mappings = PptxPlaceholderMapping.objects.filter(
+            slide_layout=layout, enabled=True,
+        ).order_by('placeholder_idx')
+        return Response(
+            PptxPlaceholderMappingSerializer(mappings, many=True).data,
+        )
+
+
+class PptxComponentTypesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary='Listar tipos de componente e seus data fields disponíveis',
+        responses={200: PptxComponentTypeSerializer(many=True)},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def get(self, request):
+        """List all component types with their available data fields."""
+        result = []
+        for value, label in COMPONENT_TYPE_CHOICES:
+            if not value:
+                continue
+            result.append({
+                'component_type': value,
+                'label': label,
+                'available_data_fields': COMPONENT_DATA_FIELDS.get(value, []),
+            })
+        return Response(result)
+
+
+def _parse_template_async(template_id):
+    """Parse template in background thread."""
+    from django.db import close_old_connections
+    try:
+        close_old_connections()
+        template = PptxTemplate.objects.get(pk=template_id)
+        from secmatrix.services.pptx_parser import parse_pptx_template, generate_layout_thumbnails
+        parse_pptx_template(template)
+        generate_layout_thumbnails(template)
+    except Exception as e:
+        logger.exception(f'Background template parsing failed: {e}')
+    finally:
+        close_old_connections()

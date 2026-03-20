@@ -11,13 +11,14 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
-from secmatrix.models import Pentest, Report, Retest
+from secmatrix.models import Pentest, PptxTemplate, Report, Retest
 from secmatrix.report_serializers import (
     ReportCreateSerializer,
     ReportDetailSerializer,
     ReportListSerializer,
 )
 from secmatrix.services.report_generator import generate_pentest_report
+from secmatrix.services.pptx_generator import generate_pptx_report
 from secmatrix.views.pentest import PentestBaseView
 
 logger = logging.getLogger(__name__)
@@ -28,7 +29,10 @@ def _generate_report_async(report_id):
     try:
         close_old_connections()
         report = Report.objects.get(pk=report_id)
-        generate_pentest_report(report)
+        if report.format == 'pptx':
+            generate_pptx_report(report)
+        else:
+            generate_pentest_report(report)
     except Exception as e:
         logger.exception(f'Background report generation failed: {e}')
     finally:
@@ -81,6 +85,32 @@ class ReportListCreateView(PentestBaseView):
                     status=status.HTTP_404_NOT_FOUND,
                 )
 
+        # Resolve optional pptx_template
+        report_format = serializer.validated_data.get('format', 'pdf')
+        pptx_template_obj = None
+        pptx_template_id = serializer.validated_data.get('pptx_template')
+        if report_format == 'pptx':
+            if pptx_template_id:
+                try:
+                    pptx_template_obj = PptxTemplate.objects.get(
+                        pk=pptx_template_id, enabled=True, parsed=True,
+                    )
+                except PptxTemplate.DoesNotExist:
+                    return Response(
+                        {'detail': 'Template PPTX não encontrado ou não processado.'},
+                        status=status.HTTP_404_NOT_FOUND,
+                    )
+            else:
+                # Use the active template
+                pptx_template_obj = PptxTemplate.objects.filter(
+                    enabled=True, parsed=True,
+                ).first()
+                if not pptx_template_obj:
+                    return Response(
+                        {'detail': 'Nenhum template PPTX ativo encontrado.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
         # Use pentest text fields as fallback when not provided in request
         text_fields = ['overview', 'scope', 'methodology', 'observations', 'final_considerations']
         text_values = {}
@@ -92,6 +122,8 @@ class ReportListCreateView(PentestBaseView):
             pentest=pentest,
             generated_by=request.user,
             retest=retest_obj,
+            format=report_format,
+            pptx_template=pptx_template_obj,
             classification=serializer.validated_data.get('classification', 'tlp_red'),
             version=serializer.validated_data.get('version', 'v1.0'),
             **text_values,
@@ -164,18 +196,18 @@ class ReportDetailView(PentestBaseView):
 class ReportDownloadView(PentestBaseView):
 
     @extend_schema(
-        summary='Baixar relatório PDF gerado',
+        summary='Baixar relatório gerado (PDF ou PPTX)',
         responses={
             200: {
                 'type': 'string',
                 'format': 'binary',
-                'description': 'Arquivo PDF do relatório',
+                'description': 'Arquivo do relatório (PDF ou PPTX)',
             },
         },
     )
     @require_scope(required_scope='auth')
     def get(self, request, pk, report_pk):
-        """Download the generated PDF report."""
+        """Download the generated report (PDF or PPTX)."""
         pentest, error = self.get_pentest(pk, request.user)
         if error:
             return error
@@ -197,7 +229,11 @@ class ReportDownloadView(PentestBaseView):
         try:
             report.file.open('rb')
             filename = report.file.name.split('/')[-1]
-            content_type = mimetypes.guess_type(filename)[0] or 'application/pdf'
+            default_type = (
+                'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+                if report.format == 'pptx' else 'application/pdf'
+            )
+            content_type = mimetypes.guess_type(filename)[0] or default_type
             response = FileResponse(
                 report.file,
                 content_type=content_type,

@@ -27,6 +27,9 @@ import DependencyGraph from "pages/pentests/DependencyGraph";
 import ChatGPTSettingsPage from "pages/admin/ChatGPTSettings";
 import PentestTypes from "pages/admin/PentestTypes";
 import PentestTypeForm from "pages/admin/PentestTypeForm";
+import PptxTemplates from "pages/admin/PptxTemplates";
+import PptxTemplateDetail from "pages/admin/PptxTemplateDetail";
+import PptxLayoutMapping from "pages/admin/PptxLayoutMapping";
 import ApiDocs from "pages/admin/ApiDocs";
 import Profile from "pages/Profile";
 import SessionExpiredModal from "components/SessionExpiredModal";
@@ -82,6 +85,9 @@ function App() {
               <Route path="/admin/pentest-types" element={<PentestTypes />} />
               <Route path="/admin/pentest-types/new" element={<PentestTypeForm />} />
               <Route path="/admin/pentest-types/:id/edit" element={<PentestTypeForm />} />
+              <Route path="/admin/pptx-templates" element={<PptxTemplates />} />
+              <Route path="/admin/pptx-templates/:id" element={<PptxTemplateDetail />} />
+              <Route path="/admin/pptx-templates/:id/layouts/:layoutId/mapping" element={<PptxLayoutMapping />} />
               <Route path="/admin/chatgpt" element={<ChatGPTSettingsPage />} />
               <Route path="/admin/settings" element={<AdminSettings />} />
               <Route path="/admin/api-docs" element={<ApiDocs />} />

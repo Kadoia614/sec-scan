@@ -1,0 +1,151 @@
+from rest_framework import serializers
+
+from secmatrix.models import PptxTemplate, PptxSlideLayout, PptxPlaceholderMapping
+from secmatrix.dbmodels.pptx_slide_layout import COMPONENT_TYPE_CHOICES
+from secmatrix.services.pptx_generator import COMPONENT_DATA_FIELDS
+
+
+class PptxPlaceholderMappingSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PptxPlaceholderMapping
+        fields = [
+            'id', 'placeholder_idx', 'placeholder_name',
+            'placeholder_type', 'data_field',
+        ]
+        read_only_fields = ['id', 'placeholder_idx', 'placeholder_name', 'placeholder_type']
+
+
+class PptxSlideLayoutSerializer(serializers.ModelSerializer):
+    placeholder_mappings = PptxPlaceholderMappingSerializer(many=True, read_only=True)
+    thumbnail_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PptxSlideLayout
+        fields = [
+            'id', 'master_name', 'master_index', 'layout_name', 'layout_index',
+            'thumbnail_url', 'placeholder_count', 'placeholders_json',
+            'component_type', 'placeholder_mappings',
+        ]
+        read_only_fields = [
+            'id', 'master_name', 'master_index', 'layout_name', 'layout_index',
+            'thumbnail_url', 'placeholder_count', 'placeholders_json',
+        ]
+
+    def get_thumbnail_url(self, obj):
+        if obj.thumbnail:
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(obj.thumbnail.url)
+            return obj.thumbnail.url
+        return None
+
+
+class PptxSlideLayoutListSerializer(serializers.ModelSerializer):
+    thumbnail_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PptxSlideLayout
+        fields = [
+            'id', 'master_name', 'master_index', 'layout_name', 'layout_index',
+            'thumbnail_url', 'placeholder_count', 'component_type',
+        ]
+
+    def get_thumbnail_url(self, obj):
+        if obj.thumbnail:
+            request = self.context.get('request')
+            if request:
+                return request.build_absolute_uri(obj.thumbnail.url)
+            return obj.thumbnail.url
+        return None
+
+
+class PptxTemplateListSerializer(serializers.ModelSerializer):
+    uploaded_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PptxTemplate
+        fields = [
+            'id', 'name', 'description', 'parsed',
+            'uploaded_by', 'uploaded_by_name',
+            'slide_width', 'slide_height',
+            'created', 'updated', 'enabled',
+        ]
+        read_only_fields = [
+            'id', 'parsed', 'uploaded_by', 'slide_width', 'slide_height',
+            'created', 'updated',
+        ]
+
+    def get_uploaded_by_name(self, obj):
+        if obj.uploaded_by:
+            name = f'{obj.uploaded_by.first_name} {obj.uploaded_by.last_name}'.strip()
+            return name or obj.uploaded_by.email
+        return None
+
+
+class PptxTemplateDetailSerializer(serializers.ModelSerializer):
+    uploaded_by_name = serializers.SerializerMethodField()
+    slide_layouts = PptxSlideLayoutListSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = PptxTemplate
+        fields = [
+            'id', 'name', 'description', 'parsed',
+            'uploaded_by', 'uploaded_by_name',
+            'slide_width', 'slide_height',
+            'slide_layouts',
+            'created', 'updated', 'enabled',
+        ]
+        read_only_fields = [
+            'id', 'parsed', 'uploaded_by', 'slide_width', 'slide_height',
+            'created', 'updated',
+        ]
+
+    def get_uploaded_by_name(self, obj):
+        if obj.uploaded_by:
+            name = f'{obj.uploaded_by.first_name} {obj.uploaded_by.last_name}'.strip()
+            return name or obj.uploaded_by.email
+        return None
+
+
+class PptxTemplateUploadSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=255)
+    description = serializers.CharField(required=False, allow_blank=True, default='')
+    file = serializers.FileField()
+
+    def validate_file(self, value):
+        if not value.name.lower().endswith('.pptx'):
+            raise serializers.ValidationError(
+                'O arquivo deve ser um PPTX válido (.pptx).'
+            )
+        return value
+
+
+class PptxPlaceholderMappingBulkUpdateSerializer(serializers.Serializer):
+    mappings = serializers.ListField(
+        child=serializers.DictField(),
+        allow_empty=False,
+    )
+
+    def validate_mappings(self, value):
+        for item in value:
+            if 'id' not in item:
+                raise serializers.ValidationError(
+                    'Cada mapeamento deve conter um "id".'
+                )
+            if 'data_field' not in item:
+                raise serializers.ValidationError(
+                    'Cada mapeamento deve conter um "data_field".'
+                )
+        return value
+
+
+class PptxComponentTypeSerializer(serializers.Serializer):
+    component_type = serializers.CharField()
+    label = serializers.CharField()
+    available_data_fields = serializers.ListField(child=serializers.CharField())
+
+
+class PptxSlideLayoutComponentUpdateSerializer(serializers.Serializer):
+    component_type = serializers.ChoiceField(
+        choices=COMPONENT_TYPE_CHOICES, allow_blank=True,
+    )

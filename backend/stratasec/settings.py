@@ -56,7 +56,7 @@ def _smart_cast(value: str):
 
 START_TIME = datetime.datetime.now()
 APP_STARTED = str(int(datetime.datetime.now().timestamp()))
-VERSION = 'v1.0.50'
+VERSION = 'v1.0.51'
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -289,7 +289,8 @@ SPECTACULAR_SETTINGS = {
         {'name': 'Pentest Types', 'description': 'Tipos de teste e frameworks'},
         {'name': 'Pentests', 'description': 'Gestão de testes de invasão'},
         {'name': 'Activities', 'description': 'Atividades e evidências'},
-        {'name': 'Reports', 'description': 'Relatórios PDF'},
+        {'name': 'Reports', 'description': 'Relatórios PDF e PPTX'},
+        {'name': 'Templates PPTX', 'description': 'Gestão de templates PPTX para relatórios'},
         {'name': 'Retests', 'description': 'Retestes de atividades'},
         {'name': 'Requirements', 'description': 'Requisitos de teste'},
         {'name': 'Detections', 'description': 'Detecções e respostas (Blue/Purple Team)'},

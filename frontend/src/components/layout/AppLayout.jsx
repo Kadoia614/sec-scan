@@ -13,6 +13,7 @@ import {
   Bot,
   Home,
   FileCode2,
+  FileSliders,
   Moon,
   Sun,
   ChevronLeft,
@@ -69,6 +70,7 @@ const menuStructure = [
     children: [
       { id: "companies", path: "/admin/companies", label: "Empresas", icon: Building2 },
       { id: "pentest-types", path: "/admin/pentest-types", label: "Tipos de Teste", icon: ClipboardList },
+      { id: "pptx-templates", path: "/admin/pptx-templates", label: "Templates PPTX", icon: FileSliders },
       { id: "chatgpt", path: "/admin/chatgpt", label: "ChatGPT", icon: Bot },
       { id: "settings", path: "/admin/settings", label: "Configurações", icon: Settings },
     ],

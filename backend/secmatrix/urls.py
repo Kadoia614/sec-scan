@@ -63,6 +63,12 @@ from secmatrix.views.requirement import (
     RequirementFulfillView,
 )
 from secmatrix.views.chatgpt import ChatGPTSettingsView, PentestGenerateAITextsView
+from secmatrix.views.pptx_template import (
+    PptxTemplateListCreateView, PptxTemplateDetailView,
+    PptxTemplateReparseView, PptxTemplateActiveView,
+    PptxLayoutListView, PptxLayoutDetailView, PptxLayoutMappingsView,
+    PptxComponentTypesView,
+)
 from secmatrix.views.swagger import (
     ProtectedSchemaView, ProtectedSwaggerView, ProtectedRedocView,
 )
@@ -182,6 +188,16 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/responses/<uuid:response_pk>/', ResponseLogDetailView.as_view(), name='response-detail'),
     path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/evidences/', DetectionEvidenceListCreateView.as_view(), name='detection-evidence-list'),
     path('api/pentests/<uuid:pk>/detections/<uuid:detection_pk>/evidences/<uuid:evidence_pk>/', DetectionEvidenceDetailView.as_view(), name='detection-evidence-detail'),
+
+    # PPTX Templates
+    path('api/pptx-templates/', PptxTemplateListCreateView.as_view(), name='pptx-template-list'),
+    path('api/pptx-templates/active/', PptxTemplateActiveView.as_view(), name='pptx-template-active'),
+    path('api/pptx-templates/<uuid:pk>/', PptxTemplateDetailView.as_view(), name='pptx-template-detail'),
+    path('api/pptx-templates/<uuid:pk>/reparse/', PptxTemplateReparseView.as_view(), name='pptx-template-reparse'),
+    path('api/pptx-templates/<uuid:pk>/layouts/', PptxLayoutListView.as_view(), name='pptx-layout-list'),
+    path('api/pptx-templates/<uuid:pk>/layouts/<uuid:layout_pk>/', PptxLayoutDetailView.as_view(), name='pptx-layout-detail'),
+    path('api/pptx-templates/<uuid:pk>/layouts/<uuid:layout_pk>/mappings/', PptxLayoutMappingsView.as_view(), name='pptx-layout-mappings'),
+    path('api/pptx-component-types/', PptxComponentTypesView.as_view(), name='pptx-component-types'),
 
     # ChatGPT Integration
     path('api/chatgpt-settings/', ChatGPTSettingsView.as_view(), name='chatgpt-settings'),
