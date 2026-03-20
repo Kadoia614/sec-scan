@@ -38,19 +38,25 @@ PLACEHOLDER_TYPE_MAP = {
 }
 
 
+_PROGRESS_FIELDS = {
+    'parse_stage', 'parse_total_layouts', 'parse_current_layout',
+    'parse_pid', 'parse_error',
+}
+
+
 def _save_progress(template, **kwargs):
-    """Save progress fields, ignoring errors if migration not yet applied."""
+    """Save progress fields, falling back gracefully if columns don't exist yet."""
     for k, v in kwargs.items():
         setattr(template, k, v)
     try:
         template.save(update_fields=list(kwargs.keys()))
     except Exception:
-        # Fields may not exist if migration 0050 not applied yet
-        fallback = {k: v for k, v in kwargs.items() if k not in (
-            'parse_stage', 'parse_total_layouts', 'parse_current_layout',
-        )}
+        fallback = {k: v for k, v in kwargs.items() if k not in _PROGRESS_FIELDS}
         if fallback:
-            template.save(update_fields=list(fallback.keys()))
+            try:
+                template.save(update_fields=list(fallback.keys()))
+            except Exception:
+                pass
 
 
 def parse_pptx_template(template):
@@ -82,6 +88,7 @@ def parse_pptx_template(template):
         parse_stage='layouts', parse_total_layouts=total_layouts, parse_current_layout=0,
     )
 
+    print(f'Extraindo {total_layouts} layouts...', flush=True)
     current = 0
     for master_idx, master in enumerate(prs.slide_masters):
         master_name = master.name or f'Slide Master {master_idx + 1}'
@@ -127,8 +134,10 @@ def parse_pptx_template(template):
                 )
 
             current += 1
+            print(f'  Layout {current} de {total_layouts}: {layout_name}', flush=True)
             _save_progress(template, parse_current_layout=current)
 
+    print(f'Layouts extraídos: {current}/{total_layouts}', flush=True)
     _save_progress(template, parsed=True, parse_stage='done')
 
     logger.info(
