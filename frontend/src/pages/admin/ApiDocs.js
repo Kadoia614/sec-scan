@@ -169,7 +169,7 @@ export default function ApiDocs() {
         .dark .swagger-container .swagger-ui .response-col_description__inner pre,
         .dark .swagger-container .swagger-ui .request-body-column pre,
         .dark .swagger-container .swagger-ui .example-value-render pre {
-          background: rgb(51, 51, 51) !important;
+          background: rgb(31, 31, 31) !important;
           color: #cbd5e1 !important;
           border-radius: 4px !important;
           border: 1px solid #444 !important;
@@ -344,7 +344,7 @@ export default function ApiDocs() {
         .dark .swagger-container .swagger-ui .response-content-type.controls-accept-header select,
         .dark .swagger-container .swagger-ui .body-param-content-type select,
         .dark .swagger-container .swagger-ui .content-type {
-          background: #1e293b !important;
+          background: rgb(31, 31, 31) !important;
           color: #e2e8f0 !important;
           border-color: #334155 !important;
         }
