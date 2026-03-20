@@ -85,6 +85,24 @@ def _generate_text_thumbnail(file_content, file_path, file_type):
 class ActivityBaseView(APIView):
     permission_classes = [IsAuthenticated]
 
+    def _should_hide_blue_team(self, user, pentest):
+        """Red team members must not see blue team data during active pentest."""
+        if user.is_admin:
+            return False
+        if user.company_memberships.filter(
+            company=pentest.company, is_admin=True
+        ).exists():
+            return False
+        from datetime import date
+        today = date.today()
+        is_active = pentest.start_date and pentest.end_date and pentest.start_date <= today <= pentest.end_date
+        if not is_active:
+            return False
+        membership = pentest.members.filter(user=user).first()
+        if not membership:
+            return False
+        return membership.team == 'red_team'
+
     def _can_view_pentest(self, user, pentest):
         if user.is_admin:
             return True
@@ -179,7 +197,11 @@ class ActivityListCreateView(ActivityBaseView):
         if owasp_item_id:
             activities = activities.filter(owasp_item_id=owasp_item_id)
 
-        serializer = ActivityListSerializer(activities, many=True)
+        # Hide blue team data from red team members during active pentest
+        hide_blue = self._should_hide_blue_team(request.user, pentest)
+        serializer = ActivityListSerializer(
+            activities, many=True, context={'hide_blue_team': hide_blue},
+        )
         return Response(serializer.data)
 
     @extend_schema(

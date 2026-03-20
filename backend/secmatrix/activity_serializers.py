@@ -93,12 +93,16 @@ class ActivityListSerializer(serializers.ModelSerializer):
         return obj.evidences.filter(enabled=True).count()
 
     def get_detection_status(self, obj):
+        if self.context.get('hide_blue_team'):
+            return None
         det = DetectionLog.objects.filter(
             activity=obj, enabled=True, refuted=False,
         ).values_list('status', flat=True).first()
         return det  # None if no detection
 
     def get_response_status(self, obj):
+        if self.context.get('hide_blue_team'):
+            return None
         resp = ResponseLog.objects.filter(
             detection__activity=obj, detection__enabled=True,
             detection__refuted=False, enabled=True,
