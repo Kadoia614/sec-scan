@@ -155,16 +155,10 @@ def generate_pptx_report(report):
         # Collect report data
         data = collect_report_data(report)
 
-        # Open the template PPTX
+        # Open the template PPTX — keep existing slides as-is
         template.file.open('rb')
         prs = Presentation(template.file)
         template.file.close()
-
-        # Remove all existing slides (we'll build from scratch using layouts)
-        while len(prs.slides) > 0:
-            rId = prs.slides._sldIdLst[0].rId
-            prs.part.drop_rel(rId)
-            del prs.slides._sldIdLst[0]
 
         # Get all mapped layouts ordered by component type priority
         component_order = [
