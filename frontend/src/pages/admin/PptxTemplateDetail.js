@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate, Navigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -42,6 +42,31 @@ export default function PptxTemplateDetail() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  // Poll while template is not yet parsed
+  const pollingRef = useRef(null);
+  useEffect(() => {
+    if (template && !template.parsed) {
+      pollingRef.current = setInterval(async () => {
+        try {
+          const res = await api.get(`/api/pptx-templates/${id}/`);
+          setTemplate(res.data);
+          if (res.data.parsed) {
+            clearInterval(pollingRef.current);
+            pollingRef.current = null;
+          }
+        } catch {
+          // ignore polling errors
+        }
+      }, 3000);
+    }
+    return () => {
+      if (pollingRef.current) {
+        clearInterval(pollingRef.current);
+        pollingRef.current = null;
+      }
+    };
+  }, [template?.parsed, id]);
 
   if (!user?.is_admin) {
     return <Navigate to="/dashboard" replace />;

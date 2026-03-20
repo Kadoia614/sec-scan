@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import {
   Upload,
@@ -45,6 +45,33 @@ export default function PptxTemplates() {
   useEffect(() => {
     fetchTemplates();
   }, [fetchTemplates]);
+
+  // Poll while any template is not yet parsed
+  const pollingRef = useRef(null);
+  useEffect(() => {
+    const hasPending = templates.some((t) => t.enabled && !t.parsed);
+    if (hasPending) {
+      pollingRef.current = setInterval(async () => {
+        try {
+          const res = await api.get("/api/pptx-templates/");
+          setTemplates(res.data);
+          const stillPending = res.data.some((t) => t.enabled && !t.parsed);
+          if (!stillPending && pollingRef.current) {
+            clearInterval(pollingRef.current);
+            pollingRef.current = null;
+          }
+        } catch {
+          // ignore polling errors
+        }
+      }, 3000);
+    }
+    return () => {
+      if (pollingRef.current) {
+        clearInterval(pollingRef.current);
+        pollingRef.current = null;
+      }
+    };
+  }, [templates]);
 
   if (!user?.is_admin) {
     return <Navigate to="/dashboard" replace />;

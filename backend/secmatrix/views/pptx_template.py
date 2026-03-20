@@ -1,11 +1,15 @@
 import logging
-import threading
+import os
+import subprocess
+import sys
 
 from rest_framework import serializers, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema, inline_serializer
+
+from django.conf import settings as django_settings
 
 from secmatrix.decorators import require_scope
 from secmatrix.models import PptxTemplate, PptxSlideLayout, PptxPlaceholderMapping
@@ -65,13 +69,8 @@ class PptxTemplateListCreateView(APIView):
             uploaded_by=request.user,
         )
 
-        # Parse template in background
-        thread = threading.Thread(
-            target=_parse_template_async,
-            args=(template.id,),
-            daemon=True,
-        )
-        thread.start()
+        # Parse template in background process
+        _parse_template_background(template.id)
 
         return Response(
             PptxTemplateDetailSerializer(template, context={'request': request}).data,
@@ -180,12 +179,8 @@ class PptxTemplateReparseView(APIView):
         template.parsed = False
         template.save()
 
-        thread = threading.Thread(
-            target=_parse_template_async,
-            args=(template.id,),
-            daemon=True,
-        )
-        thread.start()
+        # Parse template in background process
+        _parse_template_background(template.id)
 
         return Response(
             PptxTemplateDetailSerializer(template, context={'request': request}).data,
@@ -400,16 +395,22 @@ class PptxComponentTypesView(APIView):
         return Response(result)
 
 
-def _parse_template_async(template_id):
-    """Parse template in background thread."""
-    from django.db import close_old_connections
+def _parse_template_background(template_id):
+    """Launch template parsing as an independent background process.
+
+    Uses manage.py parse_pptx_template so the process survives
+    uWSGI worker recycling and browser refreshes.
+    """
+    manage_py = os.path.join(django_settings.BASE_DIR, 'manage.py')
+    python = sys.executable
+
     try:
-        close_old_connections()
-        template = PptxTemplate.objects.get(pk=template_id)
-        from secmatrix.services.pptx_parser import parse_pptx_template, generate_layout_thumbnails
-        parse_pptx_template(template)
-        generate_layout_thumbnails(template)
+        subprocess.Popen(
+            [python, manage_py, 'parse_pptx_template', str(template_id)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        logger.info(f'Started background parsing for template {template_id}')
     except Exception as e:
-        logger.exception(f'Background template parsing failed: {e}')
-    finally:
-        close_old_connections()
+        logger.exception(f'Failed to start background parsing: {e}')
