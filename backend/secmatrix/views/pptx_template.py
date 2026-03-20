@@ -177,7 +177,12 @@ class PptxTemplateReparseView(APIView):
             )
 
         template.parsed = False
-        template.save()
+        template.parse_stage = ''
+        template.parse_total_layouts = 0
+        template.parse_current_layout = 0
+        template.save(update_fields=[
+            'parsed', 'parse_stage', 'parse_total_layouts', 'parse_current_layout',
+        ])
 
         # Parse template in background process
         _parse_template_background(template.id)
@@ -404,11 +409,15 @@ def _parse_template_background(template_id):
     manage_py = os.path.join(django_settings.BASE_DIR, 'manage.py')
     python = sys.executable
 
+    log_dir = getattr(django_settings, 'DATA_DIR', django_settings.BASE_DIR)
+    log_file = os.path.join(str(log_dir), 'pptx_parse.log')
+
     try:
+        fout = open(log_file, 'a')
         subprocess.Popen(
             [python, manage_py, 'parse_pptx_template', str(template_id)],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdout=fout,
+            stderr=fout,
             start_new_session=True,
         )
         logger.info(f'Started background parsing for template {template_id}')
