@@ -136,47 +136,34 @@ export default function ApiDocs() {
           color: #cbd5e1 !important;
         }
         .dark .swagger-container .swagger-ui .opblock.opblock-get {
-          background: rgba(59,130,246,0.08) !important;
-          border-color: rgba(59,130,246,0.3) !important;
+          background: rgba(59,130,246,0.04) !important;
+          border-color: rgba(59,130,246,0.15) !important;
         }
         .dark .swagger-container .swagger-ui .opblock.opblock-post {
-          background: rgba(34,197,94,0.08) !important;
-          border-color: rgba(34,197,94,0.3) !important;
+          background: rgba(34,197,94,0.04) !important;
+          border-color: rgba(34,197,94,0.15) !important;
         }
         .dark .swagger-container .swagger-ui .opblock.opblock-put {
-          background: rgba(249,115,22,0.08) !important;
-          border-color: rgba(249,115,22,0.3) !important;
+          background: rgba(249,115,22,0.04) !important;
+          border-color: rgba(249,115,22,0.15) !important;
         }
         .dark .swagger-container .swagger-ui .opblock.opblock-delete {
-          background: rgba(239,68,68,0.08) !important;
-          border-color: rgba(239,68,68,0.3) !important;
+          background: rgba(239,68,68,0.04) !important;
+          border-color: rgba(239,68,68,0.15) !important;
         }
         .dark .swagger-container .swagger-ui .opblock.opblock-patch {
-          background: rgba(168,85,247,0.08) !important;
-          border-color: rgba(168,85,247,0.3) !important;
+          background: rgba(168,85,247,0.04) !important;
+          border-color: rgba(168,85,247,0.15) !important;
         }
         .dark .swagger-container .swagger-ui .opblock-body {
           background: transparent !important;
         }
-        .dark .swagger-container .swagger-ui .opblock.opblock-get .opblock-body {
-          background: rgba(59,130,246,0.04) !important;
-        }
-        .dark .swagger-container .swagger-ui .opblock.opblock-post .opblock-body {
-          background: rgba(34,197,94,0.04) !important;
-        }
-        .dark .swagger-container .swagger-ui .opblock.opblock-put .opblock-body {
-          background: rgba(249,115,22,0.04) !important;
-        }
-        .dark .swagger-container .swagger-ui .opblock.opblock-delete .opblock-body {
-          background: rgba(239,68,68,0.04) !important;
-        }
-        .dark .swagger-container .swagger-ui .opblock.opblock-patch .opblock-body {
-          background: rgba(168,85,247,0.04) !important;
-        }
         .dark .swagger-container .swagger-ui .opblock-body pre,
-        .dark .swagger-container .swagger-ui .opblock-body .highlight-code {
-          background: #1e293b !important;
-          color: #e2e8f0 !important;
+        .dark .swagger-container .swagger-ui .opblock-body .highlight-code,
+        .dark .swagger-container .swagger-ui .opblock-body pre.microlight {
+          background: #141b2a !important;
+          color: #cbd5e1 !important;
+          border-radius: 4px;
         }
         .dark .swagger-container .swagger-ui table thead tr th,
         .dark .swagger-container .swagger-ui table thead tr td,
@@ -244,23 +231,8 @@ export default function ApiDocs() {
         }
         /* Expanded operation sections */
         .dark .swagger-container .swagger-ui .opblock-section-header {
-          background: rgba(255,255,255,0.03) !important;
+          background: rgba(255,255,255,0.02) !important;
           border-bottom-color: #334155 !important;
-        }
-        .dark .swagger-container .swagger-ui .opblock.opblock-get .opblock-section-header {
-          background: rgba(59,130,246,0.08) !important;
-        }
-        .dark .swagger-container .swagger-ui .opblock.opblock-post .opblock-section-header {
-          background: rgba(34,197,94,0.08) !important;
-        }
-        .dark .swagger-container .swagger-ui .opblock.opblock-put .opblock-section-header {
-          background: rgba(249,115,22,0.08) !important;
-        }
-        .dark .swagger-container .swagger-ui .opblock.opblock-delete .opblock-section-header {
-          background: rgba(239,68,68,0.08) !important;
-        }
-        .dark .swagger-container .swagger-ui .opblock.opblock-patch .opblock-section-header {
-          background: rgba(168,85,247,0.08) !important;
         }
         .dark .swagger-container .swagger-ui .opblock-section-header h4,
         .dark .swagger-container .swagger-ui .opblock-section-header label {
@@ -320,8 +292,20 @@ export default function ApiDocs() {
         }
         /* Response body / example */
         .dark .swagger-container .swagger-ui .microlight,
-        .dark .swagger-container .swagger-ui .example {
-          background: #0f172a !important;
+        .dark .swagger-container .swagger-ui .example,
+        .dark .swagger-container .swagger-ui .example.microlight {
+          background: #141b2a !important;
+          color: #cbd5e1 !important;
+          border-color: #1e293b !important;
+        }
+        /* Content type selects */
+        .dark .swagger-container .swagger-ui .response-control-media-type__accept-message {
+          color: #64748b !important;
+        }
+        .dark .swagger-container .swagger-ui .response-content-type.controls-accept-header select,
+        .dark .swagger-container .swagger-ui .body-param-content-type select,
+        .dark .swagger-container .swagger-ui .content-type {
+          background: #1e293b !important;
           color: #e2e8f0 !important;
           border-color: #334155 !important;
         }
