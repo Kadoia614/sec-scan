@@ -90,6 +90,11 @@ class ReportListCreateView(PentestBaseView):
         pptx_template_obj = None
         pptx_template_id = serializer.validated_data.get('pptx_template')
         if report_format == 'pptx':
+            if not request.user.is_admin:
+                return Response(
+                    {'detail': 'Apenas administradores podem gerar relatórios PPTX.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             if pptx_template_id:
                 try:
                     pptx_template_obj = PptxTemplate.objects.get(
@@ -218,6 +223,12 @@ class ReportDownloadView(PentestBaseView):
             return Response(
                 {'detail': 'Relatorio nao encontrado.'},
                 status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if report.format == 'pptx' and not request.user.is_admin:
+            return Response(
+                {'detail': 'Apenas administradores podem baixar relatórios PPTX.'},
+                status=status.HTTP_403_FORBIDDEN,
             )
 
         if report.status != 'completed' or not report.file:
