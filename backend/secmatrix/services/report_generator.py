@@ -683,6 +683,14 @@ def _compute_blue_team_data(pentest, activities):
     if mttd_tool_s and mttd_siem_s and mttd_tool_s > 0:
         mttd_delta = f'{(mttd_siem_s / mttd_tool_s):.1f}x'
 
+    # MTTC geral (média dos canais com dados)
+    from secmatrix.stats_service import _format_duration
+    mttc_tool_s = det.get('mttc_tool_seconds')
+    mttc_siem_s = det.get('mttc_siem_seconds')
+    mttc_vals = [v for v in (mttc_tool_s, mttc_siem_s) if v]
+    mttc_seconds = sum(mttc_vals) / len(mttc_vals) if mttc_vals else None
+    mttc_formatted = _format_duration(mttc_seconds) if mttc_seconds else '—'
+
     # Detection method chart
     by_method = det.get('by_method', {})
     method_chart_b64 = _generate_method_chart(by_method)
@@ -857,6 +865,7 @@ def _build_finding_data(activity, figure_counter):
     return {
         'id': str(activity.pk),
         'name': activity.name,
+        'start_datetime': activity.start_datetime,
         'risk': risk,
         'risk_display': RISK_DISPLAY.get(risk, risk),
         'status': activity.status,

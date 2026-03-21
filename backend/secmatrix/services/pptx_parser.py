@@ -64,10 +64,31 @@ def parse_pptx_template(template):
 
     Creates PptxSlideLayout and PptxPlaceholderMapping records for each
     layout found in the template's slide masters.
-    """
-    from secmatrix.models import PptxSlideLayout, PptxPlaceholderMapping
 
-    # Clear existing layouts for this template
+    Preserves existing component mapping configurations by matching
+    layouts by name and restoring data_field assignments by placeholder_idx.
+    """
+    from secmatrix.models import PptxSlideLayout, PptxComponentMapping, PptxPlaceholderMapping
+
+    # --- Save existing configuration before deleting ---
+    saved_configs = {}  # component_type → {layout_name, mappings: {ph_idx: data_field}}
+    for cm in PptxComponentMapping.objects.filter(
+        template=template, enabled=True,
+    ).select_related('slide_layout').prefetch_related('placeholder_mappings'):
+        ph_map = {}
+        for pm in cm.placeholder_mappings.filter(enabled=True):
+            if pm.data_field:
+                ph_map[pm.placeholder_idx] = pm.data_field
+        saved_configs[cm.component_type] = {
+            'layout_name': cm.slide_layout.layout_name,
+            'placeholder_fields': ph_map,
+        }
+
+    if saved_configs:
+        print(f'Configurações salvas para restauração: {list(saved_configs.keys())}', flush=True)
+
+    # Clear existing layouts and mappings for this template
+    PptxComponentMapping.objects.filter(template=template).delete()
     PptxSlideLayout.objects.filter(template=template).delete()
 
     template.file.open('rb')
@@ -138,6 +159,44 @@ def parse_pptx_template(template):
             _save_progress(template, parse_current_layout=current)
 
     print(f'Layouts extraídos: {current}/{total_layouts}', flush=True)
+
+    # --- Restore saved component mapping configurations ---
+    if saved_configs:
+        # Build layout lookup by name
+        new_layouts_by_name = {}
+        for sl in PptxSlideLayout.objects.filter(template=template, enabled=True):
+            new_layouts_by_name[sl.layout_name] = sl
+
+        restored = 0
+        for comp_type, config in saved_configs.items():
+            layout = new_layouts_by_name.get(config['layout_name'])
+            if not layout:
+                print(f'  ⚠ Layout "{config["layout_name"]}" não encontrado para {comp_type}', flush=True)
+                continue
+
+            # Recreate component mapping
+            cm = PptxComponentMapping.objects.create(
+                template=template,
+                component_type=comp_type,
+                slide_layout=layout,
+            )
+
+            # Create placeholder mappings and restore data_field assignments
+            for ph in layout.placeholders_json or []:
+                data_field = config['placeholder_fields'].get(ph['idx'], '')
+                PptxPlaceholderMapping.objects.create(
+                    component_mapping=cm,
+                    placeholder_idx=ph['idx'],
+                    placeholder_name=ph.get('name', ''),
+                    placeholder_type=ph.get('type', ''),
+                    data_field=data_field,
+                )
+
+            restored += 1
+            print(f'  ✓ Restaurado: {comp_type} → {config["layout_name"]}', flush=True)
+
+        print(f'Configurações restauradas: {restored}/{len(saved_configs)}', flush=True)
+
     _save_progress(template, parsed=True, parse_stage='done')
 
     logger.info(
