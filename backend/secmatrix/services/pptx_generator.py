@@ -98,6 +98,20 @@ COMPONENT_DATA_FIELDS = {
 }
 
 
+# Order in which components are generated in the PPTX
+COMPONENT_GENERATION_ORDER = [
+    'cover', 'summary', 'scope', 'methodology',
+    'stakeholders',
+    'severity_chart', 'attack_chain',
+    'execution_stats',
+    'detection_summary', 'detection_times', 'detection_chart',
+    'timeline_cover', 'timeline',
+    'findings_cover', 'finding', 'evidence',
+    'retest_cover', 'retest_summary', 'retest_finding',
+    'observations', 'final_considerations',
+]
+
+
 def get_component_data_fields(component_type):
     """Return the list of available data fields for a component type."""
     return COMPONENT_DATA_FIELDS.get(component_type, [])
@@ -110,14 +124,14 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
     the given pixel dimensions.
 
     The layout mirrors the frontend Timeline.js:
-    - Central vertical line
+    - Central vertical line with sword/shield icons
     - Red Team cards on the left (activity info)
-    - Blue Team cards on the right (detection info, if available)
+    - Blue Team cards on the right (detection + timing info)
     """
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    from matplotlib.patches import FancyBboxPatch
+    from matplotlib.patches import FancyBboxPatch, Circle
 
     if not findings:
         return []
@@ -129,10 +143,10 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
     )
 
     # Layout constants (in data-coord units)
-    CARD_W = 4.0         # card width
-    CARD_H = 1.2         # card height per entry
-    V_GAP = 0.4          # vertical gap between entries
-    CENTER_GAP = 0.6     # gap for central line
+    CARD_W = 5.5         # card width
+    CARD_H = 2.4         # card height per entry
+    V_GAP = 0.5          # vertical gap between entries
+    CENTER_GAP = 1.2     # gap for central icons
     ENTRY_H = CARD_H + V_GAP
 
     # Figure dimensions in inches (use image pixel size at 150 DPI)
@@ -141,15 +155,13 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
     fig_h = img_height_px / DPI
 
     # How many entries fit per page
-    usable_h = fig_h - 0.6  # margin top/bottom
+    usable_h = fig_h - 0.6
     entries_per_page = max(int(usable_h / ENTRY_H), 1)
 
     # Paginate
     pages = []
     for i in range(0, len(sorted_findings), entries_per_page):
         pages.append(sorted_findings[i:i + entries_per_page])
-
-    total_pages = len(pages)
 
     risk_colors = {
         'critical': '#a855f7', 'high': '#ef4444', 'medium': '#f97316',
@@ -175,6 +187,11 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
         'not_detected': '#ef4444', 'not_applicable': '#9ca3af',
         'not_integrated': '#6b7280',
     }
+    response_labels = {
+        'no_incident': 'Sem incidente', 'responding': 'Respondendo',
+        'contained': 'Contido', 'eradicated': 'Erradicado',
+        'recovered': 'Recuperado', 'closed': 'Encerrado',
+    }
 
     def _fmt_dt(dt):
         if not dt:
@@ -183,8 +200,53 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
             return dt.strftime('%d/%m/%Y %H:%M')
         return str(dt)
 
-    def truncate(s, mx=35):
+    def _elapsed(from_dt, to_str):
+        """Compute elapsed time string from datetime to a formatted string timestamp."""
+        if not from_dt or not to_str:
+            return None
+        try:
+            from datetime import datetime as _dt
+            if hasattr(from_dt, 'timestamp'):
+                start = from_dt
+            else:
+                return None
+            # to_str is 'DD/MM/YYYY HH:MM'
+            end = _dt.strptime(to_str, '%d/%m/%Y %H:%M')
+            # Make both naive for comparison
+            if hasattr(start, 'tzinfo') and start.tzinfo:
+                start = start.replace(tzinfo=None)
+            diff = end - start
+            total_s = int(diff.total_seconds())
+            if total_s < 0:
+                return None
+            days = total_s // 86400
+            hours = (total_s % 86400) // 3600
+            mins = (total_s % 3600) // 60
+            if days > 0:
+                return f'{days}d {hours}h {mins}m'
+            if hours > 0:
+                return f'{hours}h {mins}m'
+            return f'{mins}m'
+        except Exception:
+            return None
+
+    def truncate(s, mx=45):
         return (s[:mx - 1] + '…') if s and len(s) > mx else (s or '')
+
+    def _draw_icon_circle(ax, cx, cy, radius, bg_color, border_color, symbol, sym_color, sym_size=10):
+        """Draw a circle with a Unicode symbol centered inside."""
+        circle = Circle(
+            (cx, cy), radius,
+            facecolor=bg_color, edgecolor=border_color,
+            linewidth=1.5, zorder=10,
+        )
+        ax.add_patch(circle)
+        ax.text(
+            cx, cy, symbol,
+            ha='center', va='center',
+            fontsize=sym_size, color=sym_color,
+            fontweight='bold', zorder=11,
+        )
 
     images_b64 = []
 
@@ -204,12 +266,13 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
         ax.plot(
             [center_x, center_x],
             [-0.1, len(page_entries) * ENTRY_H],
-            color='#d1d5db', linewidth=2, zorder=0,
+            color='#e5e7eb', linewidth=2.5, zorder=0,
         )
 
         for idx, finding in enumerate(page_entries):
             global_idx = page_idx * entries_per_page + idx
             y_top = idx * ENTRY_H
+            card_cy = y_top + CARD_H / 2
 
             # --- Red Team card (left) ---
             red_x = center_x - CENTER_GAP / 2 - CARD_W
@@ -218,92 +281,107 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
 
             box = FancyBboxPatch(
                 (red_x, y_top), CARD_W, CARD_H,
-                boxstyle='round,pad=0.06',
-                facecolor='#fef2f2', edgecolor='#fca5a5', linewidth=0.8,
+                boxstyle='round,pad=0.08',
+                facecolor='#fef2f2', edgecolor='#fecaca', linewidth=1.0,
             )
             ax.add_patch(box)
 
-            # Risk accent bar
-            ax.plot(
-                [red_x + 0.05, red_x + CARD_W - 0.05],
-                [y_top, y_top],
-                color=r_color, linewidth=3, solid_capstyle='round',
-            )
-
             # Step label + risk badge
-            step_text = f'Passo {global_idx + 1}'
+            step_text = f'PASSO {global_idx + 1}'
+            ax.text(
+                red_x + 0.25, y_top + 0.30,
+                step_text,
+                fontsize=8, color='#ef4444', fontweight='bold',
+                fontfamily='sans-serif',
+            )
+            # Risk badge
             risk_text = risk_labels.get(risk, '')
             ax.text(
-                red_x + 0.15, y_top + 0.2,
-                f'{step_text}  •  {risk_text}',
-                fontsize=5.5, color=r_color, fontweight='bold',
+                red_x + 0.25 + len(step_text) * 0.12 + 0.2, y_top + 0.30,
+                risk_text,
+                fontsize=7, color=r_color, fontweight='bold',
+                bbox=dict(
+                    boxstyle='round,pad=0.15',
+                    facecolor='white', edgecolor=r_color,
+                    linewidth=0.8,
+                ),
             )
 
             # Activity name
             ax.text(
-                red_x + 0.15, y_top + 0.45,
-                truncate(finding.get('name', ''), 40),
-                fontsize=7, color='#1f2937', fontweight='600',
+                red_x + 0.25, y_top + 0.75,
+                truncate(finding.get('name', ''), 50),
+                fontsize=11, color='#111827', fontweight='bold',
             )
 
             # Framework ref
             fw_text = finding.get('framework_ref_value', '')
             if fw_text:
                 ax.text(
-                    red_x + 0.15, y_top + 0.68,
-                    truncate(fw_text, 45),
-                    fontsize=5, color='#6b7280',
+                    red_x + 0.25, y_top + 1.15,
+                    truncate(fw_text, 55),
+                    fontsize=8, color='#6b7280',
                 )
 
             # Status + datetime
             status_text = status_labels.get(finding.get('status', ''), '')
             dt_text = _fmt_dt(finding.get('start_datetime'))
-            bottom_text = status_text
+            bottom_parts = []
+            if status_text:
+                bottom_parts.append(status_text)
             if dt_text:
-                bottom_text += f'  |  {dt_text}'
+                bottom_parts.append(f'\u23F1 {dt_text}')
             ax.text(
-                red_x + 0.15, y_top + 0.88,
-                bottom_text,
-                fontsize=5, color='#9ca3af',
+                red_x + 0.25, y_top + 1.55,
+                '    '.join(bottom_parts),
+                fontsize=8, color='#9ca3af',
             )
 
-            # --- Center icon (red dot) ---
-            ax.plot(
-                center_x, y_top + CARD_H / 2,
-                'o', color='#ef4444', markersize=8,
-                markeredgecolor='#fca5a5', markeredgewidth=1.5, zorder=5,
+            # --- Center icons ---
+            # Red team icon (sword ⚔)
+            _draw_icon_circle(
+                ax, center_x, card_cy - 0.35,
+                0.28, '#fef2f2', '#fca5a5', '\u2694', '#ef4444', 11,
             )
 
             # --- Blue Team card (right) ---
             if has_blue_team:
                 blue_x = center_x + CENTER_GAP / 2
                 has_det = finding.get('has_detection', False)
-                det_status = finding.get('detection_status_tool') or finding.get('detection_status_siem')
+                det_status_raw = finding.get('detection_status_tool') or finding.get('detection_status_siem')
 
-                if has_det and det_status:
-                    # Detection card
-                    det_color = det_status_colors.get(det_status, '#9ca3af')
-                    det_label = det_status_labels.get(det_status, det_status or '')
+                # Blue team icon (shield 🛡)
+                _draw_icon_circle(
+                    ax, center_x, card_cy + 0.35,
+                    0.28, '#eff6ff', '#93c5fd', '\u26CA', '#3b82f6', 11,
+                )
+
+                if has_det and det_status_raw:
+                    det_color = det_status_colors.get(det_status_raw, '#9ca3af')
+                    det_label = det_status_labels.get(det_status_raw, det_status_raw or '')
 
                     box_b = FancyBboxPatch(
                         (blue_x, y_top), CARD_W, CARD_H,
-                        boxstyle='round,pad=0.06',
-                        facecolor='#eff6ff', edgecolor='#93c5fd', linewidth=0.8,
+                        boxstyle='round,pad=0.08',
+                        facecolor='#eff6ff', edgecolor='#bfdbfe', linewidth=1.0,
                     )
                     ax.add_patch(box_b)
 
+                    # Header: DETECÇÃO + eye icon
                     ax.text(
-                        blue_x + 0.15, y_top + 0.2,
-                        'Detecção',
-                        fontsize=5.5, color='#3b82f6', fontweight='bold',
-                    )
-                    ax.text(
-                        blue_x + 0.15, y_top + 0.45,
-                        det_label,
-                        fontsize=7, color=det_color, fontweight='600',
+                        blue_x + 0.25, y_top + 0.30,
+                        'DETECÇÃO  \u25C9',
+                        fontsize=8, color='#3b82f6', fontweight='bold',
                     )
 
-                    # Tool / SIEM status
+                    # Detection status
+                    ax.text(
+                        blue_x + 0.25, y_top + 0.70,
+                        det_label,
+                        fontsize=11, color=det_color, fontweight='bold',
+                    )
+
+                    # Tool / SIEM detail
                     tool_st = finding.get('detection_status_tool', '')
                     siem_st = finding.get('detection_status_siem', '')
                     detail_parts = []
@@ -313,45 +391,101 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
                         detail_parts.append(f'SIEM: {det_status_labels.get(siem_st, siem_st)}')
                     if detail_parts:
                         ax.text(
-                            blue_x + 0.15, y_top + 0.68,
-                            truncate(' | '.join(detail_parts), 45),
-                            fontsize=5, color='#6b7280',
+                            blue_x + 0.25, y_top + 1.05,
+                            truncate(' \u2502 '.join(detail_parts), 55),
+                            fontsize=8, color='#4b5563',
                         )
 
-                    # Timing
-                    timing_parts = []
-                    det_at = finding.get('detection_tool_detected_at') or finding.get('detection_siem_detected_at')
-                    if det_at:
-                        timing_parts.append(f'Det: {det_at}')
-                    cont_at = finding.get('detection_tool_contained_at') or finding.get('detection_siem_contained_at')
-                    if cont_at:
-                        timing_parts.append(f'Cont: {cont_at}')
-                    if timing_parts:
+                    # Response status
+                    resp_status = finding.get('response_status')
+                    if resp_status and resp_status != 'no_incident':
+                        resp_label = response_labels.get(resp_status, resp_status)
                         ax.text(
-                            blue_x + 0.15, y_top + 0.88,
-                            truncate(' | '.join(timing_parts), 50),
-                            fontsize=5, color='#9ca3af',
+                            blue_x + 0.25, y_top + 1.35,
+                            f'\u26A0 {resp_label}',
+                            fontsize=8, color='#d97706', fontweight='600',
                         )
 
-                    # Blue dot
-                    ax.plot(
-                        center_x, y_top + CARD_H / 2,
-                        'o', color='#3b82f6', markersize=6,
-                        markeredgecolor='#93c5fd', markeredgewidth=1.5, zorder=6,
-                    )
+                    # Timing metrics
+                    start_dt = finding.get('start_datetime')
+                    timing_y = y_top + 1.65
+                    timing_line_h = 0.25
+
+                    # Time to detection
+                    det_at = finding.get('detection_tool_detected_at') or finding.get('detection_siem_detected_at')
+                    elapsed_det = _elapsed(start_dt, det_at)
+                    if elapsed_det:
+                        ax.text(
+                            blue_x + 0.25, timing_y,
+                            '\u23F1',
+                            fontsize=7, color='#3b82f6',
+                        )
+                        ax.text(
+                            blue_x + 0.55, timing_y,
+                            'Tempo até detecção:',
+                            fontsize=7, color='#6b7280',
+                        )
+                        ax.text(
+                            blue_x + 2.6, timing_y,
+                            elapsed_det,
+                            fontsize=7, color='#3b82f6', fontweight='bold',
+                        )
+                        timing_y += timing_line_h
+
+                    # Time to containment
+                    cont_at = finding.get('detection_tool_contained_at') or finding.get('detection_siem_contained_at')
+                    elapsed_cont = _elapsed(start_dt, cont_at)
+                    if elapsed_cont:
+                        ax.text(
+                            blue_x + 0.25, timing_y,
+                            '\u2298',
+                            fontsize=7, color='#10b981',
+                        )
+                        ax.text(
+                            blue_x + 0.55, timing_y,
+                            'Tempo até contenção:',
+                            fontsize=7, color='#6b7280',
+                        )
+                        ax.text(
+                            blue_x + 2.6, timing_y,
+                            elapsed_cont,
+                            fontsize=7, color='#10b981', fontweight='bold',
+                        )
+                        timing_y += timing_line_h
+
+                    # Time to response
+                    resp_at = finding.get('response_started_at')
+                    elapsed_resp = _elapsed(start_dt, resp_at)
+                    if elapsed_resp:
+                        ax.text(
+                            blue_x + 0.25, timing_y,
+                            '\u26A0',
+                            fontsize=7, color='#d97706',
+                        )
+                        ax.text(
+                            blue_x + 0.55, timing_y,
+                            'Tempo até resposta:',
+                            fontsize=7, color='#6b7280',
+                        )
+                        ax.text(
+                            blue_x + 2.6, timing_y,
+                            elapsed_resp,
+                            fontsize=7, color='#d97706', fontweight='bold',
+                        )
+
                 else:
                     # Empty blue card
                     box_b = FancyBboxPatch(
                         (blue_x, y_top), CARD_W, CARD_H,
-                        boxstyle='round,pad=0.06',
+                        boxstyle='round,pad=0.08',
                         facecolor='#f9fafb', edgecolor='#e5e7eb',
-                        linewidth=0.8, linestyle='dashed',
+                        linewidth=1.0, linestyle='dashed',
                     )
                     ax.add_patch(box_b)
                     ax.text(
-                        blue_x + CARD_W / 2, y_top + CARD_H / 2,
+                        blue_x + CARD_W / 2, card_cy,
                         'Sem detecção',
-                        fontsize=6, color='#d1d5db',
+                        fontsize=9, color='#d1d5db',
                         ha='center', va='center', style='italic',
                     )
 
@@ -475,17 +609,98 @@ def _set_placeholder_text(slide, ph_idx, text):
     return False
 
 
+def _fit_image_to_placeholder(image_b64, ph_width, ph_height):
+    """Resize image to fit placeholder aspect ratio with white padding.
+
+    This prevents insert_picture from cropping the image.
+    Returns a new base64 PNG string.
+    """
+    try:
+        from PIL import Image
+    except ImportError:
+        return image_b64  # fallback: return original
+
+    if not ph_width or not ph_height:
+        return image_b64
+
+    image_data = base64.b64decode(image_b64)
+    src = Image.open(io.BytesIO(image_data))
+
+    src_w, src_h = src.size
+    target_ratio = ph_width / ph_height
+    src_ratio = src_w / src_h
+
+    if abs(src_ratio - target_ratio) < 0.01:
+        return image_b64  # already matches
+
+    # Create canvas with placeholder aspect ratio (transparent background)
+    if src_ratio > target_ratio:
+        # Image is wider — fit to width, pad height
+        canvas_w = src_w
+        canvas_h = int(src_w / target_ratio)
+    else:
+        # Image is taller — fit to height, pad width
+        canvas_h = src_h
+        canvas_w = int(src_h * target_ratio)
+
+    canvas = Image.new('RGBA', (canvas_w, canvas_h), (0, 0, 0, 0))
+    # Convert source to RGBA if needed
+    if src.mode != 'RGBA':
+        src = src.convert('RGBA')
+    offset_x = (canvas_w - src_w) // 2
+    offset_y = (canvas_h - src_h) // 2
+    canvas.paste(src, (offset_x, offset_y), src)
+
+    buf = io.BytesIO()
+    canvas.save(buf, format='PNG')
+    buf.seek(0)
+    return base64.b64encode(buf.read()).decode('utf-8')
+
+
 def _set_placeholder_image(slide, ph_idx, image_b64):
-    """Replace a placeholder with an image from base64 data."""
+    """Replace a placeholder with an image from base64 data.
+
+    Supports both PICTURE placeholders (insert_picture) and
+    Content/Body placeholders (add_picture to slide, positioned over placeholder).
+    Fits the image to the placeholder aspect ratio before inserting.
+    """
     if not image_b64:
         return False
 
     for ph in slide.placeholders:
         if ph.placeholder_format.idx == ph_idx:
             try:
-                image_data = base64.b64decode(image_b64)
+                # Fit image to placeholder aspect ratio
+                fitted_b64 = _fit_image_to_placeholder(
+                    image_b64, ph.width, ph.height,
+                )
+                image_data = base64.b64decode(fitted_b64)
                 image_stream = io.BytesIO(image_data)
-                ph.insert_picture(image_stream)
+
+                # Try insert_picture first (works for PICTURE placeholders)
+                try:
+                    ph.insert_picture(image_stream)
+                    return True
+                except (AttributeError, TypeError):
+                    pass
+
+                # Fallback for Content/Body/Object placeholders:
+                # Add the image directly to the slide at the placeholder position
+                image_stream.seek(0)
+                left, top, width, height = ph.left, ph.top, ph.width, ph.height
+
+                # Remove the placeholder text frame content
+                if ph.has_text_frame:
+                    for paragraph in ph.text_frame.paragraphs:
+                        for run in paragraph.runs:
+                            run.text = ''
+                    if ph.text_frame.paragraphs:
+                        ph.text_frame.paragraphs[0].text = ''
+
+                # Add picture at the exact placeholder position
+                slide.shapes.add_picture(
+                    image_stream, left, top, width, height,
+                )
                 return True
             except Exception as e:
                 logger.warning(f'Failed to insert image into placeholder {ph_idx}: {e}')
@@ -559,17 +774,7 @@ def generate_pptx_report(report):
         template.file.close()
 
         # Get all mapped layouts ordered by component type priority
-        component_order = [
-            'cover', 'summary', 'scope', 'methodology',
-            'stakeholders',
-            'severity_chart', 'attack_chain',
-            'execution_stats',
-            'detection_summary', 'detection_times', 'detection_chart',
-            'timeline_cover', 'timeline',
-            'findings_cover', 'finding', 'evidence',
-            'retest_cover', 'retest_summary', 'retest_finding',
-            'observations', 'final_considerations',
-        ]
+        component_order = COMPONENT_GENERATION_ORDER
 
         # Load component mappings (component_type → layout + placeholders)
         component_mappings = PptxComponentMapping.objects.filter(

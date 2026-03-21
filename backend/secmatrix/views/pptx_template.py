@@ -30,7 +30,7 @@ from secmatrix.pptx_serializers import (
     PptxComponentMappingSerializer,
     PptxComponentMappingCreateUpdateSerializer,
 )
-from secmatrix.services.pptx_generator import COMPONENT_DATA_FIELDS
+from secmatrix.services.pptx_generator import COMPONENT_DATA_FIELDS, COMPONENT_GENERATION_ORDER
 
 logger = logging.getLogger(__name__)
 
@@ -630,16 +630,32 @@ class PptxComponentTypesView(APIView):
     )
     @require_scope(required_scope='admin')
     def get(self, request):
-        """List all component types with their available data fields."""
+        """List all component types with their available data fields,
+        ordered by PPTX generation order."""
+        choices_map = dict(COMPONENT_TYPE_CHOICES)
+
+        # Build ordered list following generation order
         result = []
+        seen = set()
+        for comp_type in COMPONENT_GENERATION_ORDER:
+            label = choices_map.get(comp_type)
+            if label:
+                result.append({
+                    'component_type': comp_type,
+                    'label': label,
+                    'available_data_fields': COMPONENT_DATA_FIELDS.get(comp_type, []),
+                })
+                seen.add(comp_type)
+
+        # Append any remaining types not in generation order
         for value, label in COMPONENT_TYPE_CHOICES:
-            if not value:
-                continue
-            result.append({
-                'component_type': value,
-                'label': label,
-                'available_data_fields': COMPONENT_DATA_FIELDS.get(value, []),
-            })
+            if value and value not in seen:
+                result.append({
+                    'component_type': value,
+                    'label': label,
+                    'available_data_fields': COMPONENT_DATA_FIELDS.get(value, []),
+                })
+
         return Response(result)
 
 

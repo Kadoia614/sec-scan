@@ -185,8 +185,12 @@ class ReportDetailView(PentestBaseView):
     )
     @require_scope(required_scope='auth')
     def delete(self, request, pk, report_pk):
-        """Soft delete a report."""
-        pentest, error = self.get_pentest(pk, request.user, manage=True)
+        """Soft delete a report. System admins can delete even on closed pentests."""
+        if request.user.is_admin:
+            # Admins can delete reports regardless of pentest state
+            pentest, error = self.get_pentest(pk, request.user, manage=False)
+        else:
+            pentest, error = self.get_pentest(pk, request.user, manage=True)
         if error:
             return error
 
@@ -194,7 +198,7 @@ class ReportDetailView(PentestBaseView):
             report = Report.objects.get(pk=report_pk, pentest=pentest, enabled=True)
         except Report.DoesNotExist:
             return Response(
-                {'detail': 'Relatorio nao encontrado.'},
+                {'detail': 'Relatório não encontrado.'},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
