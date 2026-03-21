@@ -61,6 +61,14 @@ COMPONENT_DATA_FIELDS = {
         'evidence_image', 'evidence_name', 'figure_number',
         'finding_name', 'finding_status',
     ],
+    'evidence_text': [
+        'evidence_text_content', 'evidence_name', 'figure_number',
+        'finding_name', 'finding_status',
+    ],
+    'evidence_note': [
+        'evidence_text_content', 'evidence_name', 'figure_number',
+        'finding_name', 'finding_status',
+    ],
     'retest_cover': [
         'title',
     ],
@@ -106,7 +114,7 @@ COMPONENT_GENERATION_ORDER = [
     'execution_stats',
     'detection_summary', 'detection_times', 'detection_chart',
     'timeline_cover', 'timeline',
-    'findings_cover', 'finding', 'evidence',
+    'findings_cover', 'finding', 'evidence', 'evidence_text', 'evidence_note',
     'retest_cover', 'retest_summary', 'retest_finding',
     'observations', 'final_considerations',
 ]
@@ -122,43 +130,34 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
 
     Returns a list of base64-encoded PNG strings, each fitting within
     the given pixel dimensions.
-
-    The layout mirrors the frontend Timeline.js:
-    - Central vertical line with sword/shield icons
-    - Red Team cards on the left (activity info)
-    - Blue Team cards on the right (detection + timing info)
     """
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    from matplotlib.patches import FancyBboxPatch, Circle
+    from matplotlib.patches import FancyBboxPatch, Circle, FancyArrowPatch
 
     if not findings:
         return []
 
-    # Sort by start_datetime (same as frontend)
     sorted_findings = sorted(
         findings,
         key=lambda f: f.get('start_datetime') or datetime.max,
     )
 
-    # Layout constants (in data-coord units)
-    CARD_W = 5.5         # card width
-    CARD_H = 2.4         # card height per entry
-    V_GAP = 0.5          # vertical gap between entries
-    CENTER_GAP = 1.2     # gap for central icons
+    # Layout constants
+    CARD_W = 4.2
+    CARD_H = 1.4
+    V_GAP = 0.3
+    CENTER_W = 0.8
     ENTRY_H = CARD_H + V_GAP
 
-    # Figure dimensions in inches (use image pixel size at 150 DPI)
     DPI = 150
     fig_w = img_width_px / DPI
     fig_h = img_height_px / DPI
 
-    # How many entries fit per page
-    usable_h = fig_h - 0.6
+    usable_h = fig_h - 0.4
     entries_per_page = max(int(usable_h / ENTRY_H), 1)
 
-    # Paginate
     pages = []
     for i in range(0, len(sorted_findings), entries_per_page):
         pages.append(sorted_findings[i:i + entries_per_page])
@@ -168,18 +167,18 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
         'low': '#eab308', 'info': '#3b82f6',
     }
     risk_labels = {
-        'critical': 'Crítico', 'high': 'Alto', 'medium': 'Médio',
+        'critical': 'Critico', 'high': 'Alto', 'medium': 'Medio',
         'low': 'Baixo', 'info': 'Info',
     }
     status_labels = {
-        'running': 'Em execução', 'success': 'Sucesso',
+        'running': 'Em execucao', 'success': 'Sucesso',
         'failure': 'Sem sucesso', 'caveat': 'Com ressalvas',
     }
     det_status_labels = {
         'blocked': 'Bloqueado', 'partial_block': 'Bloqueio parcial',
-        'detected': 'Detectado', 'partial_detect': 'Detecção parcial',
-        'not_detected': 'Não detectado', 'not_applicable': 'N/A',
-        'not_integrated': 'Não integrado',
+        'detected': 'Detectado', 'partial_detect': 'Deteccao parcial',
+        'not_detected': 'Nao detectado', 'not_applicable': 'N/A',
+        'not_integrated': 'Nao integrado',
     }
     det_status_colors = {
         'blocked': '#10b981', 'partial_block': '#eab308',
@@ -201,297 +200,214 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
         return str(dt)
 
     def _elapsed(from_dt, to_str):
-        """Compute elapsed time string from datetime to a formatted string timestamp."""
         if not from_dt or not to_str:
             return None
         try:
             from datetime import datetime as _dt
-            if hasattr(from_dt, 'timestamp'):
-                start = from_dt
-            else:
+            if not hasattr(from_dt, 'timestamp'):
                 return None
-            # to_str is 'DD/MM/YYYY HH:MM'
+            start = from_dt
             end = _dt.strptime(to_str, '%d/%m/%Y %H:%M')
-            # Make both naive for comparison
             if hasattr(start, 'tzinfo') and start.tzinfo:
                 start = start.replace(tzinfo=None)
-            diff = end - start
-            total_s = int(diff.total_seconds())
+            total_s = int((end - start).total_seconds())
             if total_s < 0:
                 return None
-            days = total_s // 86400
-            hours = (total_s % 86400) // 3600
-            mins = (total_s % 3600) // 60
-            if days > 0:
-                return f'{days}d {hours}h {mins}m'
-            if hours > 0:
-                return f'{hours}h {mins}m'
-            return f'{mins}m'
+            d, rem = divmod(total_s, 86400)
+            h, rem = divmod(rem, 3600)
+            m = rem // 60
+            if d > 0:
+                return f'{d}d {h}h {m}m'
+            if h > 0:
+                return f'{h}h {m}m'
+            return f'{m}m'
         except Exception:
             return None
 
-    def truncate(s, mx=45):
-        return (s[:mx - 1] + '…') if s and len(s) > mx else (s or '')
+    def trunc(s, mx=42):
+        return (s[:mx - 1] + '...') if s and len(s) > mx else (s or '')
 
-    def _draw_icon_circle(ax, cx, cy, radius, bg_color, border_color, symbol, sym_color, sym_size=10):
-        """Draw a circle with a Unicode symbol centered inside."""
-        circle = Circle(
-            (cx, cy), radius,
-            facecolor=bg_color, edgecolor=border_color,
-            linewidth=1.5, zorder=10,
-        )
-        ax.add_patch(circle)
-        ax.text(
-            cx, cy, symbol,
-            ha='center', va='center',
-            fontsize=sym_size, color=sym_color,
-            fontweight='bold', zorder=11,
-        )
+    def _draw_sword_icon(ax, cx, cy, r):
+        """Draw a simple sword icon using lines."""
+        c = Circle((cx, cy), r, fc='#fef2f2', ec='#fca5a5', lw=1.5, zorder=10)
+        ax.add_patch(c)
+        s = r * 0.55
+        # Blade (vertical line)
+        ax.plot([cx, cx], [cy - s, cy + s * 0.6], color='#ef4444', lw=1.8, zorder=11)
+        # Guard (horizontal line)
+        ax.plot([cx - s * 0.5, cx + s * 0.5], [cy + s * 0.3, cy + s * 0.3],
+                color='#ef4444', lw=1.8, zorder=11)
+        # Pommel
+        ax.plot(cx, cy + s * 0.7, 'o', color='#ef4444', markersize=2.5, zorder=11)
+
+    def _draw_shield_icon(ax, cx, cy, r):
+        """Draw a simple shield icon using a filled shape."""
+        c = Circle((cx, cy), r, fc='#eff6ff', ec='#93c5fd', lw=1.5, zorder=10)
+        ax.add_patch(c)
+        s = r * 0.5
+        # Shield shape (triangle-ish)
+        from matplotlib.patches import Polygon
+        pts = [
+            (cx - s, cy - s * 0.6),
+            (cx + s, cy - s * 0.6),
+            (cx + s, cy + s * 0.1),
+            (cx, cy + s * 0.8),
+            (cx - s, cy + s * 0.1),
+        ]
+        shield = Polygon(pts, closed=True, fc='#3b82f6', ec='#2563eb', lw=0.8, zorder=11)
+        ax.add_patch(shield)
 
     images_b64 = []
 
     for page_idx, page_entries in enumerate(pages):
+        total_data_w = CARD_W * 2 + CENTER_W
+        page_h = len(page_entries) * ENTRY_H
+        # Scale figure to fill available space
+        scale_x = fig_w / (total_data_w + 0.6)
+        scale_y = fig_h / (page_h + 0.4) if page_h > 0 else 1.0
+        scale = min(scale_x, scale_y, 1.5)
+
         fig, ax = plt.subplots(figsize=(fig_w, fig_h))
-        total_data_w = CARD_W * 2 + CENTER_GAP
         ax.set_xlim(-0.3, total_data_w + 0.3)
-        ax.set_ylim(len(page_entries) * ENTRY_H + 0.2, -0.3)
+        ax.set_ylim(page_h + 0.2, -0.2)
         ax.set_aspect('auto')
         ax.axis('off')
-        fig.patch.set_facecolor('#ffffff')
-        ax.set_facecolor('#ffffff')
+        fig.patch.set_alpha(0)
+        ax.set_facecolor('none')
 
-        center_x = total_data_w / 2
+        cx = total_data_w / 2
 
         # Central vertical line
-        ax.plot(
-            [center_x, center_x],
-            [-0.1, len(page_entries) * ENTRY_H],
-            color='#e5e7eb', linewidth=2.5, zorder=0,
-        )
+        ax.plot([cx, cx], [-0.1, page_h], color='#e5e7eb', lw=2, zorder=0)
 
         for idx, finding in enumerate(page_entries):
-            global_idx = page_idx * entries_per_page + idx
-            y_top = idx * ENTRY_H
-            card_cy = y_top + CARD_H / 2
+            gi = page_idx * entries_per_page + idx
+            yt = idx * ENTRY_H
+            yc = yt + CARD_H / 2
 
-            # --- Red Team card (left) ---
-            red_x = center_x - CENTER_GAP / 2 - CARD_W
             risk = finding.get('risk', 'info')
-            r_color = risk_colors.get(risk, '#999')
+            rc = risk_colors.get(risk, '#999')
 
+            # --- RED TEAM CARD (left) ---
+            rx = cx - CENTER_W / 2 - CARD_W
             box = FancyBboxPatch(
-                (red_x, y_top), CARD_W, CARD_H,
-                boxstyle='round,pad=0.08',
-                facecolor='#fef2f2', edgecolor='#fecaca', linewidth=1.0,
+                (rx, yt), CARD_W, CARD_H,
+                boxstyle='round,pad=0.06',
+                facecolor='#fef2f2', edgecolor='#fecaca', linewidth=0.8,
             )
             ax.add_patch(box)
 
-            # Step label + risk badge
-            step_text = f'PASSO {global_idx + 1}'
-            ax.text(
-                red_x + 0.25, y_top + 0.30,
-                step_text,
-                fontsize=8, color='#ef4444', fontweight='bold',
-                fontfamily='sans-serif',
-            )
-            # Risk badge
-            risk_text = risk_labels.get(risk, '')
-            ax.text(
-                red_x + 0.25 + len(step_text) * 0.12 + 0.2, y_top + 0.30,
-                risk_text,
-                fontsize=7, color=r_color, fontweight='bold',
-                bbox=dict(
-                    boxstyle='round,pad=0.15',
-                    facecolor='white', edgecolor=r_color,
-                    linewidth=0.8,
-                ),
-            )
+            # Row 1: PASSO N + risk badge
+            y1 = yt + 0.22
+            ax.text(rx + 0.15, y1, f'PASSO {gi + 1}',
+                    fontsize=8, color='#ef4444', fontweight='bold')
+            ax.text(rx + 1.3, y1, risk_labels.get(risk, ''),
+                    fontsize=7, color=rc, fontweight='bold',
+                    bbox=dict(boxstyle='round,pad=0.12', fc='white', ec=rc, lw=0.7))
 
-            # Activity name
-            ax.text(
-                red_x + 0.25, y_top + 0.75,
-                truncate(finding.get('name', ''), 50),
-                fontsize=11, color='#111827', fontweight='bold',
-            )
+            # Row 2: Activity name
+            y2 = yt + 0.52
+            ax.text(rx + 0.15, y2, trunc(finding.get('name', ''), 38),
+                    fontsize=10, color='#111827', fontweight='bold')
 
-            # Framework ref
-            fw_text = finding.get('framework_ref_value', '')
-            if fw_text:
-                ax.text(
-                    red_x + 0.25, y_top + 1.15,
-                    truncate(fw_text, 55),
-                    fontsize=8, color='#6b7280',
-                )
+            # Row 3: Framework ref
+            y3 = yt + 0.80
+            fw = finding.get('framework_ref_value', '')
+            if fw:
+                ax.text(rx + 0.15, y3, trunc(fw, 42),
+                        fontsize=7.5, color='#6b7280')
 
-            # Status + datetime
-            status_text = status_labels.get(finding.get('status', ''), '')
-            dt_text = _fmt_dt(finding.get('start_datetime'))
-            bottom_parts = []
-            if status_text:
-                bottom_parts.append(status_text)
-            if dt_text:
-                bottom_parts.append(f'\u23F1 {dt_text}')
-            ax.text(
-                red_x + 0.25, y_top + 1.55,
-                '    '.join(bottom_parts),
-                fontsize=8, color='#9ca3af',
-            )
+            # Row 4: Status + date
+            y4 = yt + 1.05
+            st = status_labels.get(finding.get('status', ''), '')
+            dt = _fmt_dt(finding.get('start_datetime'))
+            line = st
+            if dt:
+                line += f'   {dt}'
+            ax.text(rx + 0.15, y4, line, fontsize=7.5, color='#9ca3af')
 
-            # --- Center icons ---
-            # Red team icon (sword ⚔)
-            _draw_icon_circle(
-                ax, center_x, card_cy - 0.35,
-                0.28, '#fef2f2', '#fca5a5', '\u2694', '#ef4444', 11,
-            )
+            # --- CENTER ICONS ---
+            _draw_sword_icon(ax, cx, yc - 0.22, 0.18)
 
-            # --- Blue Team card (right) ---
+            # --- BLUE TEAM CARD (right) ---
             if has_blue_team:
-                blue_x = center_x + CENTER_GAP / 2
+                bx = cx + CENTER_W / 2
                 has_det = finding.get('has_detection', False)
-                det_status_raw = finding.get('detection_status_tool') or finding.get('detection_status_siem')
+                ds_raw = finding.get('detection_status_tool') or finding.get('detection_status_siem')
 
-                # Blue team icon (shield 🛡)
-                _draw_icon_circle(
-                    ax, center_x, card_cy + 0.35,
-                    0.28, '#eff6ff', '#93c5fd', '\u26CA', '#3b82f6', 11,
-                )
+                _draw_shield_icon(ax, cx, yc + 0.22, 0.18)
 
-                if has_det and det_status_raw:
-                    det_color = det_status_colors.get(det_status_raw, '#9ca3af')
-                    det_label = det_status_labels.get(det_status_raw, det_status_raw or '')
+                if has_det and ds_raw:
+                    dc = det_status_colors.get(ds_raw, '#9ca3af')
+                    dl = det_status_labels.get(ds_raw, ds_raw or '')
 
                     box_b = FancyBboxPatch(
-                        (blue_x, y_top), CARD_W, CARD_H,
-                        boxstyle='round,pad=0.08',
-                        facecolor='#eff6ff', edgecolor='#bfdbfe', linewidth=1.0,
+                        (bx, yt), CARD_W, CARD_H,
+                        boxstyle='round,pad=0.06',
+                        facecolor='#eff6ff', edgecolor='#bfdbfe', linewidth=0.8,
                     )
                     ax.add_patch(box_b)
 
-                    # Header: DETECÇÃO + eye icon
-                    ax.text(
-                        blue_x + 0.25, y_top + 0.30,
-                        'DETECÇÃO  \u25C9',
-                        fontsize=8, color='#3b82f6', fontweight='bold',
-                    )
+                    # Row 1: DETECCAO header
+                    ax.text(bx + 0.15, y1, 'DETECCAO',
+                            fontsize=8, color='#3b82f6', fontweight='bold')
 
-                    # Detection status
-                    ax.text(
-                        blue_x + 0.25, y_top + 0.70,
-                        det_label,
-                        fontsize=11, color=det_color, fontweight='bold',
-                    )
+                    # Row 2: Status
+                    ax.text(bx + 0.15, y2, dl,
+                            fontsize=10, color=dc, fontweight='bold')
 
-                    # Tool / SIEM detail
-                    tool_st = finding.get('detection_status_tool', '')
-                    siem_st = finding.get('detection_status_siem', '')
-                    detail_parts = []
-                    if tool_st:
-                        detail_parts.append(f'Ferramenta: {det_status_labels.get(tool_st, tool_st)}')
-                    if siem_st:
-                        detail_parts.append(f'SIEM: {det_status_labels.get(siem_st, siem_st)}')
-                    if detail_parts:
-                        ax.text(
-                            blue_x + 0.25, y_top + 1.05,
-                            truncate(' \u2502 '.join(detail_parts), 55),
-                            fontsize=8, color='#4b5563',
-                        )
+                    # Row 3: Tool | SIEM
+                    ts = finding.get('detection_status_tool', '')
+                    ss = finding.get('detection_status_siem', '')
+                    parts = []
+                    if ts:
+                        parts.append(f'Ferramenta: {det_status_labels.get(ts, ts)}')
+                    if ss:
+                        parts.append(f'SIEM: {det_status_labels.get(ss, ss)}')
+                    if parts:
+                        ax.text(bx + 0.15, y3, trunc(' | '.join(parts), 42),
+                                fontsize=7.5, color='#4b5563')
 
-                    # Response status
-                    resp_status = finding.get('response_status')
-                    if resp_status and resp_status != 'no_incident':
-                        resp_label = response_labels.get(resp_status, resp_status)
-                        ax.text(
-                            blue_x + 0.25, y_top + 1.35,
-                            f'\u26A0 {resp_label}',
-                            fontsize=8, color='#d97706', fontweight='600',
-                        )
+                    # Row 4: Response + timing on same line
+                    r4_parts = []
+                    resp = finding.get('response_status')
+                    if resp and resp != 'no_incident':
+                        r4_parts.append(response_labels.get(resp, resp))
 
-                    # Timing metrics
                     start_dt = finding.get('start_datetime')
-                    timing_y = y_top + 1.65
-                    timing_line_h = 0.25
-
-                    # Time to detection
                     det_at = finding.get('detection_tool_detected_at') or finding.get('detection_siem_detected_at')
-                    elapsed_det = _elapsed(start_dt, det_at)
-                    if elapsed_det:
-                        ax.text(
-                            blue_x + 0.25, timing_y,
-                            '\u23F1',
-                            fontsize=7, color='#3b82f6',
-                        )
-                        ax.text(
-                            blue_x + 0.55, timing_y,
-                            'Tempo até detecção:',
-                            fontsize=7, color='#6b7280',
-                        )
-                        ax.text(
-                            blue_x + 2.6, timing_y,
-                            elapsed_det,
-                            fontsize=7, color='#3b82f6', fontweight='bold',
-                        )
-                        timing_y += timing_line_h
-
-                    # Time to containment
+                    el_det = _elapsed(start_dt, det_at)
+                    if el_det:
+                        r4_parts.append(f'Det: {el_det}')
                     cont_at = finding.get('detection_tool_contained_at') or finding.get('detection_siem_contained_at')
-                    elapsed_cont = _elapsed(start_dt, cont_at)
-                    if elapsed_cont:
-                        ax.text(
-                            blue_x + 0.25, timing_y,
-                            '\u2298',
-                            fontsize=7, color='#10b981',
-                        )
-                        ax.text(
-                            blue_x + 0.55, timing_y,
-                            'Tempo até contenção:',
-                            fontsize=7, color='#6b7280',
-                        )
-                        ax.text(
-                            blue_x + 2.6, timing_y,
-                            elapsed_cont,
-                            fontsize=7, color='#10b981', fontweight='bold',
-                        )
-                        timing_y += timing_line_h
-
-                    # Time to response
+                    el_cont = _elapsed(start_dt, cont_at)
+                    if el_cont:
+                        r4_parts.append(f'Cont: {el_cont}')
                     resp_at = finding.get('response_started_at')
-                    elapsed_resp = _elapsed(start_dt, resp_at)
-                    if elapsed_resp:
-                        ax.text(
-                            blue_x + 0.25, timing_y,
-                            '\u26A0',
-                            fontsize=7, color='#d97706',
-                        )
-                        ax.text(
-                            blue_x + 0.55, timing_y,
-                            'Tempo até resposta:',
-                            fontsize=7, color='#6b7280',
-                        )
-                        ax.text(
-                            blue_x + 2.6, timing_y,
-                            elapsed_resp,
-                            fontsize=7, color='#d97706', fontweight='bold',
-                        )
+                    el_resp = _elapsed(start_dt, resp_at)
+                    if el_resp:
+                        r4_parts.append(f'Resp: {el_resp}')
+
+                    if r4_parts:
+                        ax.text(bx + 0.15, y4, trunc('  |  '.join(r4_parts), 48),
+                                fontsize=7, color='#9ca3af')
 
                 else:
-                    # Empty blue card
+                    # No detection card
                     box_b = FancyBboxPatch(
-                        (blue_x, y_top), CARD_W, CARD_H,
-                        boxstyle='round,pad=0.08',
+                        (bx, yt), CARD_W, CARD_H,
+                        boxstyle='round,pad=0.06',
                         facecolor='#f9fafb', edgecolor='#e5e7eb',
-                        linewidth=1.0, linestyle='dashed',
+                        linewidth=0.8, linestyle='dashed',
                     )
                     ax.add_patch(box_b)
-                    ax.text(
-                        blue_x + CARD_W / 2, card_cy,
-                        'Sem detecção',
-                        fontsize=9, color='#d1d5db',
-                        ha='center', va='center', style='italic',
-                    )
+                    ax.text(bx + CARD_W / 2, yc, 'Sem deteccao',
+                            fontsize=8, color='#d1d5db',
+                            ha='center', va='center', style='italic')
 
-        plt.tight_layout(pad=0.2)
+        plt.tight_layout(pad=0.15)
         buf = io.BytesIO()
-        fig.savefig(buf, format='png', dpi=DPI, bbox_inches='tight', facecolor='#ffffff')
+        fig.savefig(buf, format='png', dpi=DPI, bbox_inches='tight', transparent=True)
         plt.close(fig)
         buf.seek(0)
         images_b64.append(base64.b64encode(buf.read()).decode('utf-8'))
@@ -549,8 +465,8 @@ def _generate_finding_header_image(finding):
     ax.set_xlim(0, fig_w)
     ax.set_ylim(n_rows * row_h, 0)
     ax.axis('off')
-    fig.patch.set_facecolor('#ffffff')
-    ax.set_facecolor('#ffffff')
+    fig.patch.set_alpha(0)
+    ax.set_facecolor('none')
 
     label_w = 2.2
 
@@ -585,7 +501,7 @@ def _generate_finding_header_image(finding):
 
     plt.tight_layout(pad=0.1)
     buf = io.BytesIO()
-    fig.savefig(buf, format='png', dpi=150, bbox_inches='tight', facecolor='#ffffff')
+    fig.savefig(buf, format='png', dpi=150, bbox_inches='tight', transparent=True)
     plt.close(fig)
     buf.seek(0)
     return base64.b64encode(buf.read()).decode('utf-8')
@@ -974,13 +890,25 @@ def generate_pptx_report(report):
             _add_component_slide('finding', finding)
 
             for ev in finding.get('evidences', []):
-                _add_component_slide('evidence', {
-                    'evidence_image': ev.get('base64', ''),
+                ev_base = {
                     'evidence_name': ev.get('name', ''),
                     'figure_number': f'Figura {ev.get("figure_num", "")}',
                     'finding_name': finding.get('name', ''),
                     'finding_status': finding.get('status_display', ''),
-                })
+                }
+                ft = ev.get('file_type', '')
+                if ft == 'image':
+                    ev_base['evidence_image'] = ev.get('base64', '')
+                    _add_component_slide('evidence', ev_base)
+                elif ft in ('source_code', 'text'):
+                    ev_base['evidence_text_content'] = ev.get('text_content', '')
+                    _add_component_slide('evidence_text', ev_base)
+                elif ft == 'note':
+                    ev_base['evidence_text_content'] = ev.get('text_content', '')
+                    _add_component_slide('evidence_note', ev_base)
+                else:
+                    ev_base['evidence_image'] = ev.get('base64', '')
+                    _add_component_slide('evidence', ev_base)
 
         # Retest Cover + Retest
         if data['has_retest']:
