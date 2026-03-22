@@ -59,6 +59,154 @@ def _save_progress(template, **kwargs):
                 pass
 
 
+def _measure_text_capacity(ph):
+    """Measure a text placeholder's capacity using its actual font properties.
+
+    Reads font size, line spacing, and internal margins from the placeholder,
+    then calculates how many lines and characters per line fit.
+
+    Returns dict with: font_size_pt, line_spacing_pt, chars_per_line, max_lines
+    """
+    from pptx.util import Pt, Emu
+    from lxml import etree
+
+    result = {
+        'font_size_pt': 0,
+        'line_spacing_pt': 0,
+        'chars_per_line': 0,
+        'max_lines': 0,
+    }
+
+    if not ph.width or not ph.height:
+        return result
+
+    # --- Extract font size ---
+    # Try from first run, then first paragraph default, then placeholder default
+    font_size_emu = 0
+
+    # Check runs in existing paragraphs
+    if ph.has_text_frame:
+        tf = ph.text_frame
+
+        # Try first paragraph's first run
+        for para in tf.paragraphs:
+            for run in para.runs:
+                if run.font.size:
+                    font_size_emu = run.font.size
+                    break
+            if font_size_emu:
+                break
+
+        # Try paragraph-level default (defRPr)
+        if not font_size_emu:
+            for para in tf.paragraphs:
+                p_xml = para._p
+                defRPr = p_xml.find(
+                    './/{http://schemas.openxmlformats.org/drawingml/2006/main}defRPr'
+                )
+                if defRPr is not None:
+                    sz = defRPr.get('sz')
+                    if sz:
+                        font_size_emu = int(sz) * 12700 // 100  # hundredths of pt to EMU
+                        break
+
+    # Try placeholder-level default from XML (lstStyle or bodyPr)
+    if not font_size_emu:
+        try:
+            sp_xml = ph._element
+            for rpr in sp_xml.iter(
+                '{http://schemas.openxmlformats.org/drawingml/2006/main}defRPr'
+            ):
+                sz = rpr.get('sz')
+                if sz:
+                    font_size_emu = int(sz) * 12700 // 100
+                    break
+        except Exception:
+            pass
+
+    # Fallback: 18pt (common PPTX body default)
+    if not font_size_emu:
+        font_size_emu = Pt(18)
+
+    font_size_pt = font_size_emu / 12700
+    result['font_size_pt'] = round(font_size_pt, 1)
+
+    # --- Extract line spacing ---
+    line_spacing_factor = 1.15  # default PowerPoint line spacing
+
+    if ph.has_text_frame:
+        for para in ph.text_frame.paragraphs:
+            pf = para._p.find(
+                '{http://schemas.openxmlformats.org/drawingml/2006/main}pPr'
+            )
+            if pf is not None:
+                lnSpc = pf.find(
+                    '{http://schemas.openxmlformats.org/drawingml/2006/main}lnSpc'
+                )
+                if lnSpc is not None:
+                    spcPct = lnSpc.find(
+                        '{http://schemas.openxmlformats.org/drawingml/2006/main}spcPct'
+                    )
+                    if spcPct is not None:
+                        val = spcPct.get('val')
+                        if val:
+                            line_spacing_factor = int(val) / 100000.0
+                            break
+                    spcPts = lnSpc.find(
+                        '{http://schemas.openxmlformats.org/drawingml/2006/main}spcPts'
+                    )
+                    if spcPts is not None:
+                        val = spcPts.get('val')
+                        if val:
+                            # Absolute spacing in hundredths of a point
+                            line_spacing_factor = (int(val) / 100.0) / font_size_pt
+                            break
+
+    line_height_pt = font_size_pt * line_spacing_factor
+    result['line_spacing_pt'] = round(line_height_pt, 1)
+
+    # --- Extract internal margins ---
+    # bodyPr has lIns, tIns, rIns, bIns (in EMU)
+    l_ins = 91440   # default ~0.1 inch
+    r_ins = 91440
+    t_ins = 45720   # default ~0.05 inch
+    b_ins = 45720
+
+    if ph.has_text_frame:
+        try:
+            bodyPr = ph.text_frame._txBody.find(
+                '{http://schemas.openxmlformats.org/drawingml/2006/main}bodyPr'
+            )
+            if bodyPr is not None:
+                if bodyPr.get('lIns') is not None:
+                    l_ins = int(bodyPr.get('lIns'))
+                if bodyPr.get('rIns') is not None:
+                    r_ins = int(bodyPr.get('rIns'))
+                if bodyPr.get('tIns') is not None:
+                    t_ins = int(bodyPr.get('tIns'))
+                if bodyPr.get('bIns') is not None:
+                    b_ins = int(bodyPr.get('bIns'))
+        except Exception:
+            pass
+
+    # --- Calculate capacity ---
+    usable_width_emu = ph.width - l_ins - r_ins
+    usable_height_emu = ph.height - t_ins - b_ins
+
+    # Average character width: ~55% of font size for proportional fonts (Calibri, Arial)
+    avg_char_width_pt = font_size_pt * 0.55
+    avg_char_width_emu = int(avg_char_width_pt * 12700)
+
+    if avg_char_width_emu > 0 and usable_width_emu > 0:
+        result['chars_per_line'] = max(int(usable_width_emu / avg_char_width_emu), 10)
+
+    line_height_emu = int(line_height_pt * 12700)
+    if line_height_emu > 0 and usable_height_emu > 0:
+        result['max_lines'] = max(int(usable_height_emu / line_height_emu), 2)
+
+    return result
+
+
 def parse_pptx_template(template):
     """Parse a PPTX template and extract slide layouts and placeholders.
 
@@ -125,7 +273,7 @@ def parse_pptx_template(template):
                     ph_type_int, f'UNKNOWN_{ph_type_int}'
                 ) if ph_type_int is not None else 'UNKNOWN'
 
-                placeholders_data.append({
+                ph_data = {
                     'idx': ph.placeholder_format.idx,
                     'name': ph.name or '',
                     'type': ph_type,
@@ -133,7 +281,14 @@ def parse_pptx_template(template):
                     'top': ph.top,
                     'width': ph.width,
                     'height': ph.height,
-                })
+                }
+
+                # For text placeholders, measure actual text capacity
+                if ph_type not in ('PICTURE', 'CHART', 'TABLE', 'MEDIA_CLIP'):
+                    capacity = _measure_text_capacity(ph)
+                    ph_data.update(capacity)
+
+                placeholders_data.append(ph_data)
 
             slide_layout = PptxSlideLayout.objects.create(
                 template=template,
@@ -298,8 +453,8 @@ def _build_single_slide_pptx(source_pptx_bytes, layout_index):
             ph_type_int = ph.placeholder_format.type
             ph_type = PLACEHOLDER_TYPE_MAP.get(ph_type_int, 'UNKNOWN')
 
-            # For picture placeholders, insert a generated placeholder image
-            if ph_type == 'PICTURE':
+            # For image-capable placeholders, insert a generated placeholder image
+            if ph_type in ('PICTURE', 'CHART', 'OBJECT', 'CLIP_ART', 'BITMAP'):
                 img_stream = _create_placeholder_image(
                     f'[{ph_idx}] {ph_name}',
                     int(ph.width / 914400 * 72) if ph.width else 400,
@@ -308,7 +463,7 @@ def _build_single_slide_pptx(source_pptx_bytes, layout_index):
                 if img_stream:
                     ph.insert_picture(img_stream)
             else:
-                ph.text = f'[{ph_idx}] {ph_name}\n({ph_type})'
+                ph.text = f'[{ph_idx}] {ph_name} ({ph_type})'
         except Exception:
             pass
 

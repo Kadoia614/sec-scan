@@ -17,6 +17,7 @@ COMPONENT_TYPE_CHOICES = [
     ('findings_cover', 'Capa dos Achados'),
     ('findings_list', 'Listagem dos Achados'),
     ('finding', 'Achado/Atividade'),
+    ('caveat', 'Ressalva'),
     ('evidence', 'Evidência (Imagem)'),
     ('evidence_text', 'Evidência (Texto/Código)'),
     ('evidence_note', 'Evidência (Nota)'),

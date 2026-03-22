@@ -60,6 +60,9 @@ COMPONENT_DATA_FIELDS = {
         'owasp_item_name', 'owasp_item_id',
         'caveat_description',
     ],
+    'caveat': [
+        'caveat_description', 'finding_name', 'finding_status', 'title',
+    ],
     'evidence': [
         'evidence_image', 'evidence_name', 'figure_number',
         'finding_name', 'finding_status',
@@ -120,7 +123,7 @@ COMPONENT_GENERATION_ORDER = [
     'execution_stats',
     'detection_summary', 'detection_times', 'detection_chart', 'detection_tool_efficacy',
     'timeline_cover', 'timeline',
-    'findings_cover', 'findings_list', 'finding', 'evidence', 'evidence_text', 'evidence_note',
+    'findings_cover', 'findings_list', 'finding', 'caveat', 'evidence', 'evidence_text', 'evidence_note',
     'retest_cover', 'retest_summary', 'retest_finding',
     'observations', 'final_considerations',
 ]
@@ -344,13 +347,13 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
             )
             ax.add_patch(box)
 
-            # Row 1: PASSO N + risk badge (filled, like findings list)
+            # Row 1: PASSO N + risk badge (top-right corner)
             y1 = yt + 0.22
             ax.text(rx + 0.15, y1, f'PASSO {gi + 1}',
                     fontsize=8, color='#ef4444', fontweight='bold')
             risk_display = risk_labels.get(risk, '').upper()
             badge_w = max(len(risk_display) * 0.1 + 0.25, 0.7)
-            badge_x = rx + 1.3
+            badge_x = rx + CARD_W - badge_w - 0.12  # align to right edge
             badge = FancyBboxPatch(
                 (badge_x, y1 - 0.1), badge_w, 0.22,
                 boxstyle='round,pad=0.03',
@@ -768,8 +771,13 @@ def _generate_finding_header_image(finding, ph_width_emu=0):
                 val += f'  ({elapsed})'
             rows.append(('Contenção SIEM em', val, '#374151', 'blue'))
 
+        # Only show "Detectado por" if at least one channel actually detected
+        _not_det_vals = ('not_detected', '', None, 'Não detectado', 'Nao detectado')
+        has_actual_detection = (
+            ds_tool not in _not_det_vals or ds_siem not in _not_det_vals
+        )
         det_by = finding.get('detection_detected_by')
-        if det_by:
+        if det_by and has_actual_detection:
             rows.append(('Detectado por', det_by, '#374151', 'blue'))
 
     # Response info (Blue Team)
@@ -1238,8 +1246,9 @@ def _fill_slide_placeholders(slide, mappings, data):
 
         value = _get_field_value(data, mapping.data_field)
 
-        # Use image insertion for image data fields or PICTURE placeholders
-        if mapping.data_field in image_fields or mapping.placeholder_type == 'PICTURE':
+        # Use image insertion for image data fields or image-capable placeholders
+        _image_ph_types = ('PICTURE', 'CHART', 'OBJECT', 'CLIP_ART', 'BITMAP')
+        if mapping.data_field in image_fields or mapping.placeholder_type in _image_ph_types:
             _set_placeholder_image(slide, mapping.placeholder_idx, value)
         else:
             _set_placeholder_text(slide, mapping.placeholder_idx, _strip_html(value))
@@ -1341,14 +1350,37 @@ def generate_pptx_report(report):
                 _add_component_slide(component_type, slide_data)
                 return
 
-            # Get placeholder height from layout JSON
-            ph_height_emu = 0
-            ph_width_emu = 0
+            # Get pre-measured text capacity from placeholder data
+            # (calculated during template parsing using actual font properties)
+            chars_per_line = 0
+            max_lines = 0
             for ph in cm.slide_layout.placeholders_json or []:
                 if ph['idx'] == text_mapping.placeholder_idx:
-                    ph_height_emu = ph.get('height', 0)
-                    ph_width_emu = ph.get('width', 0)
+                    chars_per_line = ph.get('chars_per_line', 0)
+                    max_lines = ph.get('max_lines', 0)
                     break
+
+            # Fallback if not measured (old templates without capacity data)
+            if not chars_per_line or not max_lines:
+                ph_height_emu = 0
+                ph_width_emu = 0
+                for ph in cm.slide_layout.placeholders_json or []:
+                    if ph['idx'] == text_mapping.placeholder_idx:
+                        ph_height_emu = ph.get('height', 0)
+                        ph_width_emu = ph.get('width', 0)
+                        break
+                if not chars_per_line:
+                    char_w_emu = int(11 * 12700)
+                    if ph_width_emu > 0:
+                        chars_per_line = max(int(ph_width_emu * 0.9) // char_w_emu, 20)
+                    else:
+                        chars_per_line = 55
+                if not max_lines:
+                    line_h_emu = int(28 * 12700)
+                    if ph_height_emu > 0:
+                        max_lines = max(int(ph_height_emu * 0.85) // line_h_emu, 2)
+                    else:
+                        max_lines = 12
 
             # Clean text
             clean_text = _strip_html(text_content)
@@ -1357,28 +1389,6 @@ def generate_pptx_report(report):
                     text_field: '', title_field: title_value,
                 })
                 return
-
-            # Estimate capacity using conservative values.
-            # PowerPoint default body text is typically 18-24pt with ~1.2 line spacing.
-            # We use 28pt effective line height (font + spacing + paragraph gap).
-            # 1 pt = 914400/72 = 12700 EMU
-            line_height_emu = int(28 * 12700)  # ~355600 EMU per line
-            if ph_height_emu > 0:
-                # Use 85% of placeholder height as safety margin
-                usable_height = int(ph_height_emu * 0.85)
-                max_lines = max(usable_height // line_height_emu, 2)
-            else:
-                max_lines = 12  # conservative fallback
-
-            # Estimate chars per line: average char width ~60% of font size
-            # At 18pt font, avg char width ~10.8pt. Use 11pt per char.
-            char_width_emu = int(11 * 12700)  # ~139700 EMU per char
-            if ph_width_emu > 0:
-                # Use 90% of width as safety margin
-                usable_width = int(ph_width_emu * 0.90)
-                chars_per_line = max(usable_width // char_width_emu, 20)
-            else:
-                chars_per_line = 55  # conservative fallback
 
             # Split text into paragraphs
             paragraphs = clean_text.split('\n')
@@ -1559,7 +1569,7 @@ def generate_pptx_report(report):
             tl_mappings = list(timeline_cm.placeholder_mappings.filter(enabled=True))
             img_w_px, img_h_px = 1280, 720  # sensible defaults
             for m in tl_mappings:
-                if m.data_field == 'timeline_image' or m.placeholder_type == 'PICTURE':
+                if m.data_field == 'timeline_image' or m.placeholder_type in ('PICTURE', 'CHART', 'OBJECT'):
                     # Get dimensions from layout placeholders_json (EMUs)
                     for ph in timeline_cm.slide_layout.placeholders_json or []:
                         if ph['idx'] == m.placeholder_idx:
@@ -1596,7 +1606,7 @@ def generate_pptx_report(report):
             fl_w_px, fl_h_px = 1280, 720
             fl_mappings = list(fl_cm.placeholder_mappings.filter(enabled=True))
             for m in fl_mappings:
-                if m.data_field == 'findings_list_image' or m.placeholder_type == 'PICTURE':
+                if m.data_field == 'findings_list_image' or m.placeholder_type in ('PICTURE', 'CHART', 'OBJECT'):
                     for ph in fl_cm.slide_layout.placeholders_json or []:
                         if ph['idx'] == m.placeholder_idx:
                             fl_w_px = int(ph.get('width', 0) / 914400 * 150) or 1280
@@ -1622,7 +1632,7 @@ def generate_pptx_report(report):
         finding_cm = mappings_by_type.get('finding')
         if finding_cm:
             for m in finding_cm.placeholder_mappings.filter(enabled=True):
-                if m.data_field == 'finding_header_image' or m.placeholder_type == 'PICTURE':
+                if m.data_field == 'finding_header_image' or m.placeholder_type in ('PICTURE', 'CHART', 'OBJECT'):
                     for ph in finding_cm.slide_layout.placeholders_json or []:
                         if ph['idx'] == m.placeholder_idx:
                             fh_ph_width = ph.get('width', 0)
@@ -1636,6 +1646,15 @@ def generate_pptx_report(report):
                 finding, ph_width_emu=fh_ph_width,
             )
             _add_component_slide('finding', finding)
+
+            # Caveat slide (only for findings with status 'caveat')
+            if finding.get('status') == 'caveat' and finding.get('caveat_description'):
+                _add_component_slide('caveat', {
+                    'caveat_description': finding.get('caveat_description', ''),
+                    'finding_name': finding.get('name', ''),
+                    'finding_status': finding.get('status_display', ''),
+                    'title': 'Ressalva',
+                })
 
             for ev in finding.get('evidences', []):
                 ev_base = {
