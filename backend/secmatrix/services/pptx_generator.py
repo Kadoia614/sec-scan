@@ -1106,10 +1106,11 @@ def _set_placeholder_text(slide, ph_idx, text):
     return False
 
 
-def _fit_image_to_placeholder(image_b64, ph_width, ph_height):
-    """Resize image to fit placeholder aspect ratio with white padding.
+def _fit_image_to_placeholder(image_b64, ph_width, ph_height, align_top=False):
+    """Resize image to fit placeholder aspect ratio with transparent padding.
 
     This prevents insert_picture from cropping the image.
+    If align_top=True, image is placed at top instead of centered.
     Returns a new base64 PNG string.
     """
     try:
@@ -1145,7 +1146,7 @@ def _fit_image_to_placeholder(image_b64, ph_width, ph_height):
     if src.mode != 'RGBA':
         src = src.convert('RGBA')
     offset_x = (canvas_w - src_w) // 2
-    offset_y = (canvas_h - src_h) // 2
+    offset_y = 0 if align_top else (canvas_h - src_h) // 2
     canvas.paste(src, (offset_x, offset_y), src)
 
     buf = io.BytesIO()
@@ -1154,7 +1155,7 @@ def _fit_image_to_placeholder(image_b64, ph_width, ph_height):
     return base64.b64encode(buf.read()).decode('utf-8')
 
 
-def _set_placeholder_image(slide, ph_idx, image_b64):
+def _set_placeholder_image(slide, ph_idx, image_b64, align_top=False):
     """Replace a placeholder with an image from base64 data.
 
     Supports both PICTURE placeholders (insert_picture) and
@@ -1169,7 +1170,7 @@ def _set_placeholder_image(slide, ph_idx, image_b64):
             try:
                 # Fit image to placeholder aspect ratio
                 fitted_b64 = _fit_image_to_placeholder(
-                    image_b64, ph.width, ph.height,
+                    image_b64, ph.width, ph.height, align_top=align_top,
                 )
                 image_data = base64.b64decode(fitted_b64)
                 image_stream = io.BytesIO(image_data)
@@ -1231,10 +1232,14 @@ def _strip_html(text):
     text = re.sub(r'<(?:em|i)>(.*?)</(?:em|i)>', r'*\1*', text, flags=re.DOTALL)
     # Convert list items to bullet points
     text = re.sub(r'<li[^>]*>\s*', '- ', text)
-    # Replace <br>, </p>, </li>, </ul>, </ol> with newlines
-    text = re.sub(r'<br\s*/?>|</p>|</li>|</ul>|</ol>', '\n', text)
+    # Remove </li> without adding newline (the next <li>/- already starts a new line)
+    text = re.sub(r'</li>\s*', '\n', text)
+    # Remove list container tags without extra newlines
+    text = re.sub(r'</?[uo]l[^>]*>\s*', '', text)
+    # Replace <br>, </p> with newlines
+    text = re.sub(r'<br\s*/?>|</p>', '\n', text)
     # Replace <p> and block openers with newline
-    text = re.sub(r'<p[^>]*>|<ul[^>]*>|<ol[^>]*>', '\n', text)
+    text = re.sub(r'<p[^>]*>', '\n', text)
     # Remove all remaining HTML tags
     text = re.sub(r'<[^>]+>', '', text)
     # Decode common HTML entities
@@ -1258,7 +1263,9 @@ def _fill_slide_placeholders(slide, mappings, data):
         # Use image insertion for image data fields or image-capable placeholders
         _image_ph_types = ('PICTURE', 'CHART', 'OBJECT', 'CLIP_ART', 'BITMAP')
         if mapping.data_field in image_fields or mapping.placeholder_type in _image_ph_types:
-            _set_placeholder_image(slide, mapping.placeholder_idx, value)
+            # Align finding header image to top
+            top = mapping.data_field == 'finding_header_image'
+            _set_placeholder_image(slide, mapping.placeholder_idx, value, align_top=top)
         else:
             _set_placeholder_text(slide, mapping.placeholder_idx, _strip_html(value))
 
