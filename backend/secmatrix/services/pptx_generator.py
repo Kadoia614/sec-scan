@@ -344,13 +344,22 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
             )
             ax.add_patch(box)
 
-            # Row 1: PASSO N + risk badge
+            # Row 1: PASSO N + risk badge (filled, like findings list)
             y1 = yt + 0.22
             ax.text(rx + 0.15, y1, f'PASSO {gi + 1}',
                     fontsize=8, color='#ef4444', fontweight='bold')
-            ax.text(rx + 1.3, y1, risk_labels.get(risk, ''),
-                    fontsize=7, color=rc, fontweight='bold',
-                    bbox=dict(boxstyle='round,pad=0.12', fc='white', ec=rc, lw=0.7))
+            risk_display = risk_labels.get(risk, '').upper()
+            badge_w = max(len(risk_display) * 0.1 + 0.25, 0.7)
+            badge_x = rx + 1.3
+            badge = FancyBboxPatch(
+                (badge_x, y1 - 0.1), badge_w, 0.22,
+                boxstyle='round,pad=0.03',
+                facecolor=rc, edgecolor='none', zorder=2,
+            )
+            ax.add_patch(badge)
+            ax.text(badge_x + badge_w / 2, y1, risk_display,
+                    fontsize=6.5, color='white', fontweight='bold',
+                    ha='center', va='center', zorder=3)
 
             # Row 2: Activity name
             y2 = yt + 0.52
@@ -612,10 +621,11 @@ def _generate_findings_list_images(findings, img_width_px, img_height_px):
     return images_b64
 
 
-def _generate_finding_header_image(finding):
-    """Generate a header table image for a finding, similar to the HTML report table.
+def _generate_finding_header_image(finding, ph_width_emu=0):
+    """Generate a header table image for a finding with red/blue team sections.
 
-    Shows: Severidade, Recursos Afetados, Status, Framework ref, Reteste status.
+    Left border: red for Red Team rows, blue for Blue Team rows.
+    Full width based on placeholder width.
     Returns a base64 PNG string.
     """
     import matplotlib
@@ -630,7 +640,6 @@ def _generate_finding_header_image(finding):
         'mitigated': '#10b981', 'not_fixed': '#ef4444',
         'not_reproducible': '#f97316', 'pending': '#eab308',
     }
-
     det_status_colors = {
         'Bloqueado': '#10b981', 'Bloqueado parcial': '#eab308',
         'Detectado': '#3b82f6', 'Detectado parcial': '#f97316',
@@ -650,16 +659,44 @@ def _generate_finding_header_image(finding):
             return dt.strftime('%d/%m/%Y %H:%M')
         return str(dt)
 
+    def _elapsed_str(from_dt, to_str):
+        """Compute elapsed time between a datetime and a formatted timestamp string."""
+        if not from_dt or not to_str:
+            return ''
+        try:
+            from datetime import datetime as _dt
+            if not hasattr(from_dt, 'timestamp'):
+                return ''
+            start = from_dt
+            end = _dt.strptime(to_str, '%d/%m/%Y %H:%M')
+            if hasattr(start, 'tzinfo') and start.tzinfo:
+                start = start.replace(tzinfo=None)
+            total_s = int((end - start).total_seconds())
+            if total_s < 0:
+                return ''
+            d, rem = divmod(total_s, 86400)
+            h, rem = divmod(rem, 3600)
+            m = rem // 60
+            if d > 0:
+                return f'{d}d {h}h {m}m'
+            if h > 0:
+                return f'{h}h {m}m'
+            return f'{m}m'
+        except Exception:
+            return ''
+
+    # 'red' = Red Team section, 'blue' = Blue Team section
+    # Each row: (label, value, color, team)
     rows = [
-        ('Severidade', finding.get('risk_display', ''), risk_colors.get(finding.get('risk'), '#666')),
-        ('Recursos Afetados', finding.get('affected_resources', ''), '#374151'),
-        ('Status', finding.get('status_display', ''), finding.get('status_color', '#666')),
+        ('Severidade', finding.get('risk_display', ''), risk_colors.get(finding.get('risk'), '#666'), 'red'),
+        ('Recursos Afetados', finding.get('affected_resources', ''), '#374151', 'red'),
+        ('Status', finding.get('status_display', ''), finding.get('status_color', '#666'), 'red'),
     ]
     if finding.get('framework_ref_label'):
         rows.append((
             finding['framework_ref_label'],
             finding.get('framework_ref_value', ''),
-            '#374151',
+            '#374151', 'red',
         ))
 
     # Start/End datetime
@@ -669,96 +706,99 @@ def _generate_finding_header_image(finding):
         dt_value = start_dt or '—'
         if end_dt:
             dt_value += f'  —  {end_dt}'
-        rows.append(('Período de Execução', dt_value, '#374151'))
+        rows.append(('Período de Execução', dt_value, '#374151', 'red'))
 
     # Retest
     if finding.get('retest_status'):
         rows.append((
             'Status do Reteste',
             finding.get('retest_status_display', ''),
-            retest_colors.get(finding.get('retest_status'), '#666'),
+            retest_colors.get(finding.get('retest_status'), '#666'), 'red',
         ))
 
-    # Detection info
+    # Detection info (Blue Team section)
     if finding.get('has_detection'):
-        # Detection status tool/siem
+        start_datetime = finding.get('start_datetime')
+
+        # Tool detection
         ds_tool = finding.get('detection_status_tool', '')
-        ds_siem = finding.get('detection_status_siem', '')
         if ds_tool:
-            rows.append((
-                'Detecção Ferramenta',
-                ds_tool,
-                det_status_colors.get(ds_tool, '#374151'),
-            ))
-        if ds_siem:
-            rows.append((
-                'Detecção SIEM',
-                ds_siem,
-                det_status_colors.get(ds_siem, '#374151'),
-            ))
+            rows.append(('Status Ferramenta', ds_tool,
+                         det_status_colors.get(ds_tool, '#374151'), 'blue'))
 
-        # Detection method and confidence
-        det_method = finding.get('detection_method')
-        if det_method:
-            rows.append(('Método de Detecção', det_method, '#374151'))
-        det_confidence = finding.get('detection_confidence')
-        if det_confidence:
-            rows.append(('Confiança', det_confidence, '#374151'))
-
-        # True positive
-        det_tp = finding.get('detection_is_tp')
-        if det_tp:
-            rows.append(('Verdadeiro Positivo', det_tp, '#374151'))
-
-        # Tools
         det_tools = finding.get('detection_tools')
         if det_tools:
-            rows.append(('Ferramentas', det_tools, '#374151'))
+            rows.append(('Ferramenta Utilizada', det_tools, '#374151', 'blue'))
 
-        # Detection timestamps
         det_tool_at = finding.get('detection_tool_detected_at')
         if det_tool_at:
-            rows.append(('Detecção Ferramenta em', det_tool_at, '#374151'))
-        det_siem_at = finding.get('detection_siem_detected_at')
-        if det_siem_at:
-            rows.append(('Detecção SIEM em', det_siem_at, '#374151'))
+            elapsed = _elapsed_str(start_datetime, det_tool_at)
+            val = det_tool_at
+            if elapsed:
+                val += f'  ({elapsed})'
+            rows.append(('Detecção Ferramenta em', val, '#374151', 'blue'))
 
-        # Containment timestamps
         cont_tool_at = finding.get('detection_tool_contained_at')
         if cont_tool_at:
-            rows.append(('Contenção Ferramenta em', cont_tool_at, '#374151'))
+            elapsed = _elapsed_str(start_datetime, cont_tool_at)
+            val = cont_tool_at
+            if elapsed:
+                val += f'  ({elapsed})'
+            rows.append(('Contenção Ferramenta em', val, '#374151', 'blue'))
+
+        # SIEM detection
+        ds_siem = finding.get('detection_status_siem', '')
+        if ds_siem:
+            rows.append(('Status SIEM', ds_siem,
+                         det_status_colors.get(ds_siem, '#374151'), 'blue'))
+
+        det_siem_at = finding.get('detection_siem_detected_at')
+        if det_siem_at:
+            elapsed = _elapsed_str(start_datetime, det_siem_at)
+            val = det_siem_at
+            if elapsed:
+                val += f'  ({elapsed})'
+            rows.append(('Detecção SIEM em', val, '#374151', 'blue'))
+
         cont_siem_at = finding.get('detection_siem_contained_at')
         if cont_siem_at:
-            rows.append(('Contenção SIEM em', cont_siem_at, '#374151'))
+            elapsed = _elapsed_str(start_datetime, cont_siem_at)
+            val = cont_siem_at
+            if elapsed:
+                val += f'  ({elapsed})'
+            rows.append(('Contenção SIEM em', val, '#374151', 'blue'))
 
-        # Detected by
         det_by = finding.get('detection_detected_by')
         if det_by:
-            rows.append(('Detectado por', det_by, '#374151'))
+            rows.append(('Detectado por', det_by, '#374151', 'blue'))
 
-    # Response info
+    # Response info (Blue Team)
     if finding.get('has_response'):
         resp_status = finding.get('response_status')
         if resp_status:
-            rows.append((
-                'Status da Resposta',
-                resp_status,
-                response_colors.get(resp_status, '#374151'),
-            ))
+            rows.append(('Status da Resposta', resp_status,
+                         response_colors.get(resp_status, '#374151'), 'blue'))
         resp_by = finding.get('response_responded_by')
         if resp_by:
-            rows.append(('Respondido por', resp_by, '#374151'))
+            rows.append(('Respondido por', resp_by, '#374151', 'blue'))
         resp_start = finding.get('response_started_at')
         if resp_start:
-            rows.append(('Resposta iniciada em', resp_start, '#374151'))
+            rows.append(('Resposta iniciada em', resp_start, '#374151', 'blue'))
         resp_end = finding.get('response_completed_at')
         if resp_end:
-            rows.append(('Resposta concluída em', resp_end, '#374151'))
+            rows.append(('Resposta concluída em', resp_end, '#374151', 'blue'))
 
     n_rows = len(rows)
     row_h = 0.45
-    fig_w = 8.0
-    fig_h = n_rows * row_h + 0.2
+    bar_w = 0.08  # left color bar width
+    label_w = 2.5
+
+    # Figure width based on placeholder or default
+    if ph_width_emu > 0:
+        fig_w = ph_width_emu / 914400  # EMU to inches
+    else:
+        fig_w = 10.0
+    fig_h = n_rows * row_h + 0.1
 
     fig, ax = plt.subplots(figsize=(fig_w, fig_h))
     ax.set_xlim(0, fig_w)
@@ -767,38 +807,34 @@ def _generate_finding_header_image(finding):
     fig.patch.set_alpha(0)
     ax.set_facecolor('none')
 
-    label_w = 2.2
+    team_colors = {'red': '#ef4444', 'blue': '#3b82f6'}
 
-    for i, (label, value, color) in enumerate(rows):
+    for i, (label, value, color, team) in enumerate(rows):
         y = i * row_h
         bg_color = '#f9fafb' if i % 2 == 0 else '#ffffff'
 
         # Row background
-        ax.fill_between(
-            [0, fig_w], y, y + row_h,
-            color=bg_color, zorder=0,
-        )
+        ax.fill_between([bar_w, fig_w], y, y + row_h, color=bg_color, zorder=0)
+
+        # Left color bar (red/blue team indicator)
+        bar_color = team_colors.get(team, '#999')
+        ax.fill_between([0, bar_w], y, y + row_h, color=bar_color, zorder=1)
+
         # Border
-        ax.plot([0, fig_w], [y, y], color='#e5e7eb', linewidth=0.5)
+        ax.plot([bar_w, fig_w], [y, y], color='#e5e7eb', linewidth=0.5)
 
         # Label
-        ax.text(
-            0.3, y + row_h / 2, label,
-            fontsize=8, fontweight='bold', color='#374151',
-            va='center',
-        )
+        ax.text(bar_w + 0.2, y + row_h / 2, label,
+                fontsize=8, fontweight='bold', color='#374151', va='center')
 
         # Value
-        ax.text(
-            label_w + 0.3, y + row_h / 2, str(value) if value else '—',
-            fontsize=8, fontweight='600', color=color,
-            va='center',
-        )
+        ax.text(label_w + 0.3, y + row_h / 2, str(value) if value else '—',
+                fontsize=8, fontweight='600', color=color, va='center')
 
     # Bottom border
-    ax.plot([0, fig_w], [n_rows * row_h, n_rows * row_h], color='#e5e7eb', linewidth=0.5)
+    ax.plot([bar_w, fig_w], [n_rows * row_h, n_rows * row_h], color='#e5e7eb', linewidth=0.5)
 
-    plt.tight_layout(pad=0.1)
+    plt.tight_layout(pad=0.05)
     buf = io.BytesIO()
     fig.savefig(buf, format='png', dpi=150, bbox_inches='tight', transparent=True)
     plt.close(fig)
@@ -1570,10 +1606,24 @@ def generate_pptx_report(report):
                     'title': title,
                 })
 
+        # Get finding header image placeholder width
+        fh_ph_width = 0
+        finding_cm = mappings_by_type.get('finding')
+        if finding_cm:
+            for m in finding_cm.placeholder_mappings.filter(enabled=True):
+                if m.data_field == 'finding_header_image' or m.placeholder_type == 'PICTURE':
+                    for ph in finding_cm.slide_layout.placeholders_json or []:
+                        if ph['idx'] == m.placeholder_idx:
+                            fh_ph_width = ph.get('width', 0)
+                            break
+                    break
+
         # Findings + Evidences (evidence slides follow each finding)
         for finding in data['findings']:
             # Generate finding header image on-the-fly
-            finding['finding_header_image'] = _generate_finding_header_image(finding)
+            finding['finding_header_image'] = _generate_finding_header_image(
+                finding, ph_width_emu=fh_ph_width,
+            )
             _add_component_slide('finding', finding)
 
             for ev in finding.get('evidences', []):
@@ -1628,7 +1678,7 @@ def generate_pptx_report(report):
         # Observations (paginated)
         _add_paginated_text_slides(
             'observations', 'observations', data.get('observations_raw', ''),
-            title_value='Observações',
+            title_value='Observações de Melhorias',
         )
 
         # Final Considerations (paginated)

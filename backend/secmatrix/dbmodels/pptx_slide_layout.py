@@ -27,7 +27,7 @@ COMPONENT_TYPE_CHOICES = [
     ('detection_times', 'Tempos de Detecção (MTTD/MTTC/MTTR)'),
     ('detection_chart', 'Gráfico de Detecção'),
     ('detection_tool_efficacy', 'Eficácia por Ferramenta de Detecção'),
-    ('observations', 'Observações'),
+    ('observations', 'Observações de Melhorias'),
     ('final_considerations', 'Considerações Finais'),
     ('stakeholders', 'Partes Interessadas'),
 ]
