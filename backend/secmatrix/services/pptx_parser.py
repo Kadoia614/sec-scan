@@ -463,7 +463,14 @@ def _build_single_slide_pptx(source_pptx_bytes, layout_index):
                 if img_stream:
                     ph.insert_picture(img_stream)
             else:
-                ph.text = f'[{ph_idx}] {ph_name} ({ph_type})'
+                # Small placeholders: show only index
+                # Threshold: width < 2 inches or height < 0.5 inches
+                w_inches = (ph.width or 0) / 914400
+                h_inches = (ph.height or 0) / 914400
+                if w_inches < 2 or h_inches < 0.5:
+                    ph.text = f'[{ph_idx}]'
+                else:
+                    ph.text = f'[{ph_idx}] {ph_name} ({ph_type})'
         except Exception:
             pass
 
