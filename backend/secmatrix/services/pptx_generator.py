@@ -227,34 +227,75 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
     def trunc(s, mx=42):
         return (s[:mx - 1] + '...') if s and len(s) > mx else (s or '')
 
+    def _svg_to_axes(coords, cx, cy, s):
+        """Convert SVG coords (0-24 viewBox) to axes coords centered at cx,cy."""
+        return [(cx + (x - 12) * s / 12, cy + (y - 12) * s / 12) for x, y in coords]
+
     def _draw_sword_icon(ax, cx, cy, r):
-        """Draw a simple sword icon using lines."""
+        """Draw lucide sword icon inside a circle.
+
+        SVG source (24x24 viewBox):
+        polyline: 14.5,17.5 3,6 3,3 6,3 17.5,14.5
+        line: 13,19 -> 19,13
+        line: 16,16 -> 20,20
+        line: 19,21 -> 21,19
+        """
         c = Circle((cx, cy), r, fc='#fef2f2', ec='#fca5a5', lw=1.5, zorder=10)
         ax.add_patch(c)
-        s = r * 0.55
-        # Blade (vertical line)
-        ax.plot([cx, cx], [cy - s, cy + s * 0.6], color='#ef4444', lw=1.8, zorder=11)
-        # Guard (horizontal line)
-        ax.plot([cx - s * 0.5, cx + s * 0.5], [cy + s * 0.3, cy + s * 0.3],
-                color='#ef4444', lw=1.8, zorder=11)
-        # Pommel
-        ax.plot(cx, cy + s * 0.7, 'o', color='#ef4444', markersize=2.5, zorder=11)
+        s = r * 0.75
+        color = '#ef4444'
+        lw = 1.5
+
+        # polyline: blade + guard
+        pts = _svg_to_axes(
+            [(14.5, 17.5), (3, 6), (3, 3), (6, 3), (17.5, 14.5)], cx, cy, s,
+        )
+        xs, ys = zip(*pts)
+        ax.plot(xs, ys, color=color, lw=lw, solid_capstyle='round', zorder=11)
+
+        # line: cross guard
+        for p1, p2 in [((13, 19), (19, 13)), ((16, 16), (20, 20)), ((19, 21), (21, 19))]:
+            pts = _svg_to_axes([p1, p2], cx, cy, s)
+            xs, ys = zip(*pts)
+            ax.plot(xs, ys, color=color, lw=lw, solid_capstyle='round', zorder=11)
 
     def _draw_shield_icon(ax, cx, cy, r):
-        """Draw a simple shield icon using a filled shape."""
+        """Draw lucide shield icon inside a circle.
+
+        SVG source (24x24 viewBox):
+        path: M20,13 c0,5 -3.5,7.5 -7.66,8.95 ... C7.5,20.5 4,18 4,13 V6
+              a1,1 ... c2,0 4.5,-1.2 6.24,-2.72 ... C14.51,3.81 17,5 19,5 a1,1 ... z
+        Approximated as polygon from key points.
+        """
         c = Circle((cx, cy), r, fc='#eff6ff', ec='#93c5fd', lw=1.5, zorder=10)
         ax.add_patch(c)
-        s = r * 0.5
-        # Shield shape (triangle-ish)
+        s = r * 0.75
+        color = '#3b82f6'
+        lw = 1.5
+
+        # Approximate shield path as polygon (key points from SVG)
         from matplotlib.patches import Polygon
-        pts = [
-            (cx - s, cy - s * 0.6),
-            (cx + s, cy - s * 0.6),
-            (cx + s, cy + s * 0.1),
-            (cx, cy + s * 0.8),
-            (cx - s, cy + s * 0.1),
+
+        shield_pts = [
+            (12, 2.3),    # top center
+            (14.5, 3.8),  # top right curve
+            (17, 5),      # right shoulder
+            (19, 5),      # far right
+            (20, 6),      # right edge top
+            (20, 13),     # right edge mid
+            (18, 17),     # right lower
+            (15, 19.5),   # right bottom curve
+            (12, 22),     # bottom point
+            (9, 19.5),    # left bottom curve
+            (6, 17),      # left lower
+            (4, 13),      # left edge mid
+            (4, 6),       # left edge top
+            (5, 5),       # far left
+            (7, 5),       # left shoulder
+            (9.5, 3.8),   # top left curve
         ]
-        shield = Polygon(pts, closed=True, fc='#3b82f6', ec='#2563eb', lw=0.8, zorder=11)
+        pts = _svg_to_axes(shield_pts, cx, cy, s)
+        shield = Polygon(pts, closed=True, fc='none', ec=color, lw=lw, zorder=11)
         ax.add_patch(shield)
 
     images_b64 = []
@@ -333,11 +374,21 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
             if has_blue_team:
                 bx = cx + CENTER_W / 2
                 has_det = finding.get('has_detection', False)
-                ds_raw = finding.get('detection_status_tool') or finding.get('detection_status_siem')
+                ds_tool = finding.get('detection_status_tool', '')
+                ds_siem = finding.get('detection_status_siem', '')
+                # Same rule as frontend: fully not_detected = no detection
+                _not_det = ('not_detected', '', None, 'Não detectado', 'Nao detectado')
+                is_fully_not_detected = (
+                    has_det
+                    and ds_tool in _not_det
+                    and ds_siem in _not_det
+                )
+                effective_det = has_det and not is_fully_not_detected
+                ds_raw = ds_tool or ds_siem
 
                 _draw_shield_icon(ax, cx, yc + 0.22, 0.18)
 
-                if has_det and ds_raw:
+                if effective_det and ds_raw:
                     dc = det_status_colors.get(ds_raw, '#9ca3af')
                     dl = det_status_labels.get(ds_raw, ds_raw or '')
 
@@ -401,7 +452,7 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
                         linewidth=0.8, linestyle='dashed',
                     )
                     ax.add_patch(box_b)
-                    ax.text(bx + CARD_W / 2, yc, 'Sem deteccao',
+                    ax.text(bx + CARD_W / 2, yc, 'Sem registro de deteccao',
                             fontsize=8, color='#d1d5db',
                             ha='center', va='center', style='italic')
 
