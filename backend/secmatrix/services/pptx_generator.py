@@ -71,6 +71,9 @@ COMPONENT_DATA_FIELDS = {
         'evidence_text_content', 'evidence_name', 'figure_number',
         'finding_name', 'finding_status',
     ],
+    'recommendation': [
+        'recommendation', 'finding_name', 'finding_status', 'title',
+    ],
     'evidence_note': [
         'evidence_text_content', 'evidence_name', 'figure_number',
         'finding_name', 'finding_status',
@@ -128,7 +131,7 @@ COMPONENT_GENERATION_ORDER = [
     'execution_stats',
     'detection_summary', 'detection_times', 'detection_chart', 'detection_tool_efficacy',
     'timeline_cover', 'timeline',
-    'findings_cover', 'findings_list', 'finding', 'caveat', 'evidence', 'evidence_text', 'evidence_note',
+    'findings_cover', 'findings_list', 'finding', 'caveat', 'evidence', 'evidence_text', 'evidence_note', 'recommendation',
     'retest_cover', 'retest_summary', 'retest_finding',
     'observations', 'final_considerations',
     'end',
@@ -1682,6 +1685,15 @@ def generate_pptx_report(report):
                 else:
                     ev_base['evidence_image'] = ev.get('base64', '')
                     _add_component_slide('evidence', ev_base)
+
+            # Recommendation slide (after evidences)
+            if finding.get('recommendation'):
+                _add_component_slide('recommendation', {
+                    'recommendation': finding.get('recommendation', ''),
+                    'finding_name': finding.get('name', ''),
+                    'finding_status': finding.get('status_display', ''),
+                    'title': 'Recomendações',
+                })
 
         # Retest Cover + Retest
         if data['has_retest']:

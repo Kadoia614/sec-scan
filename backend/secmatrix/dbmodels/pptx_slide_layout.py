@@ -21,6 +21,7 @@ COMPONENT_TYPE_CHOICES = [
     ('evidence', 'Evidência (Imagem)'),
     ('evidence_text', 'Evidência (Texto/Código)'),
     ('evidence_note', 'Evidência (Nota)'),
+    ('recommendation', 'Recomendações'),
     ('retest_cover', 'Capa do Reteste'),
     ('retest_summary', 'Resumo do Reteste'),
     ('retest_finding', 'Achado do Reteste'),
