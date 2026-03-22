@@ -193,16 +193,20 @@ def _measure_text_capacity(ph):
     usable_width_emu = ph.width - l_ins - r_ins
     usable_height_emu = ph.height - t_ins - b_ins
 
+    # Apply safety margins: 90% height (paragraph spacing, etc.), 95% width
+    safe_width_emu = int(usable_width_emu * 0.95)
+    safe_height_emu = int(usable_height_emu * 0.90)
+
     # Average character width: ~55% of font size for proportional fonts (Calibri, Arial)
     avg_char_width_pt = font_size_pt * 0.55
     avg_char_width_emu = int(avg_char_width_pt * 12700)
 
-    if avg_char_width_emu > 0 and usable_width_emu > 0:
-        result['chars_per_line'] = max(int(usable_width_emu / avg_char_width_emu), 10)
+    if avg_char_width_emu > 0 and safe_width_emu > 0:
+        result['chars_per_line'] = max(int(safe_width_emu / avg_char_width_emu), 10)
 
     line_height_emu = int(line_height_pt * 12700)
-    if line_height_emu > 0 and usable_height_emu > 0:
-        result['max_lines'] = max(int(usable_height_emu / line_height_emu), 2)
+    if line_height_emu > 0 and safe_height_emu > 0:
+        result['max_lines'] = max(int(safe_height_emu / line_height_emu), 2)
 
     return result
 

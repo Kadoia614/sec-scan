@@ -781,7 +781,8 @@ def _generate_finding_header_image(finding, ph_width_emu=0):
             rows.append(('Contenção SIEM em', val, '#374151', 'blue'))
 
         # Only show "Detectado por" if at least one channel actually detected
-        _not_det_vals = ('not_detected', '', None, 'Não detectado', 'Nao detectado')
+        _not_det_vals = ('not_detected', '', None, 'Não detectado', 'Nao detectado',
+                         'not_applicable', 'Não aplicável', 'Nao aplicavel')
         has_actual_detection = (
             ds_tool not in _not_det_vals or ds_siem not in _not_det_vals
         )
