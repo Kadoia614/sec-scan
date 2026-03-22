@@ -1358,19 +1358,27 @@ def generate_pptx_report(report):
                 })
                 return
 
-            # Estimate capacity: ~18pt line height, 1 inch = 914400 EMU
-            # Conservative: assume 14pt font with 1.4 line spacing = ~20pt per line
-            line_height_emu = int(20 * 914400 / 72)  # ~254000 EMU per line
+            # Estimate capacity using conservative values.
+            # PowerPoint default body text is typically 18-24pt with ~1.2 line spacing.
+            # We use 28pt effective line height (font + spacing + paragraph gap).
+            # 1 pt = 914400/72 = 12700 EMU
+            line_height_emu = int(28 * 12700)  # ~355600 EMU per line
             if ph_height_emu > 0:
-                max_lines = max(ph_height_emu // line_height_emu, 3)
+                # Use 85% of placeholder height as safety margin
+                usable_height = int(ph_height_emu * 0.85)
+                max_lines = max(usable_height // line_height_emu, 2)
             else:
-                max_lines = 20  # fallback
+                max_lines = 12  # conservative fallback
 
-            # Estimate chars per line from width (~7pt per char at 14pt font)
+            # Estimate chars per line: average char width ~60% of font size
+            # At 18pt font, avg char width ~10.8pt. Use 11pt per char.
+            char_width_emu = int(11 * 12700)  # ~139700 EMU per char
             if ph_width_emu > 0:
-                chars_per_line = max(int(ph_width_emu / (7 * 914400 / 72)), 30)
+                # Use 90% of width as safety margin
+                usable_width = int(ph_width_emu * 0.90)
+                chars_per_line = max(usable_width // char_width_emu, 20)
             else:
-                chars_per_line = 80
+                chars_per_line = 55  # conservative fallback
 
             # Split text into paragraphs
             paragraphs = clean_text.split('\n')
@@ -1385,7 +1393,10 @@ def generate_pptx_report(report):
                     # Empty line = 1 line
                     para_lines = 1
                 else:
+                    # Word-wrap estimate: count chars and divide
                     para_lines = max(1, -(-len(para) // chars_per_line))  # ceil division
+                    # Add extra line for paragraph spacing
+                    para_lines += 0.3
 
                 if current_lines + para_lines > max_lines and current_page:
                     # Start new page
