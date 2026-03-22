@@ -112,6 +112,11 @@ COMPONENT_DATA_FIELDS = {
         'stakeholder_name', 'stakeholder_company',
         'stakeholder_contact', 'title',
     ],
+    'end': [
+        'pentest_name', 'company_name', 'classification',
+        'classification_display', 'version', 'report_date',
+        'consultant_company', 'pentest_type_display',
+    ],
 }
 
 
@@ -126,6 +131,7 @@ COMPONENT_GENERATION_ORDER = [
     'findings_cover', 'findings_list', 'finding', 'caveat', 'evidence', 'evidence_text', 'evidence_note',
     'retest_cover', 'retest_summary', 'retest_finding',
     'observations', 'final_considerations',
+    'end',
 ]
 
 
@@ -1717,6 +1723,9 @@ def generate_pptx_report(report):
             data.get('final_considerations_raw', ''),
             title_value='Considerações Finais',
         )
+
+        # End slide
+        _add_component_slide('end', cover_data)
 
         # Save the generated PPTX
         output = io.BytesIO()

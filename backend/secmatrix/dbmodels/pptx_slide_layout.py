@@ -31,6 +31,7 @@ COMPONENT_TYPE_CHOICES = [
     ('observations', 'Observações de Melhorias'),
     ('final_considerations', 'Considerações Finais'),
     ('stakeholders', 'Partes Interessadas'),
+    ('end', 'Encerramento'),
 ]
 
 
