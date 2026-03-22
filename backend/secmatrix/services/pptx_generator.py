@@ -49,6 +49,9 @@ COMPONENT_DATA_FIELDS = {
     'findings_cover': [
         'title',
     ],
+    'findings_list': [
+        'findings_list_image', 'title',
+    ],
     'finding': [
         'finding_header_image', 'name', 'risk', 'risk_display', 'status_display',
         'description', 'recommendation', 'affected_resources',
@@ -117,7 +120,7 @@ COMPONENT_GENERATION_ORDER = [
     'execution_stats',
     'detection_summary', 'detection_times', 'detection_chart', 'detection_tool_efficacy',
     'timeline_cover', 'timeline',
-    'findings_cover', 'finding', 'evidence', 'evidence_text', 'evidence_note',
+    'findings_cover', 'findings_list', 'finding', 'evidence', 'evidence_text', 'evidence_note',
     'retest_cover', 'retest_summary', 'retest_finding',
     'observations', 'final_considerations',
 ]
@@ -469,6 +472,146 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
     return images_b64
 
 
+def _generate_findings_list_images(findings, img_width_px, img_height_px):
+    """Generate paginated table images listing all findings.
+
+    Columns: ID | Vulnerabilidade | Severidade | Status
+    Returns a list of base64-encoded PNG strings.
+    """
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import FancyBboxPatch
+
+    if not findings:
+        return []
+
+    risk_colors = {
+        'critical': '#a855f7', 'high': '#ef4444', 'medium': '#f97316',
+        'low': '#eab308', 'info': '#3b82f6',
+    }
+    status_colors = {
+        'Executado com sucesso': '#10b981',
+        'Executado sem sucesso': '#ef4444',
+        'Em execução': '#3b82f6',
+        'Executado com ressalvas': '#f97316',
+    }
+
+    DPI = 150
+    fig_w = img_width_px / DPI
+    fig_h = img_height_px / DPI
+
+    row_h = 0.55
+    header_h = 0.55
+    usable_h = fig_h - header_h - 0.3
+    rows_per_page = max(int(usable_h / row_h), 3)
+
+    # Paginate
+    pages = []
+    for i in range(0, len(findings), rows_per_page):
+        pages.append(findings[i:i + rows_per_page])
+
+    # Column layout (proportional to fig_w)
+    col_id_x = 0.1
+    col_id_w = fig_w * 0.07
+    col_name_x = col_id_x + col_id_w
+    col_name_w = fig_w * 0.55
+    col_sev_x = col_name_x + col_name_w
+    col_sev_w = fig_w * 0.18
+    col_st_x = col_sev_x + col_sev_w
+    col_st_w = fig_w * 0.18
+    table_w = fig_w - 0.2
+
+    def trunc(s, mx=55):
+        return (s[:mx - 1] + '...') if s and len(s) > mx else (s or '')
+
+    images_b64 = []
+
+    for page_idx, page_entries in enumerate(pages):
+        fig, ax = plt.subplots(figsize=(fig_w, fig_h))
+        total_h = header_h + len(page_entries) * row_h
+        ax.set_xlim(0, fig_w)
+        ax.set_ylim(total_h, 0)
+        ax.axis('off')
+        fig.patch.set_alpha(0)
+        ax.set_facecolor('none')
+
+        # Header row
+        ax.fill_between([col_id_x, col_id_x + table_w], 0, header_h,
+                        color='#1f2937', zorder=0)
+        ax.text(col_id_x + col_id_w / 2, header_h / 2, 'ID',
+                fontsize=9, color='white', fontweight='bold',
+                ha='center', va='center')
+        ax.text(col_name_x + 0.15, header_h / 2, 'Vulnerabilidade',
+                fontsize=9, color='white', fontweight='bold', va='center')
+        ax.text(col_sev_x + col_sev_w / 2, header_h / 2, 'Severidade',
+                fontsize=9, color='white', fontweight='bold',
+                ha='center', va='center')
+        ax.text(col_st_x + col_st_w / 2, header_h / 2, 'Status',
+                fontsize=9, color='white', fontweight='bold',
+                ha='center', va='center')
+
+        # Data rows
+        for r_idx, finding in enumerate(page_entries):
+            global_idx = page_idx * rows_per_page + r_idx
+            y = header_h + r_idx * row_h
+            bg = '#f9fafb' if r_idx % 2 == 0 else '#ffffff'
+
+            ax.fill_between([col_id_x, col_id_x + table_w], y, y + row_h,
+                            color=bg, zorder=0)
+            ax.plot([col_id_x, col_id_x + table_w], [y, y],
+                    color='#e5e7eb', lw=0.5)
+
+            # ID
+            ax.text(col_id_x + col_id_w / 2, y + row_h / 2,
+                    str(global_idx + 1),
+                    fontsize=9, color='#374151', ha='center', va='center')
+
+            # Name
+            ax.text(col_name_x + 0.15, y + row_h / 2,
+                    trunc(finding.get('name', '')),
+                    fontsize=9, color='#111827', fontweight='600', va='center')
+
+            # Severity badge
+            risk = finding.get('risk', 'info')
+            risk_display = finding.get('risk_display', risk).upper()
+            rc = risk_colors.get(risk, '#999')
+            badge_w = max(len(risk_display) * 0.11 + 0.3, 0.8)
+            badge_x = col_sev_x + (col_sev_w - badge_w) / 2
+            badge = FancyBboxPatch(
+                (badge_x, y + row_h / 2 - 0.13), badge_w, 0.26,
+                boxstyle='round,pad=0.04',
+                facecolor=rc, edgecolor='none', zorder=2,
+            )
+            ax.add_patch(badge)
+            ax.text(col_sev_x + col_sev_w / 2, y + row_h / 2,
+                    risk_display,
+                    fontsize=7.5, color='white', fontweight='bold',
+                    ha='center', va='center', zorder=3)
+
+            # Status
+            status_display = finding.get('status_display', '')
+            sc = status_colors.get(status_display, '#374151')
+            ax.text(col_st_x + col_st_w / 2, y + row_h / 2,
+                    status_display,
+                    fontsize=8, color=sc, fontweight='bold',
+                    ha='center', va='center')
+
+        # Bottom border
+        y_bottom = header_h + len(page_entries) * row_h
+        ax.plot([col_id_x, col_id_x + table_w], [y_bottom, y_bottom],
+                color='#e5e7eb', lw=0.5)
+
+        plt.tight_layout(pad=0.1)
+        buf = io.BytesIO()
+        fig.savefig(buf, format='png', dpi=DPI, bbox_inches='tight', transparent=True)
+        plt.close(fig)
+        buf.seek(0)
+        images_b64.append(base64.b64encode(buf.read()).decode('utf-8'))
+
+    return images_b64
+
+
 def _generate_finding_header_image(finding):
     """Generate a header table image for a finding, similar to the HTML report table.
 
@@ -488,6 +631,25 @@ def _generate_finding_header_image(finding):
         'not_reproducible': '#f97316', 'pending': '#eab308',
     }
 
+    det_status_colors = {
+        'Bloqueado': '#10b981', 'Bloqueado parcial': '#eab308',
+        'Detectado': '#3b82f6', 'Detectado parcial': '#f97316',
+        'Não detectado': '#ef4444', 'Não aplicável': '#9ca3af',
+        'Não integrado': '#6b7280',
+    }
+    response_colors = {
+        'Respondendo': '#f59e0b', 'Contido': '#10b981',
+        'Erradicado': '#059669', 'Recuperado': '#0284c7',
+        'Encerrado': '#6b7280',
+    }
+
+    def _fmt_dt(dt):
+        if not dt:
+            return ''
+        if hasattr(dt, 'strftime'):
+            return dt.strftime('%d/%m/%Y %H:%M')
+        return str(dt)
+
     rows = [
         ('Severidade', finding.get('risk_display', ''), risk_colors.get(finding.get('risk'), '#666')),
         ('Recursos Afetados', finding.get('affected_resources', ''), '#374151'),
@@ -499,16 +661,99 @@ def _generate_finding_header_image(finding):
             finding.get('framework_ref_value', ''),
             '#374151',
         ))
-    if finding.get('start_datetime'):
-        dt = finding['start_datetime']
-        dt_str = dt.strftime('%d/%m/%Y %H:%M') if hasattr(dt, 'strftime') else str(dt)
-        rows.append(('Data de Execução', dt_str, '#374151'))
+
+    # Start/End datetime
+    start_dt = _fmt_dt(finding.get('start_datetime'))
+    end_dt = _fmt_dt(finding.get('end_datetime'))
+    if start_dt or end_dt:
+        dt_value = start_dt or '—'
+        if end_dt:
+            dt_value += f'  —  {end_dt}'
+        rows.append(('Período de Execução', dt_value, '#374151'))
+
+    # Retest
     if finding.get('retest_status'):
         rows.append((
             'Status do Reteste',
             finding.get('retest_status_display', ''),
             retest_colors.get(finding.get('retest_status'), '#666'),
         ))
+
+    # Detection info
+    if finding.get('has_detection'):
+        # Detection status tool/siem
+        ds_tool = finding.get('detection_status_tool', '')
+        ds_siem = finding.get('detection_status_siem', '')
+        if ds_tool:
+            rows.append((
+                'Detecção Ferramenta',
+                ds_tool,
+                det_status_colors.get(ds_tool, '#374151'),
+            ))
+        if ds_siem:
+            rows.append((
+                'Detecção SIEM',
+                ds_siem,
+                det_status_colors.get(ds_siem, '#374151'),
+            ))
+
+        # Detection method and confidence
+        det_method = finding.get('detection_method')
+        if det_method:
+            rows.append(('Método de Detecção', det_method, '#374151'))
+        det_confidence = finding.get('detection_confidence')
+        if det_confidence:
+            rows.append(('Confiança', det_confidence, '#374151'))
+
+        # True positive
+        det_tp = finding.get('detection_is_tp')
+        if det_tp:
+            rows.append(('Verdadeiro Positivo', det_tp, '#374151'))
+
+        # Tools
+        det_tools = finding.get('detection_tools')
+        if det_tools:
+            rows.append(('Ferramentas', det_tools, '#374151'))
+
+        # Detection timestamps
+        det_tool_at = finding.get('detection_tool_detected_at')
+        if det_tool_at:
+            rows.append(('Detecção Ferramenta em', det_tool_at, '#374151'))
+        det_siem_at = finding.get('detection_siem_detected_at')
+        if det_siem_at:
+            rows.append(('Detecção SIEM em', det_siem_at, '#374151'))
+
+        # Containment timestamps
+        cont_tool_at = finding.get('detection_tool_contained_at')
+        if cont_tool_at:
+            rows.append(('Contenção Ferramenta em', cont_tool_at, '#374151'))
+        cont_siem_at = finding.get('detection_siem_contained_at')
+        if cont_siem_at:
+            rows.append(('Contenção SIEM em', cont_siem_at, '#374151'))
+
+        # Detected by
+        det_by = finding.get('detection_detected_by')
+        if det_by:
+            rows.append(('Detectado por', det_by, '#374151'))
+
+    # Response info
+    if finding.get('has_response'):
+        resp_status = finding.get('response_status')
+        if resp_status:
+            rows.append((
+                'Status da Resposta',
+                resp_status,
+                response_colors.get(resp_status, '#374151'),
+            ))
+        resp_by = finding.get('response_responded_by')
+        if resp_by:
+            rows.append(('Respondido por', resp_by, '#374151'))
+        resp_start = finding.get('response_started_at')
+        if resp_start:
+            rows.append(('Resposta iniciada em', resp_start, '#374151'))
+        resp_end = finding.get('response_completed_at')
+        if resp_end:
+            rows.append(('Resposta concluída em', resp_end, '#374151'))
 
     n_rows = len(rows)
     row_h = 0.45
@@ -669,19 +914,141 @@ def _generate_tool_efficacy_image(tool_heatmap_rows):
 
 
 def _set_placeholder_text(slide, ph_idx, text):
-    """Set text in a placeholder by index, preserving formatting."""
+    """Set text in a placeholder, parsing markdown formatting.
+
+    Supports: **bold**, *italic*, - list items, numbered lists.
+    Preserves the first paragraph/run formatting as a template.
+    """
+    import re
+    from pptx.util import Pt
+    from copy import deepcopy
+
     for ph in slide.placeholders:
         if ph.placeholder_format.idx == ph_idx:
-            # Clear existing text but keep formatting
-            if ph.has_text_frame:
-                for paragraph in ph.text_frame.paragraphs:
-                    for run in paragraph.runs:
-                        run.text = ''
-                if ph.text_frame.paragraphs:
-                    if ph.text_frame.paragraphs[0].runs:
-                        ph.text_frame.paragraphs[0].runs[0].text = str(text or '')
+            if not ph.has_text_frame:
+                return True
+
+            tf = ph.text_frame
+            text = str(text or '')
+
+            # Capture template formatting from the first paragraph/run
+            template_font = None
+            template_para_fmt = None
+            if tf.paragraphs and tf.paragraphs[0].runs:
+                tr = tf.paragraphs[0].runs[0]
+                template_font = {
+                    'size': tr.font.size,
+                    'name': tr.font.name,
+                    'color_rgb': tr.font.color.rgb if tr.font.color and tr.font.color.rgb else None,
+                }
+
+            # Clear all paragraphs
+            for paragraph in tf.paragraphs:
+                for run in paragraph.runs:
+                    run.text = ''
+            # Remove extra paragraphs (keep first)
+            while len(tf.paragraphs) > 1:
+                p_elem = tf.paragraphs[-1]._p
+                p_elem.getparent().remove(p_elem)
+
+            if not text.strip():
+                tf.paragraphs[0].text = ''
+                return True
+
+            lines = text.split('\n')
+
+            def _apply_font(run, bold=False, italic=False):
+                if template_font:
+                    if template_font['size']:
+                        run.font.size = template_font['size']
+                    if template_font['name']:
+                        run.font.name = template_font['name']
+                    if template_font['color_rgb']:
+                        run.font.color.rgb = template_font['color_rgb']
+                run.font.bold = bold
+                run.font.italic = italic
+
+            def _apply_code_font(run):
+                """Apply monospace font for inline code."""
+                if template_font and template_font['size']:
+                    run.font.size = template_font['size']
+                if template_font and template_font['color_rgb']:
+                    run.font.color.rgb = template_font['color_rgb']
+                run.font.name = 'Courier New'
+                run.font.bold = False
+                run.font.italic = False
+
+            def _add_formatted_runs(paragraph, line_text):
+                """Parse markdown inline formatting and add runs.
+
+                Supports: **bold**, *italic*, `inline code`
+                """
+                # Split by `code`, **bold**, *italic*
+                parts = re.split(r'(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)', line_text)
+                for part in parts:
+                    if not part:
+                        continue
+                    if part.startswith('`') and part.endswith('`'):
+                        run = paragraph.add_run()
+                        run.text = part[1:-1]
+                        _apply_code_font(run)
+                    elif part.startswith('**') and part.endswith('**'):
+                        run = paragraph.add_run()
+                        run.text = part[2:-2]
+                        _apply_font(run, bold=True)
+                    elif part.startswith('*') and part.endswith('*'):
+                        run = paragraph.add_run()
+                        run.text = part[1:-1]
+                        _apply_font(run, italic=True)
                     else:
-                        ph.text_frame.paragraphs[0].text = str(text or '')
+                        run = paragraph.add_run()
+                        run.text = part
+                        _apply_font(run)
+
+            # Process lines, handling fenced code blocks (```)
+            in_code_block = False
+            line_idx = 0
+
+            for i, line in enumerate(lines):
+                stripped = line.strip()
+
+                # Toggle fenced code block
+                if stripped.startswith('```'):
+                    in_code_block = not in_code_block
+                    continue  # skip the ``` delimiter line
+
+                if line_idx == 0:
+                    para = tf.paragraphs[0]
+                    for run in para.runs:
+                        run.text = ''
+                else:
+                    para = tf.add_paragraph()
+                line_idx += 1
+
+                # Inside code block — monospace, preserve as-is
+                if in_code_block:
+                    run = para.add_run()
+                    run.text = line  # preserve indentation
+                    _apply_code_font(run)
+                # List items: - item or * item
+                elif re.match(r'^[-*]\s+', stripped):
+                    item_text = re.sub(r'^[-*]\s+', '', stripped)
+                    run = para.add_run()
+                    run.text = '  \u2022  '
+                    _apply_font(run)
+                    _add_formatted_runs(para, item_text)
+                # Numbered list: 1. item or 1) item
+                elif re.match(r'^\d+[.)]\s+', stripped):
+                    _add_formatted_runs(para, stripped)
+                # Heading: ### or ## or #
+                elif stripped.startswith('#'):
+                    heading_text = stripped.lstrip('#').strip()
+                    run = para.add_run()
+                    run.text = heading_text
+                    _apply_font(run, bold=True)
+                else:
+                    _add_formatted_runs(para, stripped)
+
             return True
     return False
 
@@ -791,13 +1158,30 @@ def _get_field_value(data, field_name, component_type=None):
 
 
 def _strip_html(text):
-    """Remove HTML tags and convert to plain text."""
+    """Convert HTML to markdown-preserving plain text.
+
+    Converts <strong>/<b> to **bold**, <em>/<i> to *italic*,
+    <li> to bullet points, and strips remaining tags.
+    """
     import re
     if not text:
         return ''
     text = str(text)
-    # Replace <br>, <br/>, </p>, </li> with newlines
-    text = re.sub(r'<br\s*/?>|</p>|</li>', '\n', text)
+    # Convert code blocks to markdown fenced blocks
+    text = re.sub(r'<pre[^>]*>\s*<code[^>]*>(.*?)</code>\s*</pre>', r'\n```\n\1\n```\n', text, flags=re.DOTALL)
+    text = re.sub(r'<pre[^>]*>(.*?)</pre>', r'\n```\n\1\n```\n', text, flags=re.DOTALL)
+    # Convert inline code to markdown
+    text = re.sub(r'<code[^>]*>(.*?)</code>', r'`\1`', text, flags=re.DOTALL)
+    # Convert bold tags to markdown
+    text = re.sub(r'<(?:strong|b)>(.*?)</(?:strong|b)>', r'**\1**', text, flags=re.DOTALL)
+    # Convert italic tags to markdown
+    text = re.sub(r'<(?:em|i)>(.*?)</(?:em|i)>', r'*\1*', text, flags=re.DOTALL)
+    # Convert list items to bullet points
+    text = re.sub(r'<li[^>]*>\s*', '- ', text)
+    # Replace <br>, </p>, </li>, </ul>, </ol> with newlines
+    text = re.sub(r'<br\s*/?>|</p>|</li>|</ul>|</ol>', '\n', text)
+    # Replace <p> and block openers with newline
+    text = re.sub(r'<p[^>]*>|<ul[^>]*>|<ol[^>]*>', '\n', text)
     # Remove all remaining HTML tags
     text = re.sub(r'<[^>]+>', '', text)
     # Decode common HTML entities
@@ -810,7 +1194,7 @@ def _strip_html(text):
 
 def _fill_slide_placeholders(slide, mappings, data):
     """Fill all mapped placeholders in a slide with data."""
-    image_fields = {'chart_image', 'evidence_image', 'timeline_image', 'finding_header_image', 'tool_efficacy_image'}
+    image_fields = {'chart_image', 'evidence_image', 'timeline_image', 'finding_header_image', 'tool_efficacy_image', 'findings_list_image'}
 
     for mapping in mappings:
         if not mapping.data_field:
@@ -889,6 +1273,111 @@ def generate_pptx_report(report):
             mappings = list(cm.placeholder_mappings.filter(enabled=True))
             _fill_slide_placeholders(slide, mappings, slide_data)
 
+        def _add_paginated_text_slides(component_type, text_field, text_content,
+                                       title_field='title', title_value='',
+                                       extra_fields=None):
+            """Add one or more slides for long text content, splitting by paragraphs.
+
+            Estimates how many lines fit in the text placeholder based on its
+            height and a conservative line height, then splits the text across
+            multiple slides.
+            """
+            cm = mappings_by_type.get(component_type)
+            if not cm:
+                return
+
+            pptx_layout = _get_pptx_layout(cm.slide_layout)
+            if not pptx_layout:
+                return
+
+            # Find the text placeholder dimensions
+            text_mapping = None
+            for m in cm.placeholder_mappings.filter(enabled=True):
+                if m.data_field == text_field:
+                    text_mapping = m
+                    break
+
+            if not text_mapping:
+                # No text field mapped — just add single slide
+                slide_data = {text_field: text_content, title_field: title_value}
+                if extra_fields:
+                    slide_data.update(extra_fields)
+                _add_component_slide(component_type, slide_data)
+                return
+
+            # Get placeholder height from layout JSON
+            ph_height_emu = 0
+            ph_width_emu = 0
+            for ph in cm.slide_layout.placeholders_json or []:
+                if ph['idx'] == text_mapping.placeholder_idx:
+                    ph_height_emu = ph.get('height', 0)
+                    ph_width_emu = ph.get('width', 0)
+                    break
+
+            # Clean text
+            clean_text = _strip_html(text_content)
+            if not clean_text:
+                _add_component_slide(component_type, {
+                    text_field: '', title_field: title_value,
+                })
+                return
+
+            # Estimate capacity: ~18pt line height, 1 inch = 914400 EMU
+            # Conservative: assume 14pt font with 1.4 line spacing = ~20pt per line
+            line_height_emu = int(20 * 914400 / 72)  # ~254000 EMU per line
+            if ph_height_emu > 0:
+                max_lines = max(ph_height_emu // line_height_emu, 3)
+            else:
+                max_lines = 20  # fallback
+
+            # Estimate chars per line from width (~7pt per char at 14pt font)
+            if ph_width_emu > 0:
+                chars_per_line = max(int(ph_width_emu / (7 * 914400 / 72)), 30)
+            else:
+                chars_per_line = 80
+
+            # Split text into paragraphs
+            paragraphs = clean_text.split('\n')
+
+            # Calculate how many visual lines each paragraph takes
+            pages = []
+            current_page = []
+            current_lines = 0
+
+            for para in paragraphs:
+                if not para.strip():
+                    # Empty line = 1 line
+                    para_lines = 1
+                else:
+                    para_lines = max(1, -(-len(para) // chars_per_line))  # ceil division
+
+                if current_lines + para_lines > max_lines and current_page:
+                    # Start new page
+                    pages.append('\n'.join(current_page))
+                    current_page = [para]
+                    current_lines = para_lines
+                else:
+                    current_page.append(para)
+                    current_lines += para_lines
+
+            if current_page:
+                pages.append('\n'.join(current_page))
+
+            # Generate slides
+            total = len(pages)
+            for i, page_text in enumerate(pages):
+                if total > 1:
+                    page_title = f'{title_value} ({i + 1}/{total})'
+                else:
+                    page_title = title_value
+                slide_data = {
+                    text_field: page_text,
+                    title_field: page_title,
+                }
+                if extra_fields:
+                    slide_data.update(extra_fields)
+                _add_component_slide(component_type, slide_data)
+
         # --- Generate slides in order ---
 
         # Cover
@@ -904,25 +1393,24 @@ def generate_pptx_report(report):
         }
         _add_component_slide('cover', cover_data)
 
-        # Summary / Overview
-        _add_component_slide('summary', {
-            'overview': data.get('overview_raw', ''),
-            'title': 'Visão Geral',
-        })
+        # Summary / Overview (paginated)
+        _add_paginated_text_slides(
+            'summary', 'overview', data.get('overview_raw', ''),
+            title_value='Visão Geral',
+        )
 
-        # Scope
-        _add_component_slide('scope', {
-            'scope': data.get('scope_raw', ''),
-            'title': 'Escopo',
-            'start_date': data['start_date'],
-            'end_date': data['end_date'],
-        })
+        # Scope (paginated)
+        _add_paginated_text_slides(
+            'scope', 'scope', data.get('scope_raw', ''),
+            title_value='Escopo',
+            extra_fields={'start_date': data['start_date'], 'end_date': data['end_date']},
+        )
 
-        # Methodology
-        _add_component_slide('methodology', {
-            'methodology': data.get('methodology_raw', ''),
-            'title': 'Metodologia',
-        })
+        # Methodology (paginated)
+        _add_paginated_text_slides(
+            'methodology', 'methodology', data.get('methodology_raw', ''),
+            title_value='Metodologia',
+        )
 
         # Stakeholders
         if data['stakeholders'] and 'stakeholders' in mappings_by_type:
@@ -1054,6 +1542,34 @@ def generate_pptx_report(report):
             'title': 'Achados',
         })
 
+        # Findings list table (paginated)
+        fl_cm = mappings_by_type.get('findings_list')
+        if fl_cm and data['findings']:
+            # Get image placeholder dimensions
+            fl_w_px, fl_h_px = 1280, 720
+            fl_mappings = list(fl_cm.placeholder_mappings.filter(enabled=True))
+            for m in fl_mappings:
+                if m.data_field == 'findings_list_image' or m.placeholder_type == 'PICTURE':
+                    for ph in fl_cm.slide_layout.placeholders_json or []:
+                        if ph['idx'] == m.placeholder_idx:
+                            fl_w_px = int(ph.get('width', 0) / 914400 * 150) or 1280
+                            fl_h_px = int(ph.get('height', 0) / 914400 * 150) or 720
+                            break
+                    break
+
+            fl_images = _generate_findings_list_images(
+                data['findings'], fl_w_px, fl_h_px,
+            )
+            total_fl = len(fl_images)
+            for fl_idx, fl_b64 in enumerate(fl_images):
+                title = 'Listagem dos Achados'
+                if total_fl > 1:
+                    title = f'Listagem dos Achados ({fl_idx + 1}/{total_fl})'
+                _add_component_slide('findings_list', {
+                    'findings_list_image': fl_b64,
+                    'title': title,
+                })
+
         # Findings + Evidences (evidence slides follow each finding)
         for finding in data['findings']:
             # Generate finding header image on-the-fly
@@ -1109,17 +1625,18 @@ def generate_pptx_report(report):
                         'title': f'Reteste: {finding["name"]}',
                     })
 
-        # Observations
-        _add_component_slide('observations', {
-            'observations': data.get('observations_raw', ''),
-            'title': 'Observações',
-        })
+        # Observations (paginated)
+        _add_paginated_text_slides(
+            'observations', 'observations', data.get('observations_raw', ''),
+            title_value='Observações',
+        )
 
-        # Final Considerations
-        _add_component_slide('final_considerations', {
-            'final_considerations': data.get('final_considerations_raw', ''),
-            'title': 'Considerações Finais',
-        })
+        # Final Considerations (paginated)
+        _add_paginated_text_slides(
+            'final_considerations', 'final_considerations',
+            data.get('final_considerations_raw', ''),
+            title_value='Considerações Finais',
+        )
 
         # Save the generated PPTX
         output = io.BytesIO()

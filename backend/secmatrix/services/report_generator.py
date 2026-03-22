@@ -866,6 +866,7 @@ def _build_finding_data(activity, figure_counter):
         'id': str(activity.pk),
         'name': activity.name,
         'start_datetime': activity.start_datetime,
+        'end_datetime': activity.end_datetime,
         'risk': risk,
         'risk_display': RISK_DISPLAY.get(risk, risk),
         'status': activity.status,

@@ -15,6 +15,7 @@ COMPONENT_TYPE_CHOICES = [
     ('timeline_cover', 'Capa Timeline'),
     ('timeline', 'Timeline'),
     ('findings_cover', 'Capa dos Achados'),
+    ('findings_list', 'Listagem dos Achados'),
     ('finding', 'Achado/Atividade'),
     ('evidence', 'Evidência (Imagem)'),
     ('evidence_text', 'Evidência (Texto/Código)'),
