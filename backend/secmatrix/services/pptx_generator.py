@@ -1720,7 +1720,20 @@ def generate_pptx_report(report):
         if total_scenarios > 0:
             red_success = sum(1 for f in findings_list if f.get('status') == 'success')
             red_failure = sum(1 for f in findings_list if f.get('status') == 'failure')
-            detected = sum(1 for f in findings_list if f.get('has_detection'))
+
+            # Count as "detected" only when at least one channel actually detected
+            # (same rule as timeline: not_detected and not_applicable = no detection)
+            _no_det_vals = ('not_detected', '', None, 'Não detectado',
+                           'not_applicable', 'Não aplicável')
+
+            def _is_actually_detected(f):
+                if not f.get('has_detection'):
+                    return False
+                ds_tool = f.get('detection_status_tool', '')
+                ds_siem = f.get('detection_status_siem', '')
+                return ds_tool not in _no_det_vals or ds_siem not in _no_det_vals
+
+            detected = sum(1 for f in findings_list if _is_actually_detected(f))
             no_detection = total_scenarios - detected
 
             def _pct(n, total):
