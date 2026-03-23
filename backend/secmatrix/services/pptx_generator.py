@@ -352,17 +352,17 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
             box = FancyBboxPatch(
                 (rx, yt), CARD_W, CARD_H,
                 boxstyle='round,pad=0.06',
-                facecolor='#fef2f2', edgecolor='#fecaca', linewidth=0.8,
+                facecolor='#fff5f5', edgecolor='#e8b4b4', linewidth=1.0,
             )
             ax.add_patch(box)
 
             # Row 1: PASSO N + risk badge (top-right corner)
             y1 = yt + 0.22
             ax.text(rx + 0.15, y1, f'PASSO {gi + 1}',
-                    fontsize=8, color='#ef4444', fontweight='bold')
+                    fontsize=8, color='#dc2626', fontweight='bold')
             risk_display = risk_labels.get(risk, '').upper()
             badge_w = max(len(risk_display) * 0.1 + 0.25, 0.7)
-            badge_x = rx + CARD_W - badge_w - 0.12  # align to right edge
+            badge_x = rx + CARD_W - badge_w - 0.12
             badge = FancyBboxPatch(
                 (badge_x, y1 - 0.1), badge_w, 0.22,
                 boxstyle='round,pad=0.03',
@@ -376,14 +376,14 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
             # Row 2: Activity name
             y2 = yt + 0.52
             ax.text(rx + 0.15, y2, trunc(finding.get('name', ''), 38),
-                    fontsize=10, color='#111827', fontweight='bold')
+                    fontsize=10, color='#1a1a1a', fontweight='bold')
 
             # Row 3: Framework ref
             y3 = yt + 0.80
             fw = finding.get('framework_ref_value', '')
             if fw:
                 ax.text(rx + 0.15, y3, trunc(fw, 42),
-                        fontsize=7.5, color='#6b7280')
+                        fontsize=7.5, color='#4a4a4a')
 
             # Row 4: Status + date
             y4 = yt + 1.05
@@ -392,7 +392,7 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
             line = st
             if dt:
                 line += f'   {dt}'
-            ax.text(rx + 0.15, y4, line, fontsize=7.5, color='#9ca3af')
+            ax.text(rx + 0.15, y4, line, fontsize=7.5, color='#6b6b6b')
 
             # --- CENTER ICONS ---
             _draw_sword_icon(ax, cx, yc - 0.22, 0.18)
@@ -404,7 +404,8 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
                 ds_tool = finding.get('detection_status_tool', '')
                 ds_siem = finding.get('detection_status_siem', '')
                 # Same rule as frontend: fully not_detected = no detection
-                _not_det = ('not_detected', '', None, 'Não detectado', 'Nao detectado')
+                _not_det = ('not_detected', '', None, 'Não detectado', 'Nao detectado',
+                            'not_applicable', 'Não aplicável', 'Nao aplicavel')
                 is_fully_not_detected = (
                     has_det
                     and ds_tool in _not_det
@@ -422,13 +423,13 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
                     box_b = FancyBboxPatch(
                         (bx, yt), CARD_W, CARD_H,
                         boxstyle='round,pad=0.06',
-                        facecolor='#eff6ff', edgecolor='#bfdbfe', linewidth=0.8,
+                        facecolor='#f0f7ff', edgecolor='#a3c4e8', linewidth=1.0,
                     )
                     ax.add_patch(box_b)
 
                     # Row 1: DETECCAO header
                     ax.text(bx + 0.15, y1, 'DETECCAO',
-                            fontsize=8, color='#3b82f6', fontweight='bold')
+                            fontsize=8, color='#1d4ed8', fontweight='bold')
 
                     # Row 2: Status
                     ax.text(bx + 0.15, y2, dl,
@@ -444,7 +445,7 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
                         parts.append(f'SIEM: {det_status_labels.get(ss, ss)}')
                     if parts:
                         ax.text(bx + 0.15, y3, trunc(' | '.join(parts), 42),
-                                fontsize=7.5, color='#4b5563')
+                                fontsize=7.5, color='#374151')
 
                     # Row 4: Response + timing on same line
                     r4_parts = []
@@ -468,19 +469,19 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
 
                     if r4_parts:
                         ax.text(bx + 0.15, y4, trunc('  |  '.join(r4_parts), 48),
-                                fontsize=7, color='#9ca3af')
+                                fontsize=7, color='#555555')
 
                 else:
                     # No detection card
                     box_b = FancyBboxPatch(
                         (bx, yt), CARD_W, CARD_H,
                         boxstyle='round,pad=0.06',
-                        facecolor='#f9fafb', edgecolor='#e5e7eb',
+                        facecolor='#f5f5f5', edgecolor='#cccccc',
                         linewidth=0.8, linestyle='dashed',
                     )
                     ax.add_patch(box_b)
                     ax.text(bx + CARD_W / 2, yc, 'Sem registro de deteccao',
-                            fontsize=8, color='#d1d5db',
+                            fontsize=8, color='#999999',
                             ha='center', va='center', style='italic')
 
         plt.tight_layout(pad=0.15)
