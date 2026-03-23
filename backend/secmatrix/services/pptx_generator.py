@@ -1297,6 +1297,39 @@ def generate_pptx_report(report):
         prs = Presentation(template.file)
         template.file.close()
 
+        # Fix copyright year in all existing slides
+        import re as _re
+        current_year = str(datetime.now().year)
+        for slide in prs.slides:
+            for shape in slide.shapes:
+                if shape.has_text_frame:
+                    for para in shape.text_frame.paragraphs:
+                        for run in para.runs:
+                            if 'Copyright' in run.text and _re.search(r'©\s*\d{4}', run.text):
+                                run.text = _re.sub(
+                                    r'©\s*\d{4}', f'© {current_year}', run.text,
+                                )
+
+        # Also fix in slide masters and layouts (for new slides)
+        for master in prs.slide_masters:
+            for shape in master.shapes:
+                if shape.has_text_frame:
+                    for para in shape.text_frame.paragraphs:
+                        for run in para.runs:
+                            if 'Copyright' in run.text and _re.search(r'©\s*\d{4}', run.text):
+                                run.text = _re.sub(
+                                    r'©\s*\d{4}', f'© {current_year}', run.text,
+                                )
+            for layout in master.slide_layouts:
+                for shape in layout.shapes:
+                    if shape.has_text_frame:
+                        for para in shape.text_frame.paragraphs:
+                            for run in para.runs:
+                                if 'Copyright' in run.text and _re.search(r'©\s*\d{4}', run.text):
+                                    run.text = _re.sub(
+                                        r'©\s*\d{4}', f'© {current_year}', run.text,
+                                    )
+
         # Get all mapped layouts ordered by component type priority
         component_order = COMPONENT_GENERATION_ORDER
 
