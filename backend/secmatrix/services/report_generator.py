@@ -181,7 +181,7 @@ def _generate_severity_chart(risk_counts):
     plt.tight_layout()
 
     buf = io.BytesIO()
-    fig.savefig(buf, format='png', dpi=150, bbox_inches='tight')
+    fig.savefig(buf, format='png', dpi=150, bbox_inches='tight', transparent=True)
     plt.close(fig)
     buf.seek(0)
     return base64.b64encode(buf.read()).decode('utf-8')
@@ -536,8 +536,8 @@ def _generate_attack_chain_chart(activities, pentest_name):
     ax.set_ylim(total_h + 0.4, -0.8)  # inverted y (top-down)
     ax.set_aspect('equal')
     ax.axis('off')
-    fig.patch.set_facecolor('#ffffff')
-    ax.set_facecolor('#ffffff')
+    fig.patch.set_alpha(0)
+    ax.set_facecolor('none')
 
     # Draw edges
     def draw_edge(x1, y1, x2, y2):
@@ -625,7 +625,7 @@ def _generate_attack_chain_chart(activities, pentest_name):
 
     plt.tight_layout(pad=0.3)
     buf = io.BytesIO()
-    fig.savefig(buf, format='png', dpi=200, bbox_inches='tight', facecolor='#ffffff')
+    fig.savefig(buf, format='png', dpi=200, bbox_inches='tight', transparent=True)
     plt.close(fig)
     buf.seek(0)
     return base64.b64encode(buf.read()).decode('utf-8')

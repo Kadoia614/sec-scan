@@ -196,8 +196,8 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
         'low': '#eab308', 'info': '#3b82f6',
     }
     risk_labels = {
-        'critical': 'Critico', 'high': 'Alto', 'medium': 'Medio',
-        'low': 'Baixo', 'info': 'Info',
+        'critical': 'Critical', 'high': 'High', 'medium': 'Medium',
+        'low': 'Low', 'info': 'Info',
     }
     status_labels = {
         'running': 'Em execucao', 'success': 'Sucesso',
@@ -561,8 +561,11 @@ def _generate_findings_list_images(findings, img_width_px, img_height_px):
     images_b64 = []
 
     for page_idx, page_entries in enumerate(pages):
+        # Always render rows_per_page rows for consistent height
+        total_rows = rows_per_page
+        total_h = header_h + total_rows * row_h
+
         fig, ax = plt.subplots(figsize=(fig_w, fig_h))
-        total_h = header_h + len(page_entries) * row_h
         ax.set_xlim(0, fig_w)
         ax.set_ylim(total_h, 0)
         ax.axis('off')
@@ -584,9 +587,8 @@ def _generate_findings_list_images(findings, img_width_px, img_height_px):
                 fontsize=9, color='white', fontweight='bold',
                 ha='center', va='center')
 
-        # Data rows
-        for r_idx, finding in enumerate(page_entries):
-            global_idx = page_idx * rows_per_page + r_idx
+        # All rows (data + empty)
+        for r_idx in range(total_rows):
             y = header_h + r_idx * row_h
             bg = '#f9fafb' if r_idx % 2 == 0 else '#ffffff'
 
@@ -594,6 +596,11 @@ def _generate_findings_list_images(findings, img_width_px, img_height_px):
                             color=bg, zorder=0)
             ax.plot([col_id_x, col_id_x + table_w], [y, y],
                     color='#e5e7eb', lw=0.5)
+
+        # Data rows (only filled ones)
+        for r_idx, finding in enumerate(page_entries):
+            global_idx = page_idx * rows_per_page + r_idx
+            y = header_h + r_idx * row_h
 
             # ID
             ax.text(col_id_x + col_id_w / 2, y + row_h / 2,
@@ -631,7 +638,7 @@ def _generate_findings_list_images(findings, img_width_px, img_height_px):
                     ha='center', va='center')
 
         # Bottom border
-        y_bottom = header_h + len(page_entries) * row_h
+        y_bottom = header_h + total_rows * row_h
         ax.plot([col_id_x, col_id_x + table_w], [y_bottom, y_bottom],
                 color='#e5e7eb', lw=0.5)
 
