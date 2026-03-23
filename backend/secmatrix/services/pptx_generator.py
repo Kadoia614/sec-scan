@@ -1273,7 +1273,7 @@ def _strip_html(text):
     text = text.replace('&amp;', '&').replace('&lt;', '<').replace('&gt;', '>')
     text = text.replace('&quot;', '"').replace('&#39;', "'").replace('&nbsp;', ' ')
     # Collapse multiple blank lines into single
-    text = re.sub(r'\n{2,}', '\n', text)
+    #text = re.sub(r'\n{2,}', '\n', text)
     return text.strip()
 
 
