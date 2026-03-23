@@ -163,7 +163,7 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    from matplotlib.patches import FancyBboxPatch, Circle, FancyArrowPatch
+    from matplotlib.patches import FancyBboxPatch
 
     if not findings:
         return []
@@ -256,61 +256,76 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
     def trunc(s, mx=42):
         return (s[:mx - 1] + '...') if s and len(s) > mx else (s or '')
 
-    def _draw_sword_icon(ax, cx, cy, r, aspect_ratio):
-        """Draw lucide sword icon inside a circle, corrected for aspect ratio."""
-        from matplotlib.patches import Ellipse, Polygon
+    def _render_icon(icon_type, size_px=64):
+        """Render a sword or shield icon as a small RGBA image."""
+        import matplotlib
+        matplotlib.use('Agg')
+        import matplotlib.pyplot as plt_icon
+        from matplotlib.patches import Circle, Polygon
 
-        # Use Ellipse to appear as circle despite non-equal axes
-        rx = r  # horizontal radius in data coords
-        ry = r * aspect_ratio  # vertical radius adjusted
-        ellipse = Ellipse((cx, cy), rx * 2, ry * 2,
-                          fc='#fef2f2', ec='#fca5a5', lw=1.5, zorder=10)
-        ax.add_patch(ellipse)
+        fig_i, ax_i = plt_icon.subplots(figsize=(1, 1))
+        ax_i.set_xlim(-1.2, 1.2)
+        ax_i.set_ylim(-1.2, 1.2)
+        ax_i.set_aspect('equal')
+        ax_i.axis('off')
+        fig_i.patch.set_alpha(0)
 
-        s_x = r * 0.75
-        s_y = s_x * aspect_ratio
-        color = '#ef4444'
-        lw = 1.5
+        if icon_type == 'sword':
+            c = Circle((0, 0), 1.0, fc='#fef2f2', ec='#fca5a5', lw=2)
+            ax_i.add_patch(c)
+            s = 0.55
+            color = '#ef4444'
+            # Sword SVG paths scaled to -1..1
+            blade = [(-0.125, 0.458), (-0.75, -0.25), (-0.75, -0.5),
+                     (-0.5, -0.5), (0.458, 0.208)]
+            xs, ys = zip(*blade)
+            ax_i.plot(xs, ys, color=color, lw=2.5, solid_capstyle='round', zorder=2)
+            for p1, p2 in [((-0.083, 0.583), (0.583, -0.083)),
+                           ((0.333, 0.333), (0.667, 0.667)),
+                           ((0.583, 0.75), (0.75, 0.583))]:
+                ax_i.plot([p1[0], p2[0]], [p1[1], p2[1]],
+                          color=color, lw=2.5, solid_capstyle='round', zorder=2)
+        else:  # shield
+            c = Circle((0, 0), 1.0, fc='#eff6ff', ec='#93c5fd', lw=2)
+            ax_i.add_patch(c)
+            shield_pts = [
+                (0, -0.7), (0.2, -0.55), (0.4, -0.4), (0.55, -0.4),
+                (0.6, -0.3), (0.6, 0.15), (0.45, 0.45),
+                (0.2, 0.6), (0, 0.75),
+                (-0.2, 0.6), (-0.45, 0.45), (-0.6, 0.15),
+                (-0.6, -0.3), (-0.55, -0.4), (-0.4, -0.4), (-0.2, -0.55),
+            ]
+            shield = Polygon(shield_pts, closed=True, fc='none', ec='#3b82f6', lw=2.5, zorder=2)
+            ax_i.add_patch(shield)
 
-        def _svg(coords):
-            return [(cx + (x - 12) * s_x / 12, cy + (y - 12) * s_y / 12) for x, y in coords]
+        buf_i = io.BytesIO()
+        fig_i.savefig(buf_i, format='png', dpi=size_px, bbox_inches='tight',
+                      transparent=True, pad_inches=0.05)
+        plt_icon.close(fig_i)
+        buf_i.seek(0)
+        return buf_i
 
-        # polyline: blade + guard
-        pts = _svg([(14.5, 17.5), (3, 6), (3, 3), (6, 3), (17.5, 14.5)])
-        xs, ys = zip(*pts)
-        ax.plot(xs, ys, color=color, lw=lw, solid_capstyle='round', zorder=11)
+    # Pre-render icons once
+    _sword_icon_buf = _render_icon('sword', 80)
+    _shield_icon_buf = _render_icon('shield', 80)
 
-        for p1, p2 in [((13, 19), (19, 13)), ((16, 16), (20, 20)), ((19, 21), (21, 19))]:
-            pts = _svg([p1, p2])
-            xs, ys = zip(*pts)
-            ax.plot(xs, ys, color=color, lw=lw, solid_capstyle='round', zorder=11)
+    def _place_icon(ax, fig, icon_buf, cx, cy, size_data=0.35):
+        """Place a pre-rendered icon image at the given data coordinates."""
+        from matplotlib.offsetbox import OffsetImage, AnnotationBbox
+        from PIL import Image as PILImage
 
-    def _draw_shield_icon(ax, cx, cy, r, aspect_ratio):
-        """Draw lucide shield icon inside a circle, corrected for aspect ratio."""
-        from matplotlib.patches import Ellipse, Polygon
+        icon_buf.seek(0)
+        img = PILImage.open(icon_buf)
+        img_arr = __import__('numpy').array(img)
 
-        rx = r
-        ry = r * aspect_ratio
-        ellipse = Ellipse((cx, cy), rx * 2, ry * 2,
-                          fc='#eff6ff', ec='#93c5fd', lw=1.5, zorder=10)
-        ax.add_patch(ellipse)
+        # Calculate zoom based on desired size in display coords
+        display_coords = ax.transData.transform([(0, 0), (size_data, 0)])
+        px_size = abs(display_coords[1][0] - display_coords[0][0])
+        zoom = px_size / img_arr.shape[1] if img_arr.shape[1] > 0 else 0.3
 
-        s_x = r * 0.75
-        s_y = s_x * aspect_ratio
-        color = '#3b82f6'
-        lw = 1.5
-
-        def _svg(coords):
-            return [(cx + (x - 12) * s_x / 12, cy + (y - 12) * s_y / 12) for x, y in coords]
-
-        shield_pts = [
-            (12, 2.3), (14.5, 3.8), (17, 5), (19, 5), (20, 6),
-            (20, 13), (18, 17), (15, 19.5), (12, 22),
-            (9, 19.5), (6, 17), (4, 13), (4, 6), (5, 5), (7, 5), (9.5, 3.8),
-        ]
-        pts = _svg(shield_pts)
-        shield = Polygon(pts, closed=True, fc='none', ec=color, lw=lw, zorder=11)
-        ax.add_patch(shield)
+        imagebox = OffsetImage(img_arr, zoom=zoom)
+        ab = AnnotationBbox(imagebox, (cx, cy), frameon=False, zorder=10)
+        ax.add_artist(ab)
 
     images_b64 = []
 
@@ -331,12 +346,6 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
         ax.set_facecolor('none')
 
         cx = total_data_w / 2
-
-        # Calculate aspect ratio for circle correction
-        # (data units per pixel ratio between X and Y axes)
-        x_range = (total_data_w + 0.6)
-        y_range = (page_h + 0.4) if page_h > 0 else 1.0
-        ar = (x_range / fig_w) / (y_range / fig_h)
 
         # Central vertical line
         ax.plot([cx, cx], [-0.1, page_h], color='#e5e7eb', lw=2, zorder=0)
@@ -397,7 +406,7 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
             ax.text(rx + 0.15, y4, line, fontsize=7.5, color='#6b6b6b')
 
             # --- CENTER ICONS ---
-            _draw_sword_icon(ax, cx, yc - 0.22, 0.18, ar)
+            _place_icon(ax, fig, _sword_icon_buf, cx, yc - 0.22, 0.35)
 
             # --- BLUE TEAM CARD (right) ---
             if has_blue_team:
@@ -416,7 +425,7 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
                 effective_det = has_det and not is_fully_not_detected
                 ds_raw = ds_tool or ds_siem
 
-                _draw_shield_icon(ax, cx, yc + 0.22, 0.18, ar)
+                _place_icon(ax, fig, _shield_icon_buf, cx, yc + 0.22, 0.35)
 
                 if effective_det and ds_raw:
                     dc = det_status_colors.get(ds_raw, '#9ca3af')
