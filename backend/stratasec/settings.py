@@ -56,7 +56,7 @@ def _smart_cast(value: str):
 
 START_TIME = datetime.datetime.now()
 APP_STARTED = str(int(datetime.datetime.now().timestamp()))
-VERSION = 'v1.0.114'
+VERSION = 'v1.0.116'
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent

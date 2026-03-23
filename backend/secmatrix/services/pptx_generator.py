@@ -270,32 +270,36 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
         ax_i.axis('off')
         fig_i.patch.set_alpha(0)
 
+        # SVG viewBox is top-down (Y increases downward), same as our timeline.
+        # matplotlib Y is bottom-up, so we negate Y to flip icons upright.
+        def svg_to_local(coords, scale=0.45):
+            """Convert SVG-style coords (24x24 viewBox, Y-down) to matplotlib (Y-up)."""
+            return [(( x - 12) / 12 * scale, -(y - 12) / 12 * scale) for x, y in coords]
+
         if icon_type == 'sword':
             c = Circle((0, 0), 1.0, fc='#fef2f2', ec='#fca5a5', lw=2)
             ax_i.add_patch(c)
-            s = 0.55
             color = '#ef4444'
-            # Sword SVG paths scaled to -1..1
-            blade = [(-0.125, 0.458), (-0.75, -0.25), (-0.75, -0.5),
-                     (-0.5, -0.5), (0.458, 0.208)]
+            # Lucide sword: polyline 14.5,17.5 3,6 3,3 6,3 17.5,14.5
+            blade = svg_to_local([(14.5, 17.5), (3, 6), (3, 3), (6, 3), (17.5, 14.5)])
             xs, ys = zip(*blade)
-            ax_i.plot(xs, ys, color=color, lw=2.5, solid_capstyle='round', zorder=2)
-            for p1, p2 in [((-0.083, 0.583), (0.583, -0.083)),
-                           ((0.333, 0.333), (0.667, 0.667)),
-                           ((0.583, 0.75), (0.75, 0.583))]:
-                ax_i.plot([p1[0], p2[0]], [p1[1], p2[1]],
-                          color=color, lw=2.5, solid_capstyle='round', zorder=2)
+            ax_i.plot(xs, ys, color=color, lw=2, solid_capstyle='round', zorder=2)
+            # Lines: 13,19->19,13  16,16->20,20  19,21->21,19
+            for p1, p2 in [((13, 19), (19, 13)), ((16, 16), (20, 20)), ((19, 21), (21, 19))]:
+                pts = svg_to_local([p1, p2])
+                ax_i.plot([pts[0][0], pts[1][0]], [pts[0][1], pts[1][1]],
+                          color=color, lw=2, solid_capstyle='round', zorder=2)
         else:  # shield
             c = Circle((0, 0), 1.0, fc='#eff6ff', ec='#93c5fd', lw=2)
             ax_i.add_patch(c)
-            shield_pts = [
-                (0, -0.7), (0.2, -0.55), (0.4, -0.4), (0.55, -0.4),
-                (0.6, -0.3), (0.6, 0.15), (0.45, 0.45),
-                (0.2, 0.6), (0, 0.75),
-                (-0.2, 0.6), (-0.45, 0.45), (-0.6, 0.15),
-                (-0.6, -0.3), (-0.55, -0.4), (-0.4, -0.4), (-0.2, -0.55),
+            # Lucide shield path approximated as polygon
+            shield_svg = [
+                (12, 2.3), (14.5, 3.8), (17, 5), (19, 5), (20, 6),
+                (20, 13), (18, 17), (15, 19.5), (12, 22),
+                (9, 19.5), (6, 17), (4, 13), (4, 6), (5, 5), (7, 5), (9.5, 3.8),
             ]
-            shield = Polygon(shield_pts, closed=True, fc='none', ec='#3b82f6', lw=2.5, zorder=2)
+            pts = svg_to_local(shield_svg)
+            shield = Polygon(pts, closed=True, fc='none', ec='#3b82f6', lw=2, zorder=2)
             ax_i.add_patch(shield)
 
         buf_i = io.BytesIO()
@@ -1727,22 +1731,30 @@ def generate_pptx_report(report):
         findings_list = data['findings']
         total_scenarios = len(findings_list)
         if total_scenarios > 0:
-            red_success = sum(1 for f in findings_list if f.get('status') == 'success')
-            red_failure = sum(1 for f in findings_list if f.get('status') == 'failure')
+            # Red team success: scenarios with status success or caveat
+            red_success = sum(
+                1 for f in findings_list if f.get('status') in ('success', 'caveat')
+            )
+            red_failure = sum(
+                1 for f in findings_list if f.get('status') == 'failure'
+            )
 
-            # Count as "detected" only when at least one channel actually detected
-            # (same rule as timeline: not_detected and not_applicable = no detection)
+            # Detection: values that mean "not detected"
             _no_det_vals = ('not_detected', '', None, 'Não detectado',
                            'not_applicable', 'Não aplicável')
+            # Detected: status is detected or partial_detect on at least one channel
+            _det_vals = ('detected', 'partial_detect', 'blocked', 'partial_block',
+                         'Detectado', 'Detectado parcial', 'Bloqueado', 'Bloqueado parcial')
 
-            def _is_actually_detected(f):
+            def _is_detected(f):
                 if not f.get('has_detection'):
                     return False
                 ds_tool = f.get('detection_status_tool', '')
                 ds_siem = f.get('detection_status_siem', '')
-                return ds_tool not in _no_det_vals or ds_siem not in _no_det_vals
+                return ds_tool in _det_vals or ds_siem in _det_vals
 
-            detected = sum(1 for f in findings_list if _is_actually_detected(f))
+            detected = sum(1 for f in findings_list if _is_detected(f))
+            # No detection: no detection record OR both channels not detected
             no_detection = total_scenarios - detected
 
             def _pct(n, total):
