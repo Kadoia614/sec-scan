@@ -130,7 +130,7 @@ class PptxComponentMappingSerializer(serializers.ModelSerializer):
 
 
 class PptxComponentMappingCreateUpdateSerializer(serializers.Serializer):
-    component_type = serializers.ChoiceField(choices=COMPONENT_TYPE_CHOICES)
+    component_type = serializers.CharField(max_length=80)
     slide_layout_id = serializers.UUIDField()
 
 
@@ -210,6 +210,6 @@ class PptxComponentTypeSerializer(serializers.Serializer):
 
 
 class PptxSlideLayoutComponentUpdateSerializer(serializers.Serializer):
-    component_type = serializers.ChoiceField(
-        choices=COMPONENT_TYPE_CHOICES, allow_blank=True,
+    component_type = serializers.CharField(
+        max_length=80, allow_blank=True,
     )
