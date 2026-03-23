@@ -1864,9 +1864,9 @@ def generate_pptx_report(report):
             # Detection: values that mean "not detected"
             _no_det_vals = ('not_detected', '', None, 'Não detectado',
                            'not_applicable', 'Não aplicável')
-            # Detected: status is detected or partial_detect on at least one channel
-            _det_vals = ('detected', 'partial_detect', 'blocked', 'partial_block',
-                         'Detectado', 'Detectado parcial', 'Bloqueado', 'Bloqueado parcial')
+            # Detected: only explicitly detected or partial_detect
+            _det_vals = ('detected', 'partial_detect',
+                         'Detectado', 'Detectado parcial')
 
             def _is_detected(f):
                 if not f.get('has_detection'):
