@@ -1684,13 +1684,10 @@ def generate_pptx_report(report):
                 # Fallback: try single mapping
                 _add_component_slide(pt_comp_type, cover_data)
 
-        # Section: Visão Geral
-        sections.start_section('Visão Geral')
-
         # Summary / Overview (paginated)
         _add_paginated_text_slides(
             'summary', 'overview', data.get('overview_raw', ''),
-            title_value='Visão Geral',
+            title_value='Visão geral',
         )
 
         # Scope (paginated)
@@ -1721,7 +1718,7 @@ def generate_pptx_report(report):
                 'stakeholder_name': stakeholder_names,
                 'stakeholder_company': stakeholder_companies,
                 'stakeholder_contact': stakeholder_contacts,
-                'title': 'Partes Interessadas',
+                'title': 'Partes interessadas',
             })
 
         # Section: Estatísticas
@@ -1770,23 +1767,12 @@ def generate_pptx_report(report):
                 'red_team_failure_pct': _pct(red_failure, total_scenarios),
                 'detected': str(detected),
                 'detected_pct': _pct(detected, total_scenarios),
-                'title': 'Resumo de Execução',
+                'title': 'Resumo da execução',
             })
 
-        # Section: Detecção
-        sections.start_section('Detecção')
-
-        # Detection (before findings)
+        # Detection times + chart (in Estatísticas section)
         if data['has_detections'] and data.get('detection_data'):
             det = data['detection_data']
-            _add_component_slide('detection_summary', {
-                'detection_coverage': det.get('detection_coverage', ''),
-                'mttd_formatted': det.get('mttd_formatted', ''),
-                'mttr_formatted': det.get('mttr_formatted', ''),
-                'simulation_efficiency': det.get('simulation_efficiency', ''),
-                'fully_handled': det.get('fully_handled', 0),
-                'title': 'Resumo de Detecção',
-            })
 
             _add_component_slide('detection_times', {
                 'mttd_formatted': det.get('mttd_formatted', ''),
@@ -1796,12 +1782,26 @@ def generate_pptx_report(report):
                 'mttc_tool_formatted': det.get('mttc_tool_formatted', ''),
                 'mttc_siem_formatted': det.get('mttc_siem_formatted', ''),
                 'mttr_formatted': det.get('mttr_formatted', ''),
-                'title': 'Tempos de Detecção',
+                'title': 'Tempos de detecção',
             })
 
             _add_component_slide('detection_chart', {
                 'chart_image': det.get('donuts_b64', ''),
-                'title': 'Detecção Consolidada',
+                'title': 'Detecção consolidada',
+            })
+
+        # Section: Achados
+        sections.start_section('Achados')
+
+        if data['has_detections'] and data.get('detection_data'):
+            det = data['detection_data']
+            _add_component_slide('detection_summary', {
+                'detection_coverage': det.get('detection_coverage', ''),
+                'mttd_formatted': det.get('mttd_formatted', ''),
+                'mttr_formatted': det.get('mttr_formatted', ''),
+                'simulation_efficiency': det.get('simulation_efficiency', ''),
+                'fully_handled': det.get('fully_handled', 0),
+                'title': 'Resumo de detecção',
             })
 
             # Tool efficacy heatmap
@@ -1811,13 +1811,13 @@ def generate_pptx_report(report):
                 if efficacy_b64:
                     _add_component_slide('detection_tool_efficacy', {
                         'tool_efficacy_image': efficacy_b64,
-                        'title': 'Eficácia por Ferramenta de Detecção',
+                        'title': 'Eficácia por ferramenta de detecção',
                     })
 
         # Severity Chart (after detection consolidated)
         _add_component_slide('severity_chart', {
             'chart_image': data['severity_chart_b64'],
-            'title': 'Distribuição de Severidade',
+            'title': 'Distribuição de severidade',
         })
 
         # Findings list table (paginated, after severity chart)
@@ -1841,7 +1841,7 @@ def generate_pptx_report(report):
             for fl_idx, fl_b64 in enumerate(fl_images):
                 title = 'Listagem dos Achados'
                 if total_fl > 1:
-                    title = f'Listagem dos Achados ({fl_idx + 1}/{total_fl})'
+                    title = f'Listagem dos achados ({fl_idx + 1}/{total_fl})'
                 _add_component_slide('findings_list', {
                     'findings_list_image': fl_b64,
                     'title': title,
@@ -1882,8 +1882,8 @@ def generate_pptx_report(report):
                     'title': f'Timeline {tl_idx + 1} de {total_tl}',
                 })
 
-        # Section: Achados
-        sections.start_section('Achados')
+        # Section: Storytelling
+        sections.start_section('Storytelling')
 
         # Findings Cover
         _add_component_slide('findings_cover', {
@@ -1896,7 +1896,7 @@ def generate_pptx_report(report):
             logger.warning('Attack chain chart is empty — skipping slide')
         _add_component_slide('attack_chain', {
             'chart_image': attack_chain_b64,
-            'title': 'Cadeia de Ataque',
+            'title': 'Cadeia de ataque',
         })
 
         # Get finding header image placeholder width
@@ -1995,14 +1995,14 @@ def generate_pptx_report(report):
         # Observations (paginated)
         _add_paginated_text_slides(
             'observations', 'observations', data.get('observations_raw', ''),
-            title_value='Observações de Melhorias',
+            title_value='Observações de melhorias',
         )
 
         # Final Considerations (paginated)
         _add_paginated_text_slides(
             'final_considerations', 'final_considerations',
             data.get('final_considerations_raw', ''),
-            title_value='Considerações Finais',
+            title_value='Considerações finais',
         )
 
         # Section: Encerramento
