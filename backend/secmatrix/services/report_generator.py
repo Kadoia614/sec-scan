@@ -287,7 +287,7 @@ def _generate_detection_donuts(by_status_tool, by_status_siem, tool_rate, siem_r
     _draw_legend(fig.add_subplot(gs[1, 1]), by_status_siem)
 
     buf = io.BytesIO()
-    fig.savefig(buf, format='png', dpi=150, bbox_inches='tight')
+    fig.savefig(buf, format='png', dpi=150, bbox_inches='tight', transparent=True)
     plt.close(fig)
     buf.seek(0)
     return base64.b64encode(buf.read()).decode('utf-8')
@@ -528,9 +528,9 @@ def _generate_attack_chain_chart(activities, pentest_name):
         'failure': 'Sem sucesso', 'caveat': 'Com ressalvas',
     }
 
-    # Create figure (landscape)
-    fig_w = max(total_w * 1.1, 8)
-    fig_h = max(total_h * 1.1, 4)
+    # Create figure (landscape) — cap size to avoid decompression bomb
+    fig_w = min(max(total_w * 1.1, 8), 40)
+    fig_h = min(max(total_h * 1.1, 4), 25)
     fig, ax = plt.subplots(figsize=(fig_w, fig_h))
     ax.set_xlim(-0.5, total_w + 0.5)
     ax.set_ylim(total_h + 0.4, -0.8)  # inverted y (top-down)
@@ -625,7 +625,7 @@ def _generate_attack_chain_chart(activities, pentest_name):
 
     plt.tight_layout(pad=0.3)
     buf = io.BytesIO()
-    fig.savefig(buf, format='png', dpi=200, bbox_inches='tight', transparent=True)
+    fig.savefig(buf, format='png', dpi=150, bbox_inches='tight', transparent=True)
     plt.close(fig)
     buf.seek(0)
     return base64.b64encode(buf.read()).decode('utf-8')
