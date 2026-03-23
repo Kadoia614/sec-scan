@@ -28,6 +28,7 @@ COMPONENT_TYPE_CHOICES = [
     ('detection_summary', 'Resumo de Detecção'),
     ('detection_times', 'Tempos de Detecção (MTTD/MTTC/MTTR)'),
     ('detection_chart', 'Gráfico de Detecção'),
+    ('detection_comparison', 'Comparativo Ferramentas vs SIEM'),
     ('detection_tool_efficacy', 'Eficácia por Ferramenta de Detecção'),
     ('observations', 'Observações de Melhorias'),
     ('final_considerations', 'Considerações Finais'),
@@ -57,6 +58,10 @@ class PptxSlideLayout(Base):
     component_type = models.CharField(
         max_length=80,
         blank=True, default='',
+    )
+    layout_hash = models.CharField(
+        max_length=64, blank=True, default='',
+        help_text='SHA256 do XML do layout para detectar alterações',
     )
 
     class Meta:

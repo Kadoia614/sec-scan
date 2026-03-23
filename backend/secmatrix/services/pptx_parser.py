@@ -1,5 +1,6 @@
 """Parse PPTX template files and extract slide layouts + placeholders."""
 import copy
+import hashlib
 import logging
 import os
 import shutil
@@ -240,6 +241,15 @@ def parse_pptx_template(template):
     if saved_configs:
         print(f'Configurações salvas para restauração: {list(saved_configs.keys())}', flush=True)
 
+    # Save existing layout hashes + thumbnails for change detection
+    saved_hashes = {}  # layout_name → {hash, thumbnail}
+    for sl in PptxSlideLayout.objects.filter(template=template, enabled=True):
+        if sl.layout_hash:
+            saved_hashes[sl.layout_name] = {
+                'hash': sl.layout_hash,
+                'thumbnail': sl.thumbnail.name if sl.thumbnail else '',
+            }
+
     # Clear existing layouts and mappings for this template
     PptxComponentMapping.objects.filter(template=template).delete()
     PptxSlideLayout.objects.filter(template=template).delete()
@@ -295,6 +305,10 @@ def parse_pptx_template(template):
 
                 placeholders_data.append(ph_data)
 
+            # Compute SHA256 fingerprint from layout XML
+            layout_xml = etree.tostring(layout._element, method='c14n2')
+            layout_hash = hashlib.sha256(layout_xml).hexdigest()
+
             slide_layout = PptxSlideLayout.objects.create(
                 template=template,
                 master_name=master_name,
@@ -303,7 +317,14 @@ def parse_pptx_template(template):
                 layout_index=layout_idx,
                 placeholder_count=len(placeholders_data),
                 placeholders_json=placeholders_data,
+                layout_hash=layout_hash,
             )
+
+            # Restore thumbnail if layout hash unchanged
+            old = saved_hashes.get(layout_name)
+            if old and old['hash'] == layout_hash and old['thumbnail']:
+                slide_layout.thumbnail.name = old['thumbnail']
+                slide_layout.save(update_fields=['thumbnail'])
 
             # Create placeholder mapping records
             for ph_data in placeholders_data:
@@ -522,8 +543,17 @@ def generate_layout_thumbnails(template):
     )
 
     total = len(layouts)
+    skipped = 0
     for idx, layout in enumerate(layouts):
         num = idx + 1
+
+        # Skip if layout hash unchanged and thumbnail already exists
+        if layout.layout_hash and layout.thumbnail:
+            print(f'Thumbnail {num} de {total}: {layout.layout_name}... ✓ sem alteração', flush=True)
+            skipped += 1
+            _save_progress(template, parse_current_layout=num)
+            continue
+
         print(f'Thumbnail {num} de {total}: {layout.layout_name}...', flush=True)
 
         try:
@@ -597,7 +627,7 @@ def generate_layout_thumbnails(template):
         finally:
             _save_progress(template, parse_current_layout=num)
 
-    print(f'\nThumbnails gerados: {generated}/{total}', flush=True)
+    print(f'\nThumbnails gerados: {generated}/{total} (reutilizados: {skipped})', flush=True)
     logger.info(
         f'Generated {generated}/{total} thumbnails '
         f'for template {template.id}'

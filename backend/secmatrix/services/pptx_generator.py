@@ -104,6 +104,9 @@ COMPONENT_DATA_FIELDS = {
     'detection_chart': [
         'chart_image', 'title',
     ],
+    'detection_comparison': [
+        'comparison_image', 'title',
+    ],
     'detection_tool_efficacy': [
         'tool_efficacy_image', 'title',
     ],
@@ -130,7 +133,7 @@ COMPONENT_GENERATION_ORDER = [
     'cover', 'summary', 'scope', 'methodology',
     'stakeholders',
     'execution_stats',
-    'detection_summary', 'detection_times', 'detection_chart', 'detection_tool_efficacy',
+    'detection_summary', 'detection_times', 'detection_chart', 'detection_comparison', 'detection_tool_efficacy',
     'severity_chart', 'findings_list',
     'timeline_cover', 'timeline',
     'findings_cover', 'attack_chain', 'finding', 'caveat', 'evidence', 'evidence_text', 'evidence_note', 'recommendation',
@@ -990,6 +993,111 @@ def _generate_tool_efficacy_image(tool_heatmap_rows):
     return base64.b64encode(buf.read()).decode('utf-8')
 
 
+def _generate_comparison_image(comparison_rows, tool_rate, siem_rate, gap_formatted):
+    """Generate the Ferramentas vs SIEM comparison table as a PNG image.
+
+    Columns: Status | Ferramentas | SIEM
+    Footer: rates and gap.
+    """
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import FancyBboxPatch
+
+    if not comparison_rows:
+        return ''
+
+    status_colors = {
+        'blocked': '#10b981', 'partial_block': '#eab308',
+        'not_detected': '#ef4444', 'detected': '#3b82f6',
+        'partial_detect': '#f97316', 'not_applicable': '#6b7280',
+        'not_integrated': '#374151',
+    }
+
+    n_rows = len(comparison_rows)
+    row_h = 0.5
+    header_h = 0.55
+    footer_h = 0.7
+    fig_w = 8.0
+    fig_h = header_h + n_rows * row_h + footer_h
+
+    col_status_x = 0.1
+    col_tool_x = 4.5
+    col_siem_x = 6.3
+    table_w = fig_w - 0.2
+
+    fig, ax = plt.subplots(figsize=(fig_w, fig_h))
+    ax.set_xlim(0, fig_w)
+    ax.set_ylim(header_h + n_rows * row_h + footer_h, 0)
+    ax.axis('off')
+    fig.patch.set_alpha(0)
+    ax.set_facecolor('none')
+
+    # Header
+    ax.fill_between([col_status_x, col_status_x + table_w], 0, header_h,
+                    color='#1f2937', zorder=0)
+    ax.text(col_status_x + 0.2, header_h / 2, 'Status',
+            fontsize=9, color='white', fontweight='bold', va='center')
+    ax.text(col_tool_x + 0.6, header_h / 2, 'Ferramentas',
+            fontsize=9, color='white', fontweight='bold',
+            ha='center', va='center')
+    ax.text(col_siem_x + 0.6, header_h / 2, 'SIEM',
+            fontsize=9, color='white', fontweight='bold',
+            ha='center', va='center')
+
+    # Data rows
+    for r_idx, row in enumerate(comparison_rows):
+        y = header_h + r_idx * row_h
+        bg = '#f9fafb' if r_idx % 2 == 0 else '#ffffff'
+
+        ax.fill_between([col_status_x, col_status_x + table_w], y, y + row_h,
+                        color=bg, zorder=0)
+        ax.plot([col_status_x, col_status_x + table_w], [y, y],
+                color='#e5e7eb', lw=0.5)
+
+        # Color indicator + label
+        st_color = status_colors.get(row.get('status', ''), '#999')
+        badge = FancyBboxPatch(
+            (col_status_x + 0.2, y + row_h / 2 - 0.1), 0.2, 0.2,
+            boxstyle='round,pad=0.03', facecolor=st_color, edgecolor='none', zorder=2,
+        )
+        ax.add_patch(badge)
+        ax.text(col_status_x + 0.6, y + row_h / 2, row.get('label', ''),
+                fontsize=8.5, color='#374151', va='center')
+
+        # Tool count
+        ax.text(col_tool_x + 0.6, y + row_h / 2, str(row.get('tool_count', 0)),
+                fontsize=9, color='#374151', fontweight='bold',
+                ha='center', va='center')
+
+        # SIEM count
+        ax.text(col_siem_x + 0.6, y + row_h / 2, str(row.get('siem_count', 0)),
+                fontsize=9, color='#374151', fontweight='bold',
+                ha='center', va='center')
+
+    # Bottom border
+    y_bottom = header_h + n_rows * row_h
+    ax.plot([col_status_x, col_status_x + table_w], [y_bottom, y_bottom],
+            color='#e5e7eb', lw=0.5)
+
+    # Footer: rates + gap
+    fy = y_bottom + 0.15
+    ax.text(col_status_x + 0.2, fy + 0.15,
+            f'Taxa Ferramentas: {tool_rate}%    Taxa SIEM: {siem_rate}%',
+            fontsize=8, color='#6b7280')
+    if gap_formatted:
+        ax.text(col_status_x + 0.2, fy + 0.42,
+                f'Gap entre canais: {gap_formatted}pp',
+                fontsize=8, color='#374151', fontweight='bold')
+
+    plt.tight_layout(pad=0.1)
+    buf = io.BytesIO()
+    fig.savefig(buf, format='png', dpi=150, bbox_inches='tight', transparent=True)
+    plt.close(fig)
+    buf.seek(0)
+    return base64.b64encode(buf.read()).decode('utf-8')
+
+
 def _set_placeholder_text(slide, ph_idx, text):
     """Set text in a placeholder, parsing markdown formatting.
 
@@ -1279,7 +1387,7 @@ def _strip_html(text):
 
 def _fill_slide_placeholders(slide, mappings, data):
     """Fill all mapped placeholders in a slide with data."""
-    image_fields = {'chart_image', 'evidence_image', 'timeline_image', 'finding_header_image', 'tool_efficacy_image', 'findings_list_image'}
+    image_fields = {'chart_image', 'evidence_image', 'timeline_image', 'finding_header_image', 'tool_efficacy_image', 'findings_list_image', 'comparison_image'}
 
     for mapping in mappings:
         if not mapping.data_field:
@@ -1446,6 +1554,14 @@ def generate_pptx_report(report):
         template.file.open('rb')
         prs = Presentation(template.file)
         template.file.close()
+
+        # Set default language to pt-BR for all text
+        from lxml import etree as _etree
+        _A = 'http://schemas.openxmlformats.org/drawingml/2006/main'
+        for defRPr in prs._element.iter(f'{{{_A}}}defRPr'):
+            defRPr.set('lang', 'pt-BR')
+        for rpr in prs._element.iter(f'{{{_A}}}rPr'):
+            rpr.set('lang', 'pt-BR')
 
         # Fix copyright year in all existing slides
         import re as _re
@@ -1787,8 +1903,23 @@ def generate_pptx_report(report):
 
             _add_component_slide('detection_chart', {
                 'chart_image': det.get('donuts_b64', ''),
-                'title': 'Detecção consolidada',
+                'title': 'Detecção Consolidada',
             })
+
+            # Comparison table (Ferramentas vs SIEM)
+            comp_rows = det.get('comparison_rows', [])
+            if comp_rows:
+                comp_b64 = _generate_comparison_image(
+                    comp_rows,
+                    det.get('tool_rate', '0'),
+                    det.get('siem_rate', '0'),
+                    det.get('gap_formatted', ''),
+                )
+                if comp_b64:
+                    _add_component_slide('detection_comparison', {
+                        'comparison_image': comp_b64,
+                        'title': 'Comparativo ferramentas vs SIEM',
+                    })
 
         # Section: Achados
         sections.start_section('Achados')
