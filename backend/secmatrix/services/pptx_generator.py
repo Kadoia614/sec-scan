@@ -256,7 +256,16 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
         except Exception:
             return None
 
-    def trunc(s, mx=42):
+    # Calculate max chars based on card width (usable area = CARD_W - 0.3 padding)
+    # ~0.095 data units per char at fontsize 10, ~0.075 at fontsize 7.5
+    _card_usable_w = CARD_W - 0.3
+    _max_chars_name = int(_card_usable_w / 0.095)      # for fontsize 10 (activity name)
+    _max_chars_detail = int(_card_usable_w / 0.075)    # for fontsize 7.5 (framework, etc)
+    _max_chars_small = int(_card_usable_w / 0.070)     # for fontsize 7 (timing)
+
+    def trunc(s, mx=None):
+        if mx is None:
+            mx = _max_chars_detail
         return (s[:mx - 1] + '...') if s and len(s) > mx else (s or '')
 
     def _render_icon(icon_type, size_px=64):
@@ -393,14 +402,14 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
 
             # Row 2: Activity name
             y2 = yt + 0.52
-            ax.text(rx + 0.15, y2, trunc(finding.get('name', ''), 38),
+            ax.text(rx + 0.15, y2, trunc(finding.get('name', ''), _max_chars_name),
                     fontsize=10, color='#1a1a1a', fontweight='bold')
 
             # Row 3: Framework ref
             y3 = yt + 0.80
             fw = finding.get('framework_ref_value', '')
             if fw:
-                ax.text(rx + 0.15, y3, trunc(fw, 42),
+                ax.text(rx + 0.15, y3, trunc(fw, _max_chars_detail),
                         fontsize=7.5, color='#4a4a4a')
 
             # Row 4: Status + date
@@ -462,7 +471,7 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
                     if ss:
                         parts.append(f'SIEM: {det_status_labels.get(ss, ss)}')
                     if parts:
-                        ax.text(bx + 0.15, y3, trunc(' | '.join(parts), 42),
+                        ax.text(bx + 0.15, y3, trunc(' | '.join(parts), _max_chars_detail),
                                 fontsize=7.5, color='#374151')
 
                     # Row 4: Response + timing on same line
@@ -486,7 +495,7 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
                         r4_parts.append(f'Resp: {el_resp}')
 
                     if r4_parts:
-                        ax.text(bx + 0.15, y4, trunc('  |  '.join(r4_parts), 48),
+                        ax.text(bx + 0.15, y4, trunc('  |  '.join(r4_parts), _max_chars_small),
                                 fontsize=7, color='#555555')
 
                 else:
