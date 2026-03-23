@@ -19,6 +19,8 @@ COMPONENT_DATA_FIELDS = {
         'classification_display', 'version', 'report_date',
         'consultant_company', 'pentest_type_display',
     ],
+    # pentest_type_{slug} components share the same fields as cover
+    # and are registered dynamically via get_pentest_type_data_fields()
     'summary': [
         'overview', 'title',
     ],
@@ -138,8 +140,17 @@ COMPONENT_GENERATION_ORDER = [
 ]
 
 
+PENTEST_TYPE_COMPONENT_FIELDS = [
+    'pentest_name', 'company_name', 'classification',
+    'classification_display', 'version', 'report_date',
+    'consultant_company', 'pentest_type_display',
+]
+
+
 def get_component_data_fields(component_type):
     """Return the list of available data fields for a component type."""
+    if component_type.startswith('pentest_type_'):
+        return PENTEST_TYPE_COMPONENT_FIELDS
     return COMPONENT_DATA_FIELDS.get(component_type, [])
 
 
@@ -1500,6 +1511,12 @@ def generate_pptx_report(report):
             'pentest_type_display': data['pentest_type_display'],
         }
         _add_component_slide('cover', cover_data)
+
+        # Pentest type specific slide (dynamic component based on pentest type)
+        pentest = report.pentest
+        if pentest.pentest_type:
+            pt_comp_type = f'pentest_type_{pentest.pentest_type.slug}'
+            _add_component_slide(pt_comp_type, cover_data)
 
         # Summary / Overview (paginated)
         _add_paginated_text_slides(

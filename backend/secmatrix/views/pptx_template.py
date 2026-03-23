@@ -15,6 +15,7 @@ from django.conf import settings as django_settings
 from secmatrix.decorators import require_scope
 from secmatrix.models import (
     PptxTemplate, PptxSlideLayout, PptxComponentMapping, PptxPlaceholderMapping,
+    PentestType,
 )
 from secmatrix.dbmodels.pptx_slide_layout import COMPONENT_TYPE_CHOICES
 from secmatrix.pptx_serializers import (
@@ -30,7 +31,10 @@ from secmatrix.pptx_serializers import (
     PptxComponentMappingSerializer,
     PptxComponentMappingCreateUpdateSerializer,
 )
-from secmatrix.services.pptx_generator import COMPONENT_DATA_FIELDS, COMPONENT_GENERATION_ORDER
+from secmatrix.services.pptx_generator import (
+    COMPONENT_DATA_FIELDS, COMPONENT_GENERATION_ORDER,
+    PENTEST_TYPE_COMPONENT_FIELDS,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -631,8 +635,19 @@ class PptxComponentTypesView(APIView):
     @require_scope(required_scope='admin')
     def get(self, request):
         """List all component types with their available data fields,
-        ordered by PPTX generation order."""
+        ordered by PPTX generation order. Includes dynamic pentest_type components."""
         choices_map = dict(COMPONENT_TYPE_CHOICES)
+
+        # Build dynamic pentest_type components
+        pentest_types = PentestType.objects.filter(enabled=True).order_by('name')
+        pt_components = []
+        for pt in pentest_types:
+            comp_type = f'pentest_type_{pt.slug}'
+            pt_components.append({
+                'component_type': comp_type,
+                'label': f'Tipo: {pt.name}',
+                'available_data_fields': PENTEST_TYPE_COMPONENT_FIELDS,
+            })
 
         # Build ordered list following generation order
         result = []
@@ -646,6 +661,12 @@ class PptxComponentTypesView(APIView):
                     'available_data_fields': COMPONENT_DATA_FIELDS.get(comp_type, []),
                 })
                 seen.add(comp_type)
+
+            # Insert pentest_type components right after 'cover'
+            if comp_type == 'cover':
+                for ptc in pt_components:
+                    result.append(ptc)
+                    seen.add(ptc['component_type'])
 
         # Append any remaining types not in generation order
         for value, label in COMPONENT_TYPE_CHOICES:

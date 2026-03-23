@@ -55,7 +55,7 @@ class PptxSlideLayout(Base):
         help_text='Lista de placeholders: [{idx, name, type, left, top, width, height}]',
     )
     component_type = models.CharField(
-        max_length=30, choices=COMPONENT_TYPE_CHOICES,
+        max_length=80,
         blank=True, default='',
     )
 

@@ -16,7 +16,7 @@ class PptxComponentMapping(Base):
         related_name='component_mappings',
     )
     component_type = models.CharField(
-        max_length=30, choices=COMPONENT_TYPE_CHOICES,
+        max_length=80,
     )
     slide_layout = models.ForeignKey(
         'secmatrix.PptxSlideLayout',
