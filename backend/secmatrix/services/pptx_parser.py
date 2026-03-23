@@ -193,12 +193,13 @@ def _measure_text_capacity(ph):
     usable_width_emu = ph.width - l_ins - r_ins
     usable_height_emu = ph.height - t_ins - b_ins
 
-    # Apply safety margins: 90% height (paragraph spacing, etc.), 95% width
-    safe_width_emu = int(usable_width_emu * 0.95)
-    safe_height_emu = int(usable_height_emu * 0.90)
+    # Apply safety margins: 80% height (paragraph spacing, bullet wrapping, etc.), 85% width
+    safe_width_emu = int(usable_width_emu * 0.85)
+    safe_height_emu = int(usable_height_emu * 0.80)
 
-    # Average character width: ~55% of font size for proportional fonts (Calibri, Arial)
-    avg_char_width_pt = font_size_pt * 0.55
+    # Average character width: ~60% of font size for proportional fonts
+    # (accounts for bullet prefixes, inline code with monospace, wider chars)
+    avg_char_width_pt = font_size_pt * 0.60
     avg_char_width_emu = int(avg_char_width_pt * 12700)
 
     if avg_char_width_emu > 0 and safe_width_emu > 0:

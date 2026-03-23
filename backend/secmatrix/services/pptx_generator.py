@@ -1249,17 +1249,18 @@ def _strip_html(text):
     text = re.sub(r'</li>\s*', '\n', text)
     # Remove list container tags without extra newlines
     text = re.sub(r'</?[uo]l[^>]*>\s*', '', text)
-    # Replace <br>, </p> with newlines
-    text = re.sub(r'<br\s*/?>|</p>', '\n', text)
-    # Replace <p> and block openers with newline
-    text = re.sub(r'<p[^>]*>', '\n', text)
+    # Replace </p> with single newline, remove <p> opener (avoid double newlines)
+    text = re.sub(r'</p>\s*', '\n', text)
+    text = re.sub(r'<p[^>]*>', '', text)
+    # Replace <br> with newline
+    text = re.sub(r'<br\s*/?>', '\n', text)
     # Remove all remaining HTML tags
     text = re.sub(r'<[^>]+>', '', text)
     # Decode common HTML entities
     text = text.replace('&amp;', '&').replace('&lt;', '<').replace('&gt;', '>')
     text = text.replace('&quot;', '"').replace('&#39;', "'").replace('&nbsp;', ' ')
-    # Collapse multiple blank lines
-    text = re.sub(r'\n{3,}', '\n\n', text)
+    # Collapse multiple blank lines into single
+    text = re.sub(r'\n{2,}', '\n', text)
     return text.strip()
 
 
@@ -1432,17 +1433,17 @@ def generate_pptx_report(report):
                         ph_width_emu = ph.get('width', 0)
                         break
                 if not chars_per_line:
-                    char_w_emu = int(11 * 12700)
+                    char_w_emu = int(12 * 12700)
                     if ph_width_emu > 0:
-                        chars_per_line = max(int(ph_width_emu * 0.9) // char_w_emu, 20)
+                        chars_per_line = max(int(ph_width_emu * 0.85) // char_w_emu, 15)
                     else:
-                        chars_per_line = 55
+                        chars_per_line = 45
                 if not max_lines:
-                    line_h_emu = int(28 * 12700)
+                    line_h_emu = int(30 * 12700)
                     if ph_height_emu > 0:
-                        max_lines = max(int(ph_height_emu * 0.85) // line_h_emu, 2)
+                        max_lines = max(int(ph_height_emu * 0.80) // line_h_emu, 2)
                     else:
-                        max_lines = 12
+                        max_lines = 10
 
             # Clean text
             clean_text = _strip_html(text_content)
@@ -1465,10 +1466,15 @@ def generate_pptx_report(report):
                     # Empty line = 1 line
                     para_lines = 1
                 else:
+                    effective_len = len(para)
+                    effective_cpl = chars_per_line
+                    # Bullet items have prefix "  •  " (5 chars) reducing usable width
+                    if para.strip().startswith('- ') or para.strip().startswith('* '):
+                        effective_cpl = max(chars_per_line - 6, 10)
                     # Word-wrap estimate: count chars and divide
-                    para_lines = max(1, -(-len(para) // chars_per_line))  # ceil division
-                    # Add extra line for paragraph spacing
-                    para_lines += 0.3
+                    para_lines = max(1, -(-effective_len // effective_cpl))  # ceil division
+                    # Add spacing factor for paragraph gap
+                    para_lines += 0.4
 
                 if current_lines + para_lines > max_lines and current_page:
                     # Start new page
