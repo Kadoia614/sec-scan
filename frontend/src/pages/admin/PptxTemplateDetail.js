@@ -13,6 +13,11 @@ import {
   Check,
   X,
   Save,
+  Plus,
+  Trash2,
+  GripVertical,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { useAuth } from "contexts/AuthContext";
@@ -96,9 +101,12 @@ export default function PptxTemplateDetail() {
     setSaving(true);
     setError("");
     try {
+      const isMulti = activeComponent?.startsWith("pentest_type_");
+      const currentMulti = assignedMultiMap[activeComponent] || [];
       await api.post(`/api/pptx-templates/${id}/component-mappings/`, {
         component_type: activeComponent,
         slide_layout_id: layoutId,
+        order: isMulti ? currentMulti.length : 0,
       });
       const res = await api.get(`/api/pptx-templates/${id}/`);
       setTemplate(res.data);
@@ -109,17 +117,47 @@ export default function PptxTemplateDetail() {
     }
   };
 
-  const handleClearLayout = async () => {
+  const handleClearLayout = async (mappingId) => {
     setSaving(true);
     setError("");
     try {
-      await api.delete(
-        `/api/pptx-templates/${id}/component-mappings/${activeComponent}/`
-      );
+      const url = mappingId
+        ? `/api/pptx-templates/${id}/component-mappings/${activeComponent}/?mapping_id=${mappingId}`
+        : `/api/pptx-templates/${id}/component-mappings/${activeComponent}/`;
+      await api.delete(url);
       const res = await api.get(`/api/pptx-templates/${id}/`);
       setTemplate(res.data);
     } catch {
       setError("Erro ao remover atribuição.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReorderMapping = async (mappingId, direction) => {
+    const items = [...(assignedMultiMap[activeComponent] || [])];
+    const idx = items.findIndex((m) => m.id === mappingId);
+    if (idx < 0) return;
+    const newIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (newIdx < 0 || newIdx >= items.length) return;
+
+    // Swap orders
+    [items[idx], items[newIdx]] = [items[newIdx], items[idx]];
+    setSaving(true);
+    try {
+      await Promise.all(
+        items.map((m, i) =>
+          api.post(`/api/pptx-templates/${id}/component-mappings/`, {
+            component_type: activeComponent,
+            slide_layout_id: m.slide_layout,
+            order: i,
+          })
+        )
+      );
+      const res = await api.get(`/api/pptx-templates/${id}/`);
+      setTemplate(res.data);
+    } catch {
+      setError("Erro ao reordenar.");
     } finally {
       setSaving(false);
     }
@@ -201,16 +239,28 @@ export default function PptxTemplateDetail() {
 
   const layouts = template.slide_layouts || [];
 
-  // Build map: component_type -> component mapping (with layout info)
+  // Build map: component_type -> component mapping(s) (with layout info)
   const componentMappings = template.component_mappings || [];
-  const assignedMap = {};
+  const assignedMap = {};       // single mapping per component (legacy)
+  const assignedMultiMap = {};  // array of mappings for multi-slide components
   componentMappings.forEach((cm) => {
-    // Find the full layout object for thumbnail display
     const layout = layouts.find((l) => l.id === cm.slide_layout);
-    assignedMap[cm.component_type] = { ...cm, layout };
+    const entry = { ...cm, layout };
+    // For pentest_type_* components, accumulate multiple
+    if (cm.component_type.startsWith("pentest_type_")) {
+      if (!assignedMultiMap[cm.component_type]) {
+        assignedMultiMap[cm.component_type] = [];
+      }
+      assignedMultiMap[cm.component_type].push(entry);
+      assignedMultiMap[cm.component_type].sort((a, b) => (a.order || 0) - (b.order || 0));
+    }
+    assignedMap[cm.component_type] = entry;
   });
 
-  // Currently assigned mapping for active component
+  const isMultiSlide = activeComponent?.startsWith("pentest_type_");
+  const multiMappings = isMultiSlide ? (assignedMultiMap[activeComponent] || []) : [];
+
+  // Currently assigned mapping for active component (single-slide)
   const assignedMapping = activeComponent ? assignedMap[activeComponent] : null;
   const assignedLayout = assignedMapping?.layout || null;
 
@@ -275,6 +325,8 @@ export default function PptxTemplateDetail() {
               {componentTypes.map((ct) => {
                 const isActive = activeComponent === ct.component_type;
                 const isAssigned = !!assignedMap[ct.component_type];
+                const multiCount = (assignedMultiMap[ct.component_type] || []).length;
+                const isMulti = ct.component_type.startsWith("pentest_type_");
 
                 return (
                   <button
@@ -287,13 +339,22 @@ export default function PptxTemplateDetail() {
                     }`}
                   >
                     <span className="truncate">{ct.label}</span>
-                    {isAssigned && (
-                      <CheckCircle2
-                        className={`h-3.5 w-3.5 shrink-0 ml-2 ${
-                          isActive ? "text-primary-foreground" : "text-emerald-500"
-                        }`}
-                      />
-                    )}
+                    <div className="flex items-center gap-1 ml-2">
+                      {isMulti && multiCount > 0 && (
+                        <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                          isActive ? "bg-primary-foreground/20 text-primary-foreground" : "bg-emerald-500/10 text-emerald-500"
+                        }`}>
+                          {multiCount}
+                        </span>
+                      )}
+                      {isAssigned && (
+                        <CheckCircle2
+                          className={`h-3.5 w-3.5 shrink-0 ${
+                            isActive ? "text-primary-foreground" : "text-emerald-500"
+                          }`}
+                        />
+                      )}
+                    </div>
                   </button>
                 );
               })}
@@ -318,13 +379,15 @@ export default function PptxTemplateDetail() {
                       {activeComponentInfo.label}
                     </h2>
                     <p className="text-xs text-muted-foreground">
-                      {assignedLayout
+                      {isMultiSlide
+                        ? `${multiMappings.length} slide(s) configurado(s)`
+                        : assignedLayout
                         ? `Layout atribuído: ${assignedLayout.layout_name}`
                         : "Nenhum layout atribuído"}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    {assignedLayout && (
+                    {!isMultiSlide && assignedLayout && (
                       <>
                         <button
                           onClick={() => openPlaceholderModal(activeComponent)}
@@ -334,7 +397,7 @@ export default function PptxTemplateDetail() {
                           Placeholders
                         </button>
                         <button
-                          onClick={handleClearLayout}
+                          onClick={() => handleClearLayout()}
                           disabled={saving}
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-destructive text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50"
                         >
@@ -343,11 +406,88 @@ export default function PptxTemplateDetail() {
                         </button>
                       </>
                     )}
+                    {isMultiSlide && multiMappings.length > 0 && (
+                      <button
+                        onClick={() => handleClearLayout()}
+                        disabled={saving}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-destructive text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        Remover Todos
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {/* Assigned layout preview */}
-                {assignedLayout && (
+                {/* Multi-slide list (for pentest_type_*) */}
+                {isMultiSlide && multiMappings.length > 0 && (
+                  <div className="space-y-2 mb-6">
+                    {multiMappings.map((mm, idx) => (
+                      <Card key={mm.id} className="border-emerald-500/30 bg-emerald-500/5">
+                        <CardContent className="py-3">
+                          <div className="flex items-center gap-3">
+                            <div className="flex flex-col gap-0.5">
+                              <button
+                                onClick={() => handleReorderMapping(mm.id, "up")}
+                                disabled={idx === 0 || saving}
+                                className="p-0.5 rounded hover:bg-muted disabled:opacity-20 transition-colors"
+                              >
+                                <ArrowUp className="h-3 w-3" />
+                              </button>
+                              <button
+                                onClick={() => handleReorderMapping(mm.id, "down")}
+                                disabled={idx === multiMappings.length - 1 || saving}
+                                className="p-0.5 rounded hover:bg-muted disabled:opacity-20 transition-colors"
+                              >
+                                <ArrowDown className="h-3 w-3" />
+                              </button>
+                            </div>
+                            <span className="text-xs font-bold text-muted-foreground w-6 text-center">
+                              {idx + 1}
+                            </span>
+                            <div className="w-32 shrink-0 aspect-video bg-muted/50 rounded-md overflow-hidden flex items-center justify-center">
+                              {mm.layout?.thumbnail_base64 ? (
+                                <img
+                                  src={mm.layout.thumbnail_base64}
+                                  alt={mm.layout?.layout_name}
+                                  className="w-full h-full object-contain"
+                                />
+                              ) : (
+                                <Image className="h-4 w-4 text-muted-foreground/30" />
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium truncate">
+                                {mm.layout?.layout_name || "Layout"}
+                              </p>
+                              <p className="text-[10px] text-muted-foreground">
+                                {mm.layout?.placeholder_count || 0} placeholders
+                              </p>
+                            </div>
+                            <button
+                              onClick={() => openPlaceholderModal(activeComponent)}
+                              className="p-1.5 rounded-md hover:bg-muted transition-colors"
+                              title="Placeholders"
+                            >
+                              <Settings className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleClearLayout(mm.id)}
+                              disabled={saving}
+                              className="p-1.5 rounded-md hover:bg-destructive/10 text-destructive transition-colors disabled:opacity-50"
+                              title="Remover"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+
+                {/* Single-slide assigned layout preview */}
+                {!isMultiSlide && assignedLayout && (
                   <Card className="mb-6 border-emerald-500/30 bg-emerald-500/5">
                     <CardContent className="py-4">
                       <div className="flex items-center gap-4">
@@ -380,7 +520,11 @@ export default function PptxTemplateDetail() {
 
                 {/* Available layouts grid */}
                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-3">
-                  {assignedLayout ? "Alterar para outro layout" : "Selecionar layout"}
+                  {isMultiSlide
+                    ? "Adicionar slide"
+                    : assignedLayout
+                    ? "Alterar para outro layout"
+                    : "Selecionar layout"}
                 </p>
                 <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                   {layouts.map((layout) => {
