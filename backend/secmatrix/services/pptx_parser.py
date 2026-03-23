@@ -484,13 +484,64 @@ def _build_single_slide_pptx(source_pptx_bytes, layout_index):
     return output.getvalue()
 
 
+def _generate_single_thumbnail(args):
+    """Generate a single layout thumbnail. Used by ThreadPoolExecutor.
+
+    Returns (layout_id, png_data, filename) on success, or (layout_id, None, error_msg) on failure.
+    """
+    idx, layout_id, layout_name, template_id, source_bytes, lo_bin = args
+
+    try:
+        single_pptx = _build_single_slide_pptx(source_bytes, idx)
+        if not single_pptx:
+            return (layout_id, None, f'Could not build PPTX for layout {idx}')
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            pptx_path = os.path.join(tmpdir, 'slide.pptx')
+            with open(pptx_path, 'wb') as f:
+                f.write(single_pptx)
+
+            user_install_dir = os.path.join(tmpdir, 'lo_profile')
+            os.makedirs(user_install_dir, exist_ok=True)
+
+            cmd = (
+                f'{lo_bin} --headless --norestore '
+                f'-env:UserInstallation=file://{user_install_dir} '
+                f'--convert-to png --outdir {tmpdir} {pptx_path}'
+            )
+            result = subprocess.run(
+                cmd, shell=True, timeout=30, capture_output=True,
+            )
+
+            if result.returncode != 0:
+                stderr = result.stderr.decode().strip()
+                return (layout_id, None, f'LibreOffice failed: {stderr}')
+
+            png_files = [f for f in os.listdir(tmpdir) if f.endswith('.png')]
+            if not png_files:
+                return (layout_id, None, 'No PNG generated')
+
+            png_path = os.path.join(tmpdir, png_files[0])
+            with open(png_path, 'rb') as f:
+                png_data = f.read()
+
+            filename = f'layout_{template_id}_{layout_id}.png'
+            return (layout_id, png_data, filename)
+
+    except subprocess.TimeoutExpired:
+        return (layout_id, None, 'Timeout (30s)')
+    except Exception as e:
+        return (layout_id, None, str(e))
+
+
 def generate_layout_thumbnails(template):
-    """Generate PNG thumbnails for each slide layout.
+    """Generate PNG thumbnails for each slide layout using 3 parallel threads.
 
     Strategy: for each layout, create a single-slide PPTX using that layout,
     convert it to PNG via LibreOffice headless, and save the result.
-    This ensures each layout gets its own accurate thumbnail.
+    Uses ThreadPoolExecutor with 3 workers for parallel processing.
     """
+    from concurrent.futures import ThreadPoolExecutor, as_completed
     from secmatrix.models import PptxSlideLayout
 
     lo_bin = _find_libreoffice()
@@ -510,14 +561,10 @@ def generate_layout_thumbnails(template):
         logger.warning(f'No layouts found for template {template.id}')
         return
 
-    # Read the source PPTX bytes once
     template.file.open('rb')
     source_bytes = template.file.read()
     template.file.close()
 
-    generated = 0
-
-    # Update progress for thumbnail stage
     _save_progress(
         template,
         parse_stage='thumbnails', parse_total_layouts=len(layouts),
@@ -525,88 +572,50 @@ def generate_layout_thumbnails(template):
     )
 
     total = len(layouts)
+    generated = 0
+    completed = 0
+
+    # Build task args
+    tasks = []
+    layout_map = {}
     for idx, layout in enumerate(layouts):
-        num = idx + 1
-        print(f'Thumbnail {num} de {total}: {layout.layout_name}...', flush=True)
+        tasks.append((
+            idx, str(layout.id), layout.layout_name,
+            str(template.id), source_bytes, lo_bin,
+        ))
+        layout_map[str(layout.id)] = layout
 
-        try:
-            # Build a single-slide PPTX for this layout
-            single_pptx = _build_single_slide_pptx(source_bytes, idx)
-            if not single_pptx:
-                print(f'  ✗ Não foi possível criar PPTX para layout {idx}', flush=True)
-                logger.warning(
-                    f'Could not build PPTX for layout index {idx} '
-                    f'({layout.layout_name})'
-                )
-                continue
+    print(f'Gerando {total} thumbnails com 3 threads...', flush=True)
 
-            with tempfile.TemporaryDirectory() as tmpdir:
-                # Save single-slide PPTX
-                pptx_path = os.path.join(tmpdir, 'slide.pptx')
-                with open(pptx_path, 'wb') as f:
-                    f.write(single_pptx)
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        futures = {
+            executor.submit(_generate_single_thumbnail, task): task
+            for task in tasks
+        }
 
-                # Use a unique UserInstallation dir to avoid LibreOffice lock issues
-                user_install_dir = os.path.join(tmpdir, 'lo_profile')
-                os.makedirs(user_install_dir, exist_ok=True)
+        for future in as_completed(futures):
+            task = futures[future]
+            layout_name = task[2]
+            completed += 1
 
-                # Convert to PNG via LibreOffice (one at a time)
-                cmd = (
-                    f'{lo_bin} --headless --norestore '
-                    f'-env:UserInstallation=file://{user_install_dir} '
-                    f'--convert-to png --outdir {tmpdir} {pptx_path}'
-                )
-                result = subprocess.run(
-                    cmd,
-                    shell=True,
-                    timeout=30,
-                    capture_output=True,
-                )
+            try:
+                layout_id, png_data, result_info = future.result()
+                layout = layout_map[layout_id]
 
-                if result.returncode != 0:
-                    stderr = result.stderr.decode().strip()
-                    print(f'  ✗ LibreOffice falhou: {stderr}', flush=True)
-                    logger.warning(
-                        f'LibreOffice conversion failed for layout '
-                        f'{layout.layout_name}: {stderr}'
+                if png_data:
+                    layout.thumbnail.save(
+                        result_info, ContentFile(png_data), save=True,
                     )
-                    continue
+                    generated += 1
+                    print(f'  [{completed}/{total}] ✓ {layout_name}', flush=True)
+                else:
+                    print(f'  [{completed}/{total}] ✗ {layout_name}: {result_info}', flush=True)
+                    logger.warning(f'Thumbnail failed for {layout_name}: {result_info}')
+            except Exception as e:
+                print(f'  [{completed}/{total}] ✗ {layout_name}: {e}', flush=True)
+                logger.warning(f'Thumbnail exception for {layout_name}: {e}')
 
-                # Find the generated PNG
-                png_files = [
-                    f for f in os.listdir(tmpdir) if f.endswith('.png')
-                ]
-                if not png_files:
-                    print(f'  ✗ Nenhum PNG gerado', flush=True)
-                    logger.warning(
-                        f'No PNG generated for layout {layout.layout_name}'
-                    )
-                    continue
-
-                png_path = os.path.join(tmpdir, png_files[0])
-                with open(png_path, 'rb') as f:
-                    png_data = f.read()
-
-                filename = f'layout_{template.id}_{layout.id}.png'
-                layout.thumbnail.save(
-                    filename, ContentFile(png_data), save=True,
-                )
-                generated += 1
-                print(f'  ✓ OK', flush=True)
-
-        except subprocess.TimeoutExpired:
-            print(f'  ✗ Timeout (30s)', flush=True)
-            logger.warning(
-                f'LibreOffice timed out for layout {layout.layout_name}'
-            )
-        except Exception as e:
-            print(f'  ✗ Erro: {e}', flush=True)
-            logger.warning(
-                f'Failed to generate thumbnail for layout '
-                f'{layout.layout_name}: {e}'
-            )
-        finally:
-            _save_progress(template, parse_current_layout=num)
+            _save_progress(template, parse_current_layout=completed)
 
     print(f'\nThumbnails gerados: {generated}/{total}', flush=True)
     logger.info(
