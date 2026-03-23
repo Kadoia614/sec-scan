@@ -129,11 +129,11 @@ COMPONENT_DATA_FIELDS = {
 COMPONENT_GENERATION_ORDER = [
     'cover', 'summary', 'scope', 'methodology',
     'stakeholders',
-    'severity_chart', 'attack_chain',
     'execution_stats',
     'detection_summary', 'detection_times', 'detection_chart', 'detection_tool_efficacy',
+    'severity_chart', 'findings_list',
     'timeline_cover', 'timeline',
-    'findings_cover', 'findings_list', 'finding', 'caveat', 'evidence', 'evidence_text', 'evidence_note', 'recommendation',
+    'findings_cover', 'attack_chain', 'finding', 'caveat', 'evidence', 'evidence_text', 'evidence_note', 'recommendation',
     'retest_cover', 'retest_summary', 'retest_finding',
     'observations', 'final_considerations',
     'end',
@@ -1199,8 +1199,8 @@ def _set_placeholder_image(slide, ph_idx, image_b64, align_top=False):
                 try:
                     ph.insert_picture(image_stream)
                     return True
-                except (AttributeError, TypeError):
-                    pass
+                except Exception as insert_err:
+                    logger.debug(f'insert_picture failed for ph {ph_idx}, using fallback: {insert_err}')
 
                 # Fallback for Content/Body/Object placeholders:
                 # Add the image directly to the slide at the placeholder position
@@ -1291,6 +1291,125 @@ def _fill_slide_placeholders(slide, mappings, data):
             _set_placeholder_text(slide, mapping.placeholder_idx, _strip_html(value))
 
 
+def _get_or_create_section_list(prs):
+    """Get or create the p14:sectionLst element in the presentation XML."""
+    import uuid as _uuid
+    from lxml import etree
+
+    nsmap = {
+        'p': 'http://schemas.openxmlformats.org/presentationml/2006/main',
+        'p14': 'http://schemas.microsoft.com/office/powerpoint/2010/main',
+        'r': 'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+    }
+    P14 = 'http://schemas.microsoft.com/office/powerpoint/2010/main'
+    P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
+    SECTION_URI = '{521415D9-36F7-43E2-AB2F-B90AF26B5E84}'
+
+    prs_elem = prs._element
+
+    # Find or create extLst
+    ext_lst = prs_elem.find(f'{{{P}}}extLst')
+    if ext_lst is None:
+        ext_lst = etree.SubElement(prs_elem, f'{{{P}}}extLst')
+
+    # Find ext with section URI
+    section_ext = None
+    for ext in ext_lst.findall(f'{{{P}}}ext'):
+        if ext.get('uri') == SECTION_URI:
+            section_ext = ext
+            break
+
+    if section_ext is None:
+        section_ext = etree.SubElement(ext_lst, f'{{{P}}}ext')
+        section_ext.set('uri', SECTION_URI)
+
+    # Find or create sectionLst
+    section_lst = section_ext.find(f'{{{P14}}}sectionLst')
+    if section_lst is None:
+        section_lst = etree.SubElement(section_ext, f'{{{P14}}}sectionLst')
+        # Register p14 namespace
+        etree.register_namespace('p14', P14)
+
+    return section_lst
+
+
+def _get_slide_id(prs, slide):
+    """Get the numeric slide ID for a slide from the presentation's sldIdLst."""
+    P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
+    # Get the relationship ID for this slide
+    for sld_id_elem in prs._element.findall(f'.//{{{P}}}sldId'):
+        r_id = sld_id_elem.get(
+            '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id'
+        )
+        if r_id:
+            try:
+                rel_slide = prs.part.related_parts[r_id]
+                if rel_slide is slide.part:
+                    return sld_id_elem.get('id')
+            except (KeyError, AttributeError):
+                continue
+    return None
+
+
+class _SectionManager:
+    """Manages PPTX sections during report generation."""
+
+    def __init__(self, prs):
+        import uuid as _uuid
+        self._prs = prs
+        self._uuid = _uuid
+        self._section_lst = _get_or_create_section_list(prs)
+        self._P14 = 'http://schemas.microsoft.com/office/powerpoint/2010/main'
+        self._current_section = None
+        self._existing_sections = list(self._section_lst)
+        self._reuse_idx = 0
+
+    def start_section(self, name):
+        """Start a new section. Reuses empty existing sections or creates new ones."""
+        from lxml import etree
+
+        # Try to reuse an existing section that has no slides
+        while self._reuse_idx < len(self._existing_sections):
+            existing = self._existing_sections[self._reuse_idx]
+            self._reuse_idx += 1
+            sld_lst = existing.find(f'{{{self._P14}}}sldIdLst')
+            has_slides = sld_lst is not None and len(sld_lst) > 0
+            if not has_slides:
+                # Reuse: rename this empty section
+                existing.set('name', name)
+                self._current_section = existing
+                # Ensure it has a sldIdLst
+                if sld_lst is None:
+                    etree.SubElement(existing, f'{{{self._P14}}}sldIdLst')
+                return
+
+        # Create new section
+        section = etree.SubElement(self._section_lst, f'{{{self._P14}}}section')
+        section.set('name', name)
+        section.set('id', f'{{{self._uuid.uuid4()}}}')
+        sld_id_lst = etree.SubElement(section, f'{{{self._P14}}}sldIdLst')
+        self._current_section = section
+
+    def add_slide_to_current(self, slide):
+        """Add a slide to the current section."""
+        if self._current_section is None:
+            return
+        from lxml import etree
+
+        slide_id = _get_slide_id(self._prs, slide)
+        if not slide_id:
+            return
+
+        sld_id_lst = self._current_section.find(f'{{{self._P14}}}sldIdLst')
+        if sld_id_lst is None:
+            sld_id_lst = etree.SubElement(
+                self._current_section, f'{{{self._P14}}}sldIdLst',
+            )
+
+        sld_id_elem = etree.SubElement(sld_id_lst, f'{{{self._P14}}}sldId')
+        sld_id_elem.set('id', str(slide_id))
+
+
 def generate_pptx_report(report):
     """Generate a PPTX report using the template and placeholder mappings.
 
@@ -1371,6 +1490,9 @@ def generate_pptx_report(report):
             """Find the python-pptx layout object matching the DB layout."""
             return template_layouts.get(db_layout.layout_name)
 
+        # Initialize section manager
+        sections = _SectionManager(prs)
+
         def _add_component_slide(component_type, slide_data):
             """Add a slide for a component type with the given data."""
             cm = mappings_by_type.get(component_type)
@@ -1387,6 +1509,7 @@ def generate_pptx_report(report):
             slide = prs.slides.add_slide(pptx_layout)
             mappings = list(cm.placeholder_mappings.filter(enabled=True))
             _fill_slide_placeholders(slide, mappings, slide_data)
+            sections.add_slide_to_current(slide)
 
         def _add_paginated_text_slides(component_type, text_field, text_content,
                                        title_field='title', title_value='',
@@ -1510,9 +1633,10 @@ def generate_pptx_report(report):
                     slide_data.update(extra_fields)
                 _add_component_slide(component_type, slide_data)
 
-        # --- Generate slides in order ---
+        # --- Generate slides in order (with sections) ---
 
-        # Cover
+        # Section: Capa
+        sections.start_section('Capa')
         cover_data = {
             'pentest_name': data['pentest_name'],
             'company_name': data['company_name'],
@@ -1530,6 +1654,9 @@ def generate_pptx_report(report):
         if pentest.pentest_type:
             pt_comp_type = f'pentest_type_{pentest.pentest_type.slug}'
             _add_component_slide(pt_comp_type, cover_data)
+
+        # Section: Visão Geral
+        sections.start_section('Visão Geral')
 
         # Summary / Overview (paginated)
         _add_paginated_text_slides(
@@ -1568,17 +1695,8 @@ def generate_pptx_report(report):
                 'title': 'Partes Interessadas',
             })
 
-        # Severity Chart
-        _add_component_slide('severity_chart', {
-            'chart_image': data['severity_chart_b64'],
-            'title': 'Distribuição de Severidade',
-        })
-
-        # Attack Chain
-        _add_component_slide('attack_chain', {
-            'chart_image': data['attack_chain_b64'],
-            'title': 'Cadeia de Ataque',
-        })
+        # Section: Estatísticas
+        sections.start_section('Estatísticas')
 
         # Execution Stats
         findings_list = data['findings']
@@ -1604,6 +1722,9 @@ def generate_pptx_report(report):
                 'detected_pct': _pct(detected, total_scenarios),
                 'title': 'Resumo de Execução',
             })
+
+        # Section: Detecção
+        sections.start_section('Detecção')
 
         # Detection (before findings)
         if data['has_detections'] and data.get('detection_data'):
@@ -1643,6 +1764,42 @@ def generate_pptx_report(report):
                         'title': 'Eficácia por Ferramenta de Detecção',
                     })
 
+        # Severity Chart (after detection consolidated)
+        _add_component_slide('severity_chart', {
+            'chart_image': data['severity_chart_b64'],
+            'title': 'Distribuição de Severidade',
+        })
+
+        # Findings list table (paginated, after severity chart)
+        fl_cm = mappings_by_type.get('findings_list')
+        if fl_cm and data['findings']:
+            fl_w_px, fl_h_px = 1280, 720
+            fl_mappings = list(fl_cm.placeholder_mappings.filter(enabled=True))
+            for m in fl_mappings:
+                if m.data_field == 'findings_list_image' or m.placeholder_type in ('PICTURE', 'CHART', 'OBJECT'):
+                    for ph in fl_cm.slide_layout.placeholders_json or []:
+                        if ph['idx'] == m.placeholder_idx:
+                            fl_w_px = int(ph.get('width', 0) / 914400 * 150) or 1280
+                            fl_h_px = int(ph.get('height', 0) / 914400 * 150) or 720
+                            break
+                    break
+
+            fl_images = _generate_findings_list_images(
+                data['findings'], fl_w_px, fl_h_px,
+            )
+            total_fl = len(fl_images)
+            for fl_idx, fl_b64 in enumerate(fl_images):
+                title = 'Listagem dos Achados'
+                if total_fl > 1:
+                    title = f'Listagem dos Achados ({fl_idx + 1}/{total_fl})'
+                _add_component_slide('findings_list', {
+                    'findings_list_image': fl_b64,
+                    'title': title,
+                })
+
+        # Section: Timeline
+        sections.start_section('Timeline')
+
         # Timeline
         timeline_cm = mappings_by_type.get('timeline')
         if timeline_cm and data['findings']:
@@ -1675,38 +1832,22 @@ def generate_pptx_report(report):
                     'title': f'Timeline {tl_idx + 1} de {total_tl}',
                 })
 
+        # Section: Achados
+        sections.start_section('Achados')
+
         # Findings Cover
         _add_component_slide('findings_cover', {
             'title': 'Achados',
         })
 
-        # Findings list table (paginated)
-        fl_cm = mappings_by_type.get('findings_list')
-        if fl_cm and data['findings']:
-            # Get image placeholder dimensions
-            fl_w_px, fl_h_px = 1280, 720
-            fl_mappings = list(fl_cm.placeholder_mappings.filter(enabled=True))
-            for m in fl_mappings:
-                if m.data_field == 'findings_list_image' or m.placeholder_type in ('PICTURE', 'CHART', 'OBJECT'):
-                    for ph in fl_cm.slide_layout.placeholders_json or []:
-                        if ph['idx'] == m.placeholder_idx:
-                            fl_w_px = int(ph.get('width', 0) / 914400 * 150) or 1280
-                            fl_h_px = int(ph.get('height', 0) / 914400 * 150) or 720
-                            break
-                    break
-
-            fl_images = _generate_findings_list_images(
-                data['findings'], fl_w_px, fl_h_px,
-            )
-            total_fl = len(fl_images)
-            for fl_idx, fl_b64 in enumerate(fl_images):
-                title = 'Listagem dos Achados'
-                if total_fl > 1:
-                    title = f'Listagem dos Achados ({fl_idx + 1}/{total_fl})'
-                _add_component_slide('findings_list', {
-                    'findings_list_image': fl_b64,
-                    'title': title,
-                })
+        # Attack Chain (after findings cover)
+        attack_chain_b64 = data.get('attack_chain_b64', '')
+        if not attack_chain_b64:
+            logger.warning('Attack chain chart is empty — skipping slide')
+        _add_component_slide('attack_chain', {
+            'chart_image': attack_chain_b64,
+            'title': 'Cadeia de Ataque',
+        })
 
         # Get finding header image placeholder width
         fh_ph_width = 0
@@ -1767,6 +1908,9 @@ def generate_pptx_report(report):
                     'title': 'Recomendações',
                 })
 
+        # Section: Reteste
+        sections.start_section('Reteste')
+
         # Retest Cover + Retest
         if data['has_retest']:
             _add_component_slide('retest_cover', {
@@ -1795,6 +1939,9 @@ def generate_pptx_report(report):
                         'title': f'Reteste: {finding["name"]}',
                     })
 
+        # Section: Considerações
+        sections.start_section('Considerações')
+
         # Observations (paginated)
         _add_paginated_text_slides(
             'observations', 'observations', data.get('observations_raw', ''),
@@ -1807,6 +1954,9 @@ def generate_pptx_report(report):
             data.get('final_considerations_raw', ''),
             title_value='Considerações Finais',
         )
+
+        # Section: Encerramento
+        sections.start_section('Encerramento')
 
         # End slide
         _add_component_slide('end', cover_data)
