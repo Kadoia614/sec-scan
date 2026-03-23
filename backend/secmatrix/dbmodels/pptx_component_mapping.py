@@ -7,8 +7,8 @@ from secmatrix.dbmodels.pptx_slide_layout import COMPONENT_TYPE_CHOICES
 class PptxComponentMapping(Base):
     """Maps a component type to a slide layout for a given template.
 
-    Allows multiple components to share the same layout, each with
-    its own set of placeholder data-field mappings.
+    Allows multiple layouts per component type (e.g., pentest_type_*
+    can have multiple slides in a specific order).
     """
     template = models.ForeignKey(
         'secmatrix.PptxTemplate',
@@ -23,12 +23,15 @@ class PptxComponentMapping(Base):
         on_delete=models.CASCADE,
         related_name='component_mappings',
     )
+    order = models.PositiveIntegerField(
+        default=0,
+        help_text='Ordem do slide dentro do mesmo component_type',
+    )
 
     class Meta:
         verbose_name = 'PPTX Component Mapping'
         verbose_name_plural = 'PPTX Component Mappings'
-        unique_together = [('template', 'component_type')]
-        ordering = ['component_type']
+        ordering = ['component_type', 'order']
 
     def __str__(self):
-        return f'{self.component_type} → {self.slide_layout.layout_name}'
+        return f'{self.component_type} [{self.order}] → {self.slide_layout.layout_name}'

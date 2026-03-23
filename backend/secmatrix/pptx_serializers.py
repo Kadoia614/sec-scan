@@ -124,7 +124,7 @@ class PptxComponentMappingSerializer(serializers.ModelSerializer):
         model = PptxComponentMapping
         fields = [
             'id', 'component_type', 'slide_layout', 'slide_layout_id',
-            'slide_layout_name', 'placeholder_mappings',
+            'slide_layout_name', 'order', 'placeholder_mappings',
         ]
         read_only_fields = ['id']
 
@@ -132,6 +132,7 @@ class PptxComponentMappingSerializer(serializers.ModelSerializer):
 class PptxComponentMappingCreateUpdateSerializer(serializers.Serializer):
     component_type = serializers.CharField(max_length=80)
     slide_layout_id = serializers.UUIDField()
+    order = serializers.IntegerField(required=False, default=0)
 
 
 class PptxTemplateDetailSerializer(serializers.ModelSerializer):

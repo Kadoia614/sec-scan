@@ -50,7 +50,7 @@ def collect_report_data(report):
     activities = Activity.objects.filter(
         pentest=pentest, enabled=True,
     ).select_related('technique', 'owasp_item', 'owasp_item__framework').prefetch_related(
-        'evidences',
+        'evidences', 'depends_on_activities',
     ).order_by(
         models.F('start_datetime').asc(nulls_last=True), 'created',
     )

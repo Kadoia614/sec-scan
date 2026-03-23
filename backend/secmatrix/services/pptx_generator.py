@@ -1336,18 +1336,24 @@ def _get_or_create_section_list(prs):
 def _get_slide_id(prs, slide):
     """Get the numeric slide ID for a slide from the presentation's sldIdLst."""
     P = 'http://schemas.openxmlformats.org/presentationml/2006/main'
-    # Get the relationship ID for this slide
+    R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+
+    # Find the rId for this slide's part
+    slide_part = slide.part
+    slide_r_id = None
+    for rel in prs.part.rels.values():
+        if rel.target_part is slide_part:
+            slide_r_id = rel.rId
+            break
+
+    if not slide_r_id:
+        return None
+
+    # Find the sldId element with that rId
     for sld_id_elem in prs._element.findall(f'.//{{{P}}}sldId'):
-        r_id = sld_id_elem.get(
-            '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id'
-        )
-        if r_id:
-            try:
-                rel_slide = prs.part.related_parts[r_id]
-                if rel_slide is slide.part:
-                    return sld_id_elem.get('id')
-            except (KeyError, AttributeError):
-                continue
+        if sld_id_elem.get(f'{{{R}}}id') == slide_r_id:
+            return sld_id_elem.get('id')
+
     return None
 
 
@@ -1477,8 +1483,12 @@ def generate_pptx_report(report):
         ).select_related('slide_layout').prefetch_related('placeholder_mappings')
 
         mappings_by_type = {}
+        multi_mappings_by_type = {}  # for components allowing multiple slides
         for cm in component_mappings:
-            mappings_by_type[cm.component_type] = cm
+            if cm.component_type.startswith('pentest_type_'):
+                multi_mappings_by_type.setdefault(cm.component_type, []).append(cm)
+            else:
+                mappings_by_type[cm.component_type] = cm
 
         # Build the slide layout map from template
         template_layouts = {}
@@ -1635,8 +1645,8 @@ def generate_pptx_report(report):
 
         # --- Generate slides in order (with sections) ---
 
-        # Section: Capa
-        sections.start_section('Capa')
+        # Section: Introdução
+        sections.start_section('Introdução')
         cover_data = {
             'pentest_name': data['pentest_name'],
             'company_name': data['company_name'],
@@ -1649,11 +1659,24 @@ def generate_pptx_report(report):
         }
         _add_component_slide('cover', cover_data)
 
-        # Pentest type specific slide (dynamic component based on pentest type)
+        # Pentest type specific slides (dynamic, supports multiple slides)
         pentest = report.pentest
         if pentest.pentest_type:
             pt_comp_type = f'pentest_type_{pentest.pentest_type.slug}'
-            _add_component_slide(pt_comp_type, cover_data)
+            pt_cms = multi_mappings_by_type.get(pt_comp_type, [])
+            if pt_cms:
+                # Sort by order
+                pt_cms.sort(key=lambda cm: cm.order)
+                for pt_cm in pt_cms:
+                    pptx_layout = _get_pptx_layout(pt_cm.slide_layout)
+                    if pptx_layout:
+                        slide = prs.slides.add_slide(pptx_layout)
+                        pt_mappings = list(pt_cm.placeholder_mappings.filter(enabled=True))
+                        _fill_slide_placeholders(slide, pt_mappings, cover_data)
+                        sections.add_slide_to_current(slide)
+            else:
+                # Fallback: try single mapping
+                _add_component_slide(pt_comp_type, cover_data)
 
         # Section: Visão Geral
         sections.start_section('Visão Geral')

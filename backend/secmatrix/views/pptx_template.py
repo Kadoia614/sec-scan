@@ -488,6 +488,7 @@ class PptxComponentMappingView(APIView):
 
         component_type = ser.validated_data['component_type']
         layout_id = ser.validated_data['slide_layout_id']
+        order = ser.validated_data.get('order', 0)
 
         try:
             layout = PptxSlideLayout.objects.get(
@@ -499,28 +500,22 @@ class PptxComponentMappingView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        # Create or update
-        cm, created = PptxComponentMapping.objects.update_or_create(
-            template=template, component_type=component_type,
-            defaults={'slide_layout': layout, 'enabled': True},
-        )
-
-        # If newly created, copy placeholder mappings from the layout
-        if created:
-            for ph in layout.placeholders_json or []:
-                PptxPlaceholderMapping.objects.create(
-                    component_mapping=cm,
-                    placeholder_idx=ph['idx'],
-                    placeholder_name=ph.get('name', ''),
-                    placeholder_type=ph.get('type', ''),
+        # For pentest_type_* components, allow multiple mappings (multi-slide)
+        # For other components, use update_or_create (single slide)
+        if component_type.startswith('pentest_type_'):
+            # Check if this exact combo already exists
+            cm = PptxComponentMapping.objects.filter(
+                template=template, component_type=component_type,
+                slide_layout=layout, enabled=True,
+            ).first()
+            if cm:
+                cm.order = order
+                cm.save()
+            else:
+                cm = PptxComponentMapping.objects.create(
+                    template=template, component_type=component_type,
+                    slide_layout=layout, order=order,
                 )
-        else:
-            # Layout changed — recreate placeholder mappings
-            old_layout_id = PptxComponentMapping.objects.filter(
-                pk=cm.pk,
-            ).values_list('slide_layout_id', flat=True).first()
-            if str(old_layout_id) != str(layout_id):
-                cm.placeholder_mappings.all().delete()
                 for ph in layout.placeholders_json or []:
                     PptxPlaceholderMapping.objects.create(
                         component_mapping=cm,
@@ -528,6 +523,32 @@ class PptxComponentMappingView(APIView):
                         placeholder_name=ph.get('name', ''),
                         placeholder_type=ph.get('type', ''),
                     )
+        else:
+            cm, created = PptxComponentMapping.objects.update_or_create(
+                template=template, component_type=component_type,
+                defaults={'slide_layout': layout, 'enabled': True, 'order': order},
+            )
+            if created:
+                for ph in layout.placeholders_json or []:
+                    PptxPlaceholderMapping.objects.create(
+                        component_mapping=cm,
+                        placeholder_idx=ph['idx'],
+                        placeholder_name=ph.get('name', ''),
+                        placeholder_type=ph.get('type', ''),
+                    )
+            else:
+                old_layout_id = PptxComponentMapping.objects.filter(
+                    pk=cm.pk,
+                ).values_list('slide_layout_id', flat=True).first()
+                if str(old_layout_id) != str(layout_id):
+                    cm.placeholder_mappings.all().delete()
+                    for ph in layout.placeholders_json or []:
+                        PptxPlaceholderMapping.objects.create(
+                            component_mapping=cm,
+                            placeholder_idx=ph['idx'],
+                            placeholder_name=ph.get('name', ''),
+                            placeholder_type=ph.get('type', ''),
+                        )
 
         cm.refresh_from_db()
         return Response(PptxComponentMappingSerializer(cm).data)
@@ -552,9 +573,16 @@ class PptxComponentMappingDeleteView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        deleted, _ = PptxComponentMapping.objects.filter(
-            template=template, component_type=component_type,
-        ).delete()
+        # If mapping_id is provided, delete specific mapping (for multi-slide components)
+        mapping_id = request.query_params.get('mapping_id')
+        if mapping_id:
+            deleted, _ = PptxComponentMapping.objects.filter(
+                pk=mapping_id, template=template, component_type=component_type,
+            ).delete()
+        else:
+            deleted, _ = PptxComponentMapping.objects.filter(
+                template=template, component_type=component_type,
+            ).delete()
 
         if not deleted:
             return Response(
