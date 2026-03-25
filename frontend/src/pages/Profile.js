@@ -5,6 +5,7 @@ import {
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
+import { DateTimeInput } from "components/ui/DateTimeInput";
 import { Label } from "components/ui/label";
 import { useAuth } from "contexts/AuthContext";
 import api from "lib/api";
@@ -335,7 +336,7 @@ export default function Profile() {
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="token-expiry">Validade</Label>
-                    <Input
+                    <DateTimeInput
                       id="token-expiry"
                       type="date"
                       value={newTokenExpiry}
