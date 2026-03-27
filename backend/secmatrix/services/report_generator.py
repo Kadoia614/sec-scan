@@ -863,6 +863,7 @@ def _build_finding_data(activity, figure_counter):
         'status_display': STATUS_DISPLAY.get(activity.status, activity.status),
         'status_color': STATUS_COLORS.get(activity.status, '#666'),
         'affected_resources': affected_resources,
+        'tactical_position_name': activity.tactical_position.name if activity.tactical_position else '',
         'description': _md_to_html(activity.description),
         'caveat_description': _md_to_html(activity.caveat_description),
         'recommendation': _md_to_html(activity.recommendation),

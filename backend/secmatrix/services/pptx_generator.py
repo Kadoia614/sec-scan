@@ -737,6 +737,7 @@ def _generate_finding_header_image(finding, ph_width_emu=0):
     rows = [
         ('Severidade', finding.get('risk_display', ''), risk_colors.get(finding.get('risk'), '#666'), 'red'),
         ('Recursos Afetados', finding.get('affected_resources', ''), '#374151', 'red'),
+        ('Posição Tática', finding.get('tactical_position_name', '') or '—', '#374151', 'red'),
         ('Status', finding.get('status_display', ''), finding.get('status_color', '#666'), 'red'),
     ]
     if finding.get('framework_ref_label'):
