@@ -30,6 +30,7 @@ COMPONENT_TYPE_CHOICES = [
     ('detection_chart', 'Gráfico de Detecção'),
     ('detection_comparison', 'Comparativo Ferramentas vs SIEM'),
     ('detection_tool_efficacy', 'Eficácia por Ferramenta de Detecção'),
+    ('detection_position_coverage', 'Cobertura por Posição Tática'),
     ('observations', 'Observações de Melhorias'),
     ('final_considerations', 'Considerações Finais'),
     ('stakeholders', 'Partes Interessadas'),
