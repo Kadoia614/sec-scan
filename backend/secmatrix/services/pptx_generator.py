@@ -110,6 +110,9 @@ COMPONENT_DATA_FIELDS = {
     'detection_tool_efficacy': [
         'tool_efficacy_image', 'title',
     ],
+    'detection_position_coverage': [
+        'position_coverage_image', 'title',
+    ],
     'observations': [
         'observations', 'title',
     ],
@@ -133,7 +136,7 @@ COMPONENT_GENERATION_ORDER = [
     'cover', 'summary', 'scope', 'methodology',
     'stakeholders',
     'execution_stats',
-    'detection_summary', 'detection_times', 'detection_chart', 'detection_comparison', 'detection_tool_efficacy',
+    'detection_summary', 'detection_times', 'detection_chart', 'detection_comparison', 'detection_tool_efficacy', 'detection_position_coverage',
     'severity_chart', 'findings_list',
     'timeline_cover', 'timeline',
     'findings_cover', 'attack_chain', 'finding', 'caveat', 'evidence', 'evidence_text', 'evidence_note', 'recommendation',
@@ -1003,6 +1006,123 @@ def _generate_tool_efficacy_image(tool_heatmap_rows):
     return base64.b64encode(buf.read()).decode('utf-8')
 
 
+def _generate_position_coverage_image(position_heatmap_rows):
+    """Generate the tactical position coverage heatmap table as a PNG image.
+
+    Columns: Posição tática | Crítico | Alto | Médio | Baixo | Info | Total | Score
+    """
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import FancyBboxPatch
+
+    if not position_heatmap_rows:
+        return ''
+
+    risk_cols = [
+        ('critical', 'Crítico', '#9333ea'),
+        ('high', 'Alto', '#ef4444'),
+        ('medium', 'Médio', '#f97316'),
+        ('low', 'Baixo', '#eab308'),
+        ('info', 'Info', '#3b82f6'),
+    ]
+
+    n_rows = len(position_heatmap_rows)
+    row_h = 0.45
+    header_h = 0.5
+    fig_w = 10.0
+    fig_h = header_h + n_rows * row_h + 0.3
+
+    # Column x positions
+    col_pos_x = 0.15
+    col_starts = [2.5, 3.6, 4.7, 5.8, 6.9]
+    col_total_x = 8.0
+    col_score_x = 9.0
+    col_w = 0.9
+
+    fig, ax = plt.subplots(figsize=(fig_w, fig_h))
+    ax.set_xlim(0, fig_w)
+    ax.set_ylim(header_h + n_rows * row_h, 0)
+    ax.axis('off')
+    fig.patch.set_alpha(0)
+    ax.set_facecolor('none')
+
+    # Header
+    ax.fill_between([0, fig_w], 0, header_h, color='#1f2937', zorder=0)
+    ax.text(col_pos_x, header_h / 2, 'Posição tática',
+            fontsize=8, color='white', fontweight='bold', va='center')
+    for i, (_, label, _) in enumerate(risk_cols):
+        ax.text(col_starts[i] + col_w / 2, header_h / 2, label,
+                fontsize=7, color='white', fontweight='bold',
+                va='center', ha='center')
+    ax.text(col_total_x + col_w / 2, header_h / 2, 'Total',
+            fontsize=7, color='white', fontweight='bold',
+            va='center', ha='center')
+    ax.text(col_score_x + 0.4, header_h / 2, 'Score',
+            fontsize=8, color='white', fontweight='bold',
+            va='center', ha='center')
+
+    # Rows
+    for r_idx, row in enumerate(position_heatmap_rows):
+        y = header_h + r_idx * row_h
+        bg = '#f9fafb' if r_idx % 2 == 0 else '#ffffff'
+        ax.fill_between([0, fig_w], y, y + row_h, color=bg, zorder=0)
+        ax.plot([0, fig_w], [y, y], color='#e5e7eb', lw=0.5)
+
+        # Position name
+        ax.text(col_pos_x, y + row_h / 2, row.get('position', ''),
+                fontsize=8, color='#111827', fontweight='bold', va='center')
+
+        by_risk = row.get('by_risk', {})
+        for i, (rk_key, _, rk_color) in enumerate(risk_cols):
+            val = by_risk.get(rk_key, 0)
+            cx = col_starts[i] + col_w / 2
+            cy = y + row_h / 2
+            if val:
+                badge = FancyBboxPatch(
+                    (cx - 0.25, cy - 0.12), 0.5, 0.24,
+                    boxstyle='round,pad=0.04',
+                    facecolor=rk_color, edgecolor='none', zorder=2,
+                )
+                ax.add_patch(badge)
+                ax.text(cx, cy, str(val),
+                        fontsize=7, color='white', fontweight='bold',
+                        ha='center', va='center', zorder=3)
+            else:
+                ax.text(cx, cy, '—',
+                        fontsize=8, color='#d1d5db',
+                        ha='center', va='center')
+
+        # Total
+        total = row.get('total', 0)
+        ax.text(col_total_x + col_w / 2, y + row_h / 2, str(total),
+                fontsize=8, color='#111827', fontweight='bold',
+                ha='center', va='center')
+
+        # Score
+        score = row.get('score', 0)
+        score_color = row.get('score_color', '#666')
+        ax.text(col_score_x + 0.4, y + row_h / 2, f'{score:.1f}',
+                fontsize=9, color=score_color, fontweight='800',
+                ha='center', va='center')
+
+    # Bottom border
+    y_bottom = header_h + n_rows * row_h
+    ax.plot([0, fig_w], [y_bottom, y_bottom], color='#e5e7eb', lw=0.5)
+
+    # Footer note
+    ax.text(0.15, y_bottom + 0.15,
+            'Cenários agrupados por posição tática. Score ponderado de 0 a 5 pela criticidade e status de detecção.',
+            fontsize=6, color='#9ca3af')
+
+    plt.tight_layout(pad=0.1)
+    buf = io.BytesIO()
+    fig.savefig(buf, format='png', dpi=150, bbox_inches='tight', transparent=True)
+    plt.close(fig)
+    buf.seek(0)
+    return base64.b64encode(buf.read()).decode('utf-8')
+
+
 def _generate_comparison_image(comparison_rows, tool_rate, siem_rate, gap_formatted):
     """Generate the Ferramentas vs SIEM comparison table as a PNG image.
 
@@ -1397,7 +1517,7 @@ def _strip_html(text):
 
 def _fill_slide_placeholders(slide, mappings, data):
     """Fill all mapped placeholders in a slide with data."""
-    image_fields = {'chart_image', 'evidence_image', 'timeline_image', 'finding_header_image', 'tool_efficacy_image', 'findings_list_image', 'comparison_image'}
+    image_fields = {'chart_image', 'evidence_image', 'timeline_image', 'finding_header_image', 'tool_efficacy_image', 'position_coverage_image', 'findings_list_image', 'comparison_image'}
 
     for mapping in mappings:
         if not mapping.data_field:
@@ -1953,6 +2073,16 @@ def generate_pptx_report(report):
                     _add_component_slide('detection_tool_efficacy', {
                         'tool_efficacy_image': efficacy_b64,
                         'title': 'Eficácia por ferramenta de detecção',
+                    })
+
+            # Position coverage heatmap
+            pos_rows = det.get('position_heatmap_rows', [])
+            if pos_rows:
+                pos_b64 = _generate_position_coverage_image(pos_rows)
+                if pos_b64:
+                    _add_component_slide('detection_position_coverage', {
+                        'position_coverage_image': pos_b64,
+                        'title': 'Cobertura por posição tática',
                     })
 
         # Severity Chart (after detection consolidated)
