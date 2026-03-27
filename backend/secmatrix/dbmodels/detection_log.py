@@ -114,14 +114,6 @@ class DetectionLog(Base):
         default='',
         help_text='Ferramenta(s) nao listada(s)',
     )
-    tactical_position = models.ForeignKey(
-        'secmatrix.TacticalPosition',
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name='detection_logs',
-        help_text='Posição tática onde a detecção/resposta foi executada',
-    )
     observations = models.TextField(blank=True, default='')
 
     # Blue Team timestamps

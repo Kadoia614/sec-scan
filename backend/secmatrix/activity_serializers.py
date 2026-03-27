@@ -4,7 +4,7 @@ import mimetypes
 from django.core.files.storage import default_storage
 from rest_framework import serializers
 
-from secmatrix.models import Activity, ActivityEvidence, OwaspTestGuide, DetectionLog, ResponseLog
+from secmatrix.models import Activity, ActivityEvidence, OwaspTestGuide, DetectionLog, ResponseLog, TacticalPosition
 
 
 class ActivityEvidenceSerializer(serializers.ModelSerializer):
@@ -60,6 +60,7 @@ class ActivityListSerializer(serializers.ModelSerializer):
     owasp_item_name = serializers.SerializerMethodField()
     owasp_item_owasp_id = serializers.CharField(source='owasp_item.owasp_id', read_only=True, default=None)
     owasp_test_guides = OwaspTestGuideMinimalSerializer(many=True, read_only=True)
+    tactical_position_name = serializers.CharField(source='tactical_position.name', read_only=True, default=None)
     evidence_count = serializers.SerializerMethodField()
     detection_status = serializers.SerializerMethodField()
     response_status = serializers.SerializerMethodField()
@@ -69,6 +70,7 @@ class ActivityListSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'name', 'description', 'start_datetime', 'end_datetime',
             'status', 'status_display', 'risk', 'risk_display',
+            'tactical_position', 'tactical_position_name',
             'origin', 'destination',
             'technique', 'technique_name', 'technique_mitre_id',
             'owasp_item', 'owasp_item_name', 'owasp_item_owasp_id',
@@ -123,6 +125,7 @@ class ActivityDetailSerializer(serializers.ModelSerializer):
     technique_name = serializers.SerializerMethodField()
     owasp_item_name = serializers.SerializerMethodField()
     owasp_test_guides = OwaspTestGuideMinimalSerializer(many=True, read_only=True)
+    tactical_position_name = serializers.CharField(source='tactical_position.name', read_only=True, default=None)
     depends_on_activities = ActivityDependencySerializer(many=True, read_only=True)
     evidences = serializers.SerializerMethodField()
 
@@ -133,6 +136,7 @@ class ActivityDetailSerializer(serializers.ModelSerializer):
             'owasp_item', 'owasp_item_name', 'owasp_test_guides',
             'name', 'description', 'start_datetime', 'end_datetime',
             'status', 'status_display', 'risk', 'risk_display',
+            'tactical_position', 'tactical_position_name',
             'caveat_description', 'recommendation',
             'origin', 'destination', 'depends_on_activities',
             'evidences',
@@ -170,6 +174,7 @@ class ActivityCreateUpdateSerializer(serializers.ModelSerializer):
         fields = [
             'name', 'description', 'start_datetime', 'end_datetime',
             'status', 'risk', 'caveat_description', 'recommendation',
+            'tactical_position',
             'origin', 'destination', 'technique', 'owasp_item',
             'owasp_test_guide_ids', 'depends_on_ids',
         ]

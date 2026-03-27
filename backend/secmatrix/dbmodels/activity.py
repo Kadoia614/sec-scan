@@ -57,6 +57,14 @@ class Activity(Base):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='running')
     risk = models.CharField(max_length=20, choices=RISK_CHOICES, null=True, blank=True)
     caveat_description = models.TextField(blank=True, default='')
+    tactical_position = models.ForeignKey(
+        'secmatrix.TacticalPosition',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='activities',
+        help_text='Posição tática de execução do cenário',
+    )
     origin = models.JSONField(default=list, blank=True)
     destination = models.JSONField(default=list, blank=True)
     recommendation = models.TextField(blank=True, default='')
