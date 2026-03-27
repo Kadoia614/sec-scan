@@ -52,6 +52,7 @@ from secmatrix.views.retest import (
 )
 from secmatrix.views.detection import (
     DetectionToolListView,
+    TacticalPositionListCreateView,
     DetectionLogListCreateView, DetectionLogDetailView,
     DetectionRefuteView, RefutedDetectionView, RefutedEvidenceDownloadView,
     ResponseLogListCreateView, ResponseLogDetailView,
@@ -178,6 +179,9 @@ urlpatterns = [
 
     # Detection Tools (global settings)
     path('api/detection-tools/', DetectionToolListView.as_view(), name='detection-tool-list'),
+
+    # Tactical Positions (global settings)
+    path('api/tactical-positions/', TacticalPositionListCreateView.as_view(), name='tactical-position-list'),
 
     # Detection & Response (Blue/Purple Team)
     path('api/pentests/<uuid:pk>/detections/', DetectionLogListCreateView.as_view(), name='detection-list'),

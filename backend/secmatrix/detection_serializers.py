@@ -4,12 +4,19 @@ import mimetypes
 from django.core.files.storage import default_storage
 from rest_framework import serializers
 
-from secmatrix.models import DetectionLog, DetectionTool, ResponseLog, DetectionEvidence
+from secmatrix.models import DetectionLog, DetectionTool, ResponseLog, DetectionEvidence, TacticalPosition
 
 
 class DetectionToolSerializer(serializers.ModelSerializer):
     class Meta:
         model = DetectionTool
+        fields = ['id', 'name', 'order']
+        read_only_fields = ['id']
+
+
+class TacticalPositionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TacticalPosition
         fields = ['id', 'name', 'order']
         read_only_fields = ['id']
 
@@ -122,6 +129,7 @@ class DetectionLogListSerializer(serializers.ModelSerializer):
     detected_by_name = serializers.SerializerMethodField()
     detected_by_email = serializers.EmailField(source='detected_by.email', read_only=True)
     activity_name = serializers.CharField(source='activity.name', read_only=True, default=None)
+    tactical_position_name = serializers.CharField(source='tactical_position.name', read_only=True, default=None)
     evidence_count = serializers.SerializerMethodField()
     response_count = serializers.SerializerMethodField()
     earliest_response_started_at = serializers.SerializerMethodField()
@@ -140,6 +148,7 @@ class DetectionLogListSerializer(serializers.ModelSerializer):
             'status', 'status_display',
             'status_tool', 'status_tool_display',
             'status_siem', 'status_siem_display',
+            'tactical_position', 'tactical_position_name',
             'tools', 'tool_other',
             'tool_detected_at', 'tool_contained_at',
             'siem_detected_at', 'siem_contained_at',
@@ -181,6 +190,7 @@ class DetectionLogDetailSerializer(serializers.ModelSerializer):
     detected_by_name = serializers.SerializerMethodField()
     detected_by_email = serializers.EmailField(source='detected_by.email', read_only=True)
     activity_name = serializers.CharField(source='activity.name', read_only=True, default=None)
+    tactical_position_name = serializers.CharField(source='tactical_position.name', read_only=True, default=None)
     refuted_by_name = serializers.SerializerMethodField()
     refuted_by_email = serializers.EmailField(source='refuted_by.email', read_only=True, default=None)
     evidences = serializers.SerializerMethodField()
@@ -198,6 +208,7 @@ class DetectionLogDetailSerializer(serializers.ModelSerializer):
             'status', 'status_display',
             'status_tool', 'status_tool_display',
             'status_siem', 'status_siem_display',
+            'tactical_position', 'tactical_position_name',
             'tools', 'tool_other',
             'tool_detected_at', 'tool_contained_at',
             'siem_detected_at', 'siem_contained_at',
@@ -239,6 +250,7 @@ class DetectionLogCreateUpdateSerializer(serializers.ModelSerializer):
             'activity', 'detected_at', 'detection_method', 'detection_source',
             'alert_triggered_at', 'is_true_positive', 'confidence',
             'status', 'status_tool', 'status_siem',
+            'tactical_position',
             'tool_ids', 'tool_other',
             'tool_detected_at', 'tool_contained_at',
             'siem_detected_at', 'siem_contained_at',

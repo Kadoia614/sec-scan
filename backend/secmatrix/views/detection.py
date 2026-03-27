@@ -16,6 +16,7 @@ from secmatrix.decorators import require_scope
 from secmatrix.models import (
     Pentest, PentestMember, Activity,
     DetectionLog, DetectionTool, ResponseLog, DetectionEvidence,
+    TacticalPosition,
 )
 from secmatrix.detection_serializers import (
     DetectionLogListSerializer,
@@ -23,6 +24,7 @@ from secmatrix.detection_serializers import (
     DetectionLogCreateUpdateSerializer,
     DetectionRefuteSerializer,
     DetectionToolSerializer,
+    TacticalPositionSerializer,
     ResponseLogListSerializer,
     ResponseLogDetailSerializer,
     ResponseLogCreateUpdateSerializer,
@@ -45,6 +47,37 @@ class DetectionToolListView(APIView):
         tools = DetectionTool.objects.filter(enabled=True)
         serializer = DetectionToolSerializer(tools, many=True)
         return Response(serializer.data)
+
+
+class TacticalPositionListCreateView(APIView):
+    """List all enabled tactical positions or create a new one on the fly."""
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary='Listar posições táticas habilitadas',
+        responses={
+            200: TacticalPositionSerializer(many=True),
+        },
+    )
+    @require_scope(required_scope='auth')
+    def get(self, request):
+        positions = TacticalPosition.objects.filter(enabled=True)
+        serializer = TacticalPositionSerializer(positions, many=True)
+        return Response(serializer.data)
+
+    @extend_schema(
+        summary='Criar nova posição tática',
+        request=TacticalPositionSerializer,
+        responses={
+            201: TacticalPositionSerializer,
+        },
+    )
+    @require_scope(required_scope='auth')
+    def post(self, request):
+        serializer = TacticalPositionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
 class DetectionBaseView(APIView):

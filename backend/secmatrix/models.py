@@ -33,6 +33,7 @@ from secmatrix.dbmodels.report import Report
 from secmatrix.dbmodels.retest import Retest, RetestActivity
 from secmatrix.dbmodels.retest_evidence import RetestEvidence
 from secmatrix.dbmodels.pentest_history import PentestHistory
+from secmatrix.dbmodels.tactical_position import TacticalPosition
 from secmatrix.dbmodels.detection_tool import DetectionTool
 from secmatrix.dbmodels.detection_log import DetectionLog
 from secmatrix.dbmodels.response_log import ResponseLog
