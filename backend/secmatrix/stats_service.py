@@ -176,6 +176,63 @@ def compute_pentest_stats(pentest):
         'rows': tool_heatmap_rows,
     })
 
+    # ── Tactical Position × Severity heatmap ──
+    from secmatrix.models import TacticalPosition
+    position_data = {}  # position_name -> {risk -> count}
+    position_detection = {}  # position_name -> {status -> count}
+    position_scores_data = {}  # position_name -> [(status_weight, risk_weight), ...]
+
+    position_names = dict(
+        TacticalPosition.objects.filter(
+            id__in=[a.tactical_position_id for a in activities if a.tactical_position_id],
+            enabled=True,
+        ).values_list('id', 'name')
+    )
+
+    for act in activities:
+        if not act.tactical_position_id:
+            continue
+        pos_name = position_names.get(act.tactical_position_id)
+        if not pos_name:
+            continue
+        act_risk = act.risk or 'info'
+        if pos_name not in position_data:
+            position_data[pos_name] = {}
+            position_detection[pos_name] = {}
+            position_scores_data[pos_name] = []
+        position_data[pos_name][act_risk] = position_data[pos_name].get(act_risk, 0) + 1
+
+        # Get best detection status for this activity (tool channel)
+        det = all_detections.filter(activity=act).first()
+        if det:
+            st = det.status_tool
+            sw = status_weights.get(st, 0)
+            rw = risk_weights.get(act_risk, 1)
+            position_detection[pos_name][st] = position_detection[pos_name].get(st, 0) + 1
+            position_scores_data[pos_name].append((sw, rw))
+        else:
+            rw = risk_weights.get(act_risk, 1)
+            position_scores_data[pos_name].append((0, rw))
+
+    position_heatmap_rows = []
+    for pos_name in position_data.keys():
+        sc = _calc_score(position_scores_data[pos_name])
+        total_acts = sum(position_data[pos_name].values())
+        position_heatmap_rows.append({
+            'position': pos_name,
+            'by_risk': position_data[pos_name],
+            'by_status': position_detection.get(pos_name, {}),
+            'total': total_acts,
+            'score': sc,
+            'score_color': _score_color(sc),
+        })
+
+    position_heatmap_rows.sort(key=lambda r: (-r['score'], r['position']))
+
+    _upsert(pentest, 'position_heatmap', {
+        'rows': position_heatmap_rows,
+    })
+
     # MTTD per channel (tool vs SIEM) — only true positives
     mttd_tool = _compute_channel_mttd(tp_detections, finished_activities, 'tool_detected_at')
     mttd_siem = _compute_channel_mttd(tp_detections, finished_activities, 'siem_detected_at')
