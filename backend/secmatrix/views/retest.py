@@ -369,15 +369,10 @@ class RetestEvidenceListCreateView(RetestBaseView):
 class RetestEvidenceDetailView(RetestBaseView):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
-    @extend_schema(
-        summary='Excluir evidência do reteste (soft delete)',
-        responses={204: None},
-    )
-    @require_scope(required_scope='auth')
-    def delete(self, request, pk, retest_pk, retest_activity_pk, evidence_pk):
+    def _get_evidence(self, request, pk, retest_pk, retest_activity_pk, evidence_pk):
         pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk, write=True)
         if error:
-            return error
+            return None, error
 
         try:
             evidence = RetestEvidence.objects.get(
@@ -386,10 +381,85 @@ class RetestEvidenceDetailView(RetestBaseView):
                 enabled=True,
             )
         except RetestEvidence.DoesNotExist:
-            return Response(
-                {'detail': 'Evidencia nao encontrada.'},
+            return None, Response(
+                {'detail': 'Evidência não encontrada.'},
                 status=status.HTTP_404_NOT_FOUND,
             )
+
+        return evidence, None
+
+    @extend_schema(
+        summary='Atualizar evidência do reteste (nome e/ou tipo)',
+        request=inline_serializer(
+            name='RetestEvidencePatchRequest',
+            fields={
+                'name': serializers.CharField(
+                    required=False,
+                    help_text='Nome da evidência',
+                ),
+                'file_type': serializers.ChoiceField(
+                    choices=['image', 'text', 'source_code', 'note', 'other'],
+                    required=False,
+                    help_text='Tipo do arquivo',
+                ),
+            },
+        ),
+        responses={200: RetestEvidenceSerializer},
+    )
+    @require_scope(required_scope='auth')
+    def patch(self, request, pk, retest_pk, retest_activity_pk, evidence_pk):
+        evidence, error = self._get_evidence(request, pk, retest_pk, retest_activity_pk, evidence_pk)
+        if error:
+            return error
+
+        update_fields = []
+        name = request.data.get('name')
+        if name is not None:
+            evidence.name = name.strip()
+            update_fields.append('name')
+
+        file_type = request.data.get('file_type')
+        if file_type is not None and file_type in dict(RetestEvidence.TYPE_CHOICES):
+            old_type = evidence.file_type
+            evidence.file_type = file_type
+            update_fields.append('file_type')
+
+            # Regenerate thumbnail when changing to/from text types
+            text_types = {'text', 'source_code', 'note'}
+            if file_type in text_types:
+                try:
+                    from secmatrix.views.activity import _generate_text_thumbnail
+                    evidence.file.open('rb')
+                    file_content = evidence.file.read()
+                    evidence.file.close()
+                    file_path = evidence.file.name
+                    evidence.thumbnail = _generate_text_thumbnail(
+                        file_content, file_path, file_type
+                    )
+                    if 'thumbnail' not in update_fields:
+                        update_fields.append('thumbnail')
+                except Exception:
+                    pass
+            elif old_type in text_types and file_type not in text_types:
+                evidence.thumbnail = ''
+                if 'thumbnail' not in update_fields:
+                    update_fields.append('thumbnail')
+
+        if update_fields:
+            evidence.save(update_fields=update_fields)
+
+        serializer = RetestEvidenceSerializer(evidence, context={'request': request})
+        return Response(serializer.data)
+
+    @extend_schema(
+        summary='Excluir evidência do reteste (soft delete)',
+        responses={204: None},
+    )
+    @require_scope(required_scope='auth')
+    def delete(self, request, pk, retest_pk, retest_activity_pk, evidence_pk):
+        evidence, error = self._get_evidence(request, pk, retest_pk, retest_activity_pk, evidence_pk)
+        if error:
+            return error
 
         evidence.enabled = False
         evidence.save()
