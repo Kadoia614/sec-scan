@@ -369,8 +369,8 @@ class RetestEvidenceListCreateView(RetestBaseView):
 class RetestEvidenceDetailView(RetestBaseView):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
-    def _get_evidence(self, request, pk, retest_pk, retest_activity_pk, evidence_pk):
-        pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk, write=True)
+    def _get_evidence(self, request, pk, retest_pk, retest_activity_pk, evidence_pk, write=False):
+        pentest, ra, error = self.get_retest_activity(request, pk, retest_pk, retest_activity_pk, write=write)
         if error:
             return None, error
 
@@ -387,6 +387,40 @@ class RetestEvidenceDetailView(RetestBaseView):
             )
 
         return evidence, None
+
+    @extend_schema(
+        summary='Baixar arquivo de evidência do reteste',
+        responses={
+            200: {
+                'type': 'string',
+                'format': 'binary',
+                'description': 'Arquivo da evidência',
+            },
+        },
+    )
+    @require_scope(required_scope='auth')
+    def get(self, request, pk, retest_pk, retest_activity_pk, evidence_pk):
+        import mimetypes as mt
+        from django.http import StreamingHttpResponse
+
+        evidence, error = self._get_evidence(request, pk, retest_pk, retest_activity_pk, evidence_pk, write=False)
+        if error:
+            return error
+
+        if not evidence.file or not default_storage.exists(evidence.file.name):
+            return Response(
+                {'detail': 'Arquivo não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        file_handle = default_storage.open(evidence.file.name, 'rb')
+        mime, _ = mt.guess_type(evidence.file_name)
+        if not mime:
+            mime = 'application/octet-stream'
+
+        response = StreamingHttpResponse(file_handle, content_type=mime)
+        response['Content-Disposition'] = f'inline; filename="{evidence.file_name}"'
+        return response
 
     @extend_schema(
         summary='Atualizar evidência do reteste (nome e/ou tipo)',
@@ -408,7 +442,7 @@ class RetestEvidenceDetailView(RetestBaseView):
     )
     @require_scope(required_scope='auth')
     def patch(self, request, pk, retest_pk, retest_activity_pk, evidence_pk):
-        evidence, error = self._get_evidence(request, pk, retest_pk, retest_activity_pk, evidence_pk)
+        evidence, error = self._get_evidence(request, pk, retest_pk, retest_activity_pk, evidence_pk, write=True)
         if error:
             return error
 
@@ -457,7 +491,7 @@ class RetestEvidenceDetailView(RetestBaseView):
     )
     @require_scope(required_scope='auth')
     def delete(self, request, pk, retest_pk, retest_activity_pk, evidence_pk):
-        evidence, error = self._get_evidence(request, pk, retest_pk, retest_activity_pk, evidence_pk)
+        evidence, error = self._get_evidence(request, pk, retest_pk, retest_activity_pk, evidence_pk, write=True)
         if error:
             return error
 
