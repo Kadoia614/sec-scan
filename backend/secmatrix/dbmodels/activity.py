@@ -68,6 +68,7 @@ class Activity(Base):
     origin = models.JSONField(default=list, blank=True)
     destination = models.JSONField(default=list, blank=True)
     recommendation = models.TextField(blank=True, default='')
+    display_order = models.IntegerField(default=999999, help_text='Ordem de exibição nos relatórios')
     depends_on_activities = models.ManyToManyField(
         'self',
         symmetrical=False,
@@ -78,7 +79,7 @@ class Activity(Base):
     class Meta:
         verbose_name = 'Activity'
         verbose_name_plural = 'Activities'
-        ordering = ['-created']
+        ordering = ['display_order', '-created']
 
     def __str__(self):
         return f'{self.name} ({self.pentest})'

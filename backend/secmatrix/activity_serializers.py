@@ -75,8 +75,8 @@ class ActivityListSerializer(serializers.ModelSerializer):
             'technique', 'technique_name', 'technique_mitre_id',
             'owasp_item', 'owasp_item_name', 'owasp_item_owasp_id',
             'owasp_test_guides',
-            'depends_on_activities', 'recommendation', 'evidence_count',
-            'detection_status', 'response_status',
+            'depends_on_activities', 'recommendation', 'display_order',
+            'evidence_count', 'detection_status', 'response_status',
             'created', 'updated',
         ]
         read_only_fields = ['id', 'created', 'updated']
@@ -137,7 +137,7 @@ class ActivityDetailSerializer(serializers.ModelSerializer):
             'name', 'description', 'start_datetime', 'end_datetime',
             'status', 'status_display', 'risk', 'risk_display',
             'tactical_position', 'tactical_position_name',
-            'caveat_description', 'recommendation',
+            'caveat_description', 'recommendation', 'display_order',
             'origin', 'destination', 'depends_on_activities',
             'evidences',
             'created', 'updated',
@@ -174,7 +174,7 @@ class ActivityCreateUpdateSerializer(serializers.ModelSerializer):
         fields = [
             'name', 'description', 'start_datetime', 'end_datetime',
             'status', 'risk', 'caveat_description', 'recommendation',
-            'tactical_position',
+            'tactical_position', 'display_order',
             'origin', 'destination', 'technique', 'owasp_item',
             'owasp_test_guide_ids', 'depends_on_ids',
         ]

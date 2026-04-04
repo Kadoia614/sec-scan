@@ -184,7 +184,9 @@ class ActivityListCreateView(ActivityBaseView):
 
         activities = Activity.objects.filter(
             pentest=pentest, enabled=True
-        ).select_related('technique', 'owasp_item')
+        ).select_related('technique', 'owasp_item').order_by(
+            db_models.F('start_datetime').asc(nulls_last=True), 'display_order', 'created',
+        )
 
         technique_id = request.query_params.get('technique')
         if technique_id:
@@ -858,6 +860,42 @@ class ActivityShareDeleteView(ActivityBaseView):
 
         share.enabled = False
         share.save()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ActivityReorderView(ActivityBaseView):
+
+    @extend_schema(
+        summary='Reordenar cenários de um pentest',
+        request=inline_serializer(
+            name='ActivityReorderRequest',
+            fields={
+                'order': serializers.ListField(
+                    child=serializers.UUIDField(),
+                    help_text='Lista ordenada de IDs dos cenários',
+                ),
+            },
+        ),
+        responses={204: None},
+    )
+    @require_scope(required_scope='auth')
+    def post(self, request, pk):
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return error
+
+        order_list = request.data.get('order', [])
+        if not isinstance(order_list, list):
+            return Response(
+                {'detail': 'Campo order deve ser uma lista de IDs.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        for idx, activity_id in enumerate(order_list, start=1):
+            Activity.objects.filter(
+                pk=activity_id, pentest=pentest, enabled=True
+            ).update(display_order=idx)
+
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

@@ -52,7 +52,7 @@ def collect_report_data(report):
     ).select_related('technique', 'owasp_item', 'owasp_item__framework', 'tactical_position').prefetch_related(
         'evidences', 'depends_on_activities',
     ).order_by(
-        models.F('start_datetime').asc(nulls_last=True), 'created',
+        models.F('start_datetime').asc(nulls_last=True), 'display_order', 'created',
     )
 
     # Get pentest frameworks ordered by priority

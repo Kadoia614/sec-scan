@@ -35,7 +35,7 @@ from secmatrix.views.pentest_type import (
 )
 from secmatrix.views.activity import (
     ActivityListCreateView, ActivityDetailView,
-    ActivityCloneView,
+    ActivityCloneView, ActivityReorderView,
     ActivityEvidenceListCreateView, ActivityEvidenceDetailView,
     ActivityEvidenceReorderView,
     ActivityShareListCreateView, ActivityShareDeleteView,
@@ -150,6 +150,7 @@ urlpatterns = [
 
     # Activities
     path('api/pentests/<uuid:pk>/activities/', ActivityListCreateView.as_view(), name='activity-list'),
+    path('api/pentests/<uuid:pk>/activities/reorder/', ActivityReorderView.as_view(), name='activity-reorder'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/', ActivityDetailView.as_view(), name='activity-detail'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/clone/', ActivityCloneView.as_view(), name='activity-clone'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/', ActivityEvidenceListCreateView.as_view(), name='activity-evidence-list'),
@@ -180,8 +181,8 @@ urlpatterns = [
     # Detection Tools (global settings)
     path('api/detection-tools/', DetectionToolListView.as_view(), name='detection-tool-list'),
 
-    # Tactical Positions (global settings)
-    path('api/tactical-positions/', TacticalPositionListCreateView.as_view(), name='tactical-position-list'),
+    # Tactical Positions (per pentest)
+    path('api/pentests/<uuid:pk>/tactical-positions/', TacticalPositionListCreateView.as_view(), name='tactical-position-list'),
 
     # Detection & Response (Blue/Purple Team)
     path('api/pentests/<uuid:pk>/detections/', DetectionLogListCreateView.as_view(), name='detection-list'),

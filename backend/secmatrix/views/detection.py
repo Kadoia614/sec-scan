@@ -50,33 +50,57 @@ class DetectionToolListView(APIView):
 
 
 class TacticalPositionListCreateView(APIView):
-    """List all enabled tactical positions or create a new one on the fly."""
+    """List or create tactical positions scoped to a pentest."""
     permission_classes = [IsAuthenticated]
 
+    def _get_pentest(self, pk, user):
+        try:
+            pentest = Pentest.objects.get(pk=pk, enabled=True)
+        except Pentest.DoesNotExist:
+            return None, Response(
+                {'detail': 'Pentest não encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if not user.is_admin:
+            if not PentestMember.objects.filter(pentest=pentest, user=user, enabled=True).exists():
+                return None, Response(
+                    {'detail': 'Acesso negado.'},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+        return pentest, None
+
     @extend_schema(
-        summary='Listar posições táticas habilitadas',
+        summary='Listar posições táticas do pentest',
         responses={
             200: TacticalPositionSerializer(many=True),
         },
     )
     @require_scope(required_scope='auth')
-    def get(self, request):
-        positions = TacticalPosition.objects.filter(enabled=True)
+    def get(self, request, pk):
+        pentest, error = self._get_pentest(pk, request.user)
+        if error:
+            return error
+
+        positions = TacticalPosition.objects.filter(pentest=pentest, enabled=True)
         serializer = TacticalPositionSerializer(positions, many=True)
         return Response(serializer.data)
 
     @extend_schema(
-        summary='Criar nova posição tática',
+        summary='Criar nova posição tática no pentest',
         request=TacticalPositionSerializer,
         responses={
             201: TacticalPositionSerializer,
         },
     )
     @require_scope(required_scope='auth')
-    def post(self, request):
+    def post(self, request, pk):
+        pentest, error = self._get_pentest(pk, request.user)
+        if error:
+            return error
+
         serializer = TacticalPositionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        serializer.save(pentest=pentest)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
