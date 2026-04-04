@@ -447,7 +447,7 @@ class ActivityEvidenceListCreateView(ActivityBaseView):
             fields={
                 'file': serializers.FileField(help_text='Arquivo da evidência'),
                 'file_type': serializers.ChoiceField(
-                    choices=['image', 'text', 'source_code', 'note', 'other'],
+                    choices=['image', 'text', 'source_code', 'note', 'body_text', 'other'],
                     required=False,
                     help_text='Tipo do arquivo (auto-detectado para imagens)',
                 ),
@@ -588,7 +588,7 @@ class ActivityEvidenceDetailView(ActivityBaseView):
                 'name': serializers.CharField(required=False, help_text='Nome da evidência'),
                 'order': serializers.IntegerField(required=False, help_text='Ordem de exibição'),
                 'file_type': serializers.ChoiceField(
-                    choices=['image', 'text', 'source_code', 'note', 'other'],
+                    choices=['image', 'text', 'source_code', 'note', 'body_text', 'other'],
                     required=False,
                     help_text='Tipo do arquivo',
                 ),

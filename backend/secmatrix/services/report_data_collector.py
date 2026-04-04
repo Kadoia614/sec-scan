@@ -105,7 +105,7 @@ def collect_report_data(report):
 
                 retest_evs = []
                 for rev in ra.evidences.filter(
-                    enabled=True, file_type__in=['image', 'source_code', 'text', 'note'],
+                    enabled=True, file_type__in=['image', 'source_code', 'text', 'note', 'body_text'],
                 ).order_by('order', 'created'):
                     figure_counter += 1
                     retest_evs.append(_get_evidence_data(rev, figure_counter))
@@ -178,7 +178,7 @@ def collect_report_data(report):
                 det_evs = []
                 for ev in DetectionEvidence.objects.filter(
                     detection=d, enabled=True,
-                    file_type__in=['image', 'source_code', 'text', 'note'],
+                    file_type__in=['image', 'source_code', 'text', 'note', 'body_text'],
                 ).order_by('order', 'created'):
                     figure_counter += 1
                     det_evs.append(_get_evidence_data(ev, figure_counter))

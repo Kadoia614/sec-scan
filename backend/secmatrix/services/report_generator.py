@@ -770,6 +770,7 @@ def _get_evidence_data(evidence, figure_counter):
     is_image = evidence.file_type == 'image'
     is_text = evidence.file_type in ('source_code', 'text')
     is_note = evidence.file_type == 'note'
+    is_body_text = evidence.file_type == 'body_text'
 
     result = {
         'name': evidence.name,
@@ -779,6 +780,7 @@ def _get_evidence_data(evidence, figure_counter):
         'is_image': is_image,
         'is_text': is_text,
         'is_note': is_note,
+        'is_body_text': is_body_text,
         'extension': ext if ext != 'jpg' else 'jpeg',
         'base64': '',
         'text_content': '',
@@ -795,6 +797,9 @@ def _get_evidence_data(evidence, figure_counter):
 
         if is_image:
             result['base64'] = base64.b64encode(data).decode('utf-8')
+        elif is_body_text:
+            raw = data.decode('utf-8', errors='replace')
+            result['text_content'] = _md_to_html(raw)
         elif is_text or is_note:
             raw = data.decode('utf-8', errors='replace')
             result['text_content'] = _md_to_html(raw) if is_note else raw
@@ -822,10 +827,10 @@ def _build_finding_data(activity, figure_counter):
         )
     affected_resources = ', '.join(resources) if resources else '-'
 
-    # Load evidences (only image, source_code, text)
+    # Load evidences (only image, source_code, text, note, body_text)
     evidences_data = []
     for ev in activity.evidences.filter(
-        enabled=True, file_type__in=['image', 'source_code', 'text', 'note'],
+        enabled=True, file_type__in=['image', 'source_code', 'text', 'note', 'body_text'],
     ).order_by('order', 'created'):
         figure_counter += 1
         evidences_data.append(_get_evidence_data(ev, figure_counter))

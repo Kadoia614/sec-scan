@@ -2207,7 +2207,9 @@ def generate_pptx_report(report):
                     'finding_status': finding.get('status_display', ''),
                 }
                 ft = ev.get('file_type', '')
-                if ft == 'image':
+                if ft == 'body_text':
+                    continue  # body_text evidences are not shown in PPTX
+                elif ft == 'image':
                     ev_base['evidence_image'] = ev.get('base64', '')
                     _add_component_slide('evidence', ev_base)
                 elif ft in ('source_code', 'text'):

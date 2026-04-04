@@ -8,6 +8,8 @@ class RetestEvidence(Base):
         ('image', 'Imagem'),
         ('source_code', 'Codigo fonte'),
         ('text', 'Arquivo texto'),
+        ('note', 'Nota'),
+        ('body_text', 'Body text'),
         ('other', 'Outro'),
     ]
 
