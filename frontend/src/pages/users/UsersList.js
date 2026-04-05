@@ -123,6 +123,7 @@ export default function UsersList() {
               </p>
             </div>
           ) : (
+            <>
             {/* Mobile card layout */}
             <div className="md:hidden divide-y divide-border">
               {users.map((u) => {
@@ -275,6 +276,7 @@ export default function UsersList() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </CardContent>
       </Card>

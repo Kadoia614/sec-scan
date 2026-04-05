@@ -108,6 +108,7 @@ export default function Companies() {
               </p>
             </div>
           ) : (
+            <>
             {/* Mobile card layout */}
             <div className="md:hidden divide-y divide-border">
               {companies.map((company) => (
@@ -206,6 +207,7 @@ export default function Companies() {
                 </tbody>
               </table>
             </div>
+            </>
           )}
         </CardContent>
       </Card>

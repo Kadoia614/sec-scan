@@ -409,6 +409,7 @@ export default function Profile() {
                   <p className="text-sm text-muted-foreground">Nenhum token cadastrado.</p>
                 </div>
               ) : (
+                <>
                 {/* Mobile card layout */}
                 <div className="md:hidden divide-y divide-border">
                   {tokens.map((t) => {
@@ -536,6 +537,7 @@ export default function Profile() {
                     </tbody>
                   </table>
                 </div>
+                </>
               )}
             </CardContent>
           </Card>
