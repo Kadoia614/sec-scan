@@ -133,7 +133,7 @@ function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <div className="flex justify-center gap-3" onPaste={handlePaste}>
+            <div className="flex justify-center gap-2 sm:gap-3" onPaste={handlePaste}>
               {[0, 1, 2, 3, 4, 5].map((index) => (
                 <input
                   key={index}
@@ -144,7 +144,7 @@ function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
                   value={code[index]}
                   onChange={(e) => handleChange(index, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(index, e)}
-                  className={`w-12 h-14 text-center text-xl font-semibold text-gray-900 rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
+                  className={`w-10 h-12 sm:w-12 sm:h-14 text-center text-lg sm:text-xl font-semibold text-gray-900 rounded-lg border transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 ${
                     error
                       ? "border-red-400 bg-red-50"
                       : code[index]

@@ -280,7 +280,7 @@ export default function PptxTemplateDetail() {
           <ArrowLeft className="h-4 w-4" />
         </button>
         <div className="flex-1">
-          <h1 className="text-2xl font-bold tracking-tight mb-1">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight mb-1">
             {template.name}
           </h1>
           <p className="text-sm text-muted-foreground">

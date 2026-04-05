@@ -22,6 +22,8 @@ import {
   LogOut,
   List,
   User,
+  Menu,
+  X,
 } from "lucide-react";
 import { useAuth } from "contexts/AuthContext";
 import { SidebarProvider } from "contexts/SidebarContext";
@@ -126,6 +128,8 @@ export default function AppLayout({ darkMode, setDarkMode }) {
   const [hoveredMenu, setHoveredMenu] = useState(null);
   const [flyoutPosition, setFlyoutPosition] = useState({ top: 0 });
   const [isSmallScreen, setIsSmallScreen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [pentestHistory, setPentestHistory] = useState([]);
   const hoverTimeoutRef = useRef(null);
   const location = useLocation();
@@ -162,11 +166,19 @@ export default function AppLayout({ darkMode, setDarkMode }) {
   }, [activeMenuId, sidebarCollapsed]);
 
   useEffect(() => {
-    const checkScreenSize = () => setIsSmallScreen(window.innerWidth < 1024);
+    const checkScreenSize = () => {
+      setIsSmallScreen(window.innerWidth < 1024);
+      setIsMobile(window.innerWidth < 768);
+    };
     checkScreenSize();
     window.addEventListener("resize", checkScreenSize);
     return () => window.removeEventListener("resize", checkScreenSize);
   }, []);
+
+  // Close mobile menu on route change
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     localStorage.setItem("sidebarCollapsed", sidebarCollapsed);
@@ -176,7 +188,8 @@ export default function AppLayout({ darkMode, setDarkMode }) {
     if (!sidebarCollapsed) setHoveredMenu(null);
   }, [sidebarCollapsed]);
 
-  const effectiveCollapsed = isSmallScreen || sidebarCollapsed;
+  // On mobile, sidebar is a drawer so never collapsed; on small desktop, force collapsed
+  const effectiveCollapsed = isMobile ? false : (isSmallScreen || sidebarCollapsed);
 
   const toggleMenu = (menuId) => {
     if (!effectiveCollapsed) {
@@ -493,67 +506,118 @@ export default function AppLayout({ darkMode, setDarkMode }) {
     <div className="flex flex-col h-screen overflow-hidden bg-background">
       {/* Top Header — always dark */}
       <header className="flex items-center justify-between bg-[#1f1f1f] border-b border-[#333] z-50">
-        <div className={cn(
-          "flex items-center justify-center px-4 py-3 border-r border-[#333] transition-all duration-300",
-          isPentestContext ? "w-72" : effectiveCollapsed ? "w-16" : "w-52"
-        )}>
-          <img
-            src="/assets/stratasec_light.png"
-            alt="StrataSec"
-            className="h-7 w-auto drop-shadow-[0_0_10px_rgba(255,255,255,0.4)]"
-          />
+        {/* Mobile hamburger + logo */}
+        <div className="flex items-center">
+          {isMobile && (
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="p-3 text-[#999] hover:text-[#f2f2f2] transition-colors"
+              aria-label="Menu"
+            >
+              {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+            </button>
+          )}
+          <div className={cn(
+            "flex items-center justify-center px-4 py-3 transition-all duration-300",
+            !isMobile && "border-r border-[#333]",
+            isMobile ? "w-auto" : isPentestContext ? "w-72" : effectiveCollapsed ? "w-16" : "w-52"
+          )}>
+            <img
+              src="/assets/stratasec_light.png"
+              alt="StrataSec"
+              className="h-7 w-auto drop-shadow-[0_0_10px_rgba(255,255,255,0.4)]"
+            />
+          </div>
         </div>
 
-        <div className="flex items-center gap-4 flex-1 justify-end px-6 py-3">
+        <div className="flex items-center gap-2 sm:gap-4 flex-1 justify-end px-3 sm:px-6 py-3">
           {isPentestContext ? (
             <button
               onClick={() => navigate("/dashboard")}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-[#999] hover:text-[#f2f2f2] hover:bg-[#292929] transition-colors"
+              className="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-lg text-sm text-[#999] hover:text-[#f2f2f2] hover:bg-[#292929] transition-colors"
             >
               <Home size={16} />
-              <span>Home</span>
+              <span className="hidden sm:inline">Home</span>
             </button>
           ) : (
             <Link
               to="/profile"
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-[#999] hover:text-[#f2f2f2] hover:bg-[#292929] transition-colors"
+              className="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-lg text-sm text-[#999] hover:text-[#f2f2f2] hover:bg-[#292929] transition-colors"
             >
               <User size={16} />
-              <span className="font-medium text-[#f2f2f2]">
+              <span className="hidden sm:inline font-medium text-[#f2f2f2]">
                 {user?.first_name || user?.email}
               </span>
             </Link>
           )}
 
-          <div className="h-6 w-px bg-[#333]" />
+          <div className="h-6 w-px bg-[#333] hidden sm:block" />
 
           {/* Dark Mode Toggle */}
           <button
             onClick={() => setDarkMode(!darkMode)}
             className="p-2 rounded-full text-[#999] hover:text-[#f2f2f2] hover:bg-[#292929] transition-colors"
           >
-            {darkMode ? <Sun size={20} /> : <Moon size={20} />}
+            {darkMode ? <Sun size={18} /> : <Moon size={18} />}
           </button>
 
-          <div className="h-6 w-px bg-[#333]" />
+          <div className="h-6 w-px bg-[#333] hidden sm:block" />
 
           {/* Logout */}
           <button
             onClick={logout}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-[#999] hover:text-[#f2f2f2] hover:bg-[#292929] transition-colors"
+            className="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-lg text-sm text-[#999] hover:text-[#f2f2f2] hover:bg-[#292929] transition-colors"
           >
             <LogOut size={16} />
-            <span>Sair</span>
+            <span className="hidden sm:inline">Sair</span>
           </button>
         </div>
       </header>
+
+      {/* Mobile sidebar overlay backdrop */}
+      {isMobile && (
+        <div
+          className={cn("mobile-sidebar-backdrop", mobileMenuOpen && "open")}
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
 
       {/* Main container - Sidebar + Content */}
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar — always dark */}
         {isPentestContext ? (
-          <aside className="relative bg-[#1f1f1f] border-r border-[#333] flex-shrink-0 w-72">
-            <PentestSidebar pentestId={pentestId} />
+          isMobile ? (
+            <aside
+              className={cn(
+                "mobile-sidebar-drawer w-72 bg-[#1f1f1f] border-r border-[#333]",
+                mobileMenuOpen && "open"
+              )}
+            >
+              <PentestSidebar pentestId={pentestId} />
+            </aside>
+          ) : (
+            <aside className="relative bg-[#1f1f1f] border-r border-[#333] flex-shrink-0 w-72">
+              <PentestSidebar pentestId={pentestId} />
+            </aside>
+          )
+        ) : isMobile ? (
+          <aside
+            className={cn(
+              "mobile-sidebar-drawer w-64 bg-[#1f1f1f] border-r border-[#333]",
+              mobileMenuOpen && "open"
+            )}
+          >
+            <div className="flex flex-col h-full">
+              <nav className="flex-1 space-y-0.5 overflow-y-auto scrollbar-thin pt-2 px-0">
+                {menuStructure.map(renderMenuItem)}
+              </nav>
+              <div className="border-t border-[#333] p-3">
+                <div className="text-xs text-[#999]">
+                  <div className="text-[11px] font-medium text-[#999]">SecMatrix {appVersion || "v1.0.0"}</div>
+                  <div className="text-[10px] text-[#666]">&copy; StrataSec 2026</div>
+                </div>
+              </div>
+            </div>
           </aside>
         ) : (
           <aside
@@ -612,7 +676,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
         )}
 
         {/* Page Content */}
-        <main className="flex-1 overflow-y-auto p-6 bg-background relative">
+        <main className="flex-1 overflow-y-auto p-3 sm:p-6 bg-background relative">
           <Outlet />
         </main>
       </div>

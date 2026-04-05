@@ -171,7 +171,7 @@ export default function Profile() {
 
   return (
     <div className="animate-fade-in">
-      <h1 className="text-2xl font-bold tracking-tight mb-1">Minha Conta</h1>
+      <h1 className="text-xl sm:text-2xl font-bold tracking-tight mb-1">Minha Conta</h1>
       <p className="text-sm text-muted-foreground mb-6">
         Gerencie seus dados pessoais e tokens de acesso.
       </p>
@@ -210,7 +210,7 @@ export default function Profile() {
                 <p className="text-xs text-muted-foreground">O e-mail não pode ser alterado.</p>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="first-name">Nome</Label>
                   <Input
@@ -321,7 +321,7 @@ export default function Profile() {
                     placeholder="Ex: Integração CI/CD"
                   />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="token-access">Permissão</Label>
                     <select
@@ -409,7 +409,61 @@ export default function Profile() {
                   <p className="text-sm text-muted-foreground">Nenhum token cadastrado.</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
+                {/* Mobile card layout */}
+                <div className="md:hidden divide-y divide-border">
+                  {tokens.map((t) => {
+                    const isRevoked = t.revoked;
+                    const isExpired = t.is_expired;
+                    const isActive = !isRevoked && !isExpired;
+                    return (
+                      <div key={t.id} className="p-4 space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="font-medium text-sm">{t.name}</div>
+                            <div className="text-xs text-muted-foreground font-mono mt-0.5">{t.token_prefix}...</div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {isRevoked ? (
+                              <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-red-500/10 text-red-400">Revogado</span>
+                            ) : isExpired ? (
+                              <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-muted text-muted-foreground">Expirado</span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-emerald-500/10 text-emerald-400">Ativo</span>
+                            )}
+                            {isActive && (
+                              <button
+                                onClick={() => setRevokingToken(t)}
+                                className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-red-400"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className={`inline-flex items-center px-2 py-0.5 font-medium rounded ${
+                            t.access === "write"
+                              ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
+                              : "bg-blue-500/10 text-blue-400 border border-blue-500/30"
+                          }`}>
+                            {t.access === "write" ? "Escrita" : "Leitura"}
+                          </span>
+                          <span className="text-muted-foreground font-mono">
+                            Validade: {new Date(t.expires_at).toLocaleDateString("pt-BR")}
+                          </span>
+                          {t.last_used_at && (
+                            <span className="text-muted-foreground">
+                              Último uso: {new Date(t.last_used_at).toLocaleString("pt-BR")}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop table layout */}
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-border bg-muted/50">

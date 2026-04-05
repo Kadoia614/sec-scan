@@ -96,14 +96,14 @@ export default function UsersList() {
 
   return (
     <div className="animate-fade-in">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Usuários</h1>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Usuários</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Gerencie os usuários do sistema.
           </p>
         </div>
-        <Button onClick={() => navigate("/users/new")}>
+        <Button onClick={() => navigate("/users/new")} className="self-start sm:self-auto">
           <Plus className="h-4 w-4 mr-2" />
           Novo Usuário
         </Button>
@@ -123,7 +123,61 @@ export default function UsersList() {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            {/* Mobile card layout */}
+            <div className="md:hidden divide-y divide-border">
+              {users.map((u) => {
+                const fullName = [u.first_name, u.last_name].filter(Boolean).join(" ") || "—";
+                return (
+                  <div key={u.user_id} className="p-4 space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-medium text-sm flex items-center gap-2">
+                          {fullName}
+                          {u.is_admin && <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />}
+                          {u.is_company_admin && <Building2 className="h-3.5 w-3.5 text-blue-500" />}
+                          {!u.is_active && <Ban className="h-3.5 w-3.5 text-red-500" />}
+                        </div>
+                        <div className="text-xs text-muted-foreground mt-0.5">{u.email}</div>
+                        {u.company_name && (
+                          <div className="text-xs text-muted-foreground mt-0.5">{u.company_name}</div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          onClick={() => navigate(`/users/${u.user_id}/edit`)}
+                          className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        {u.user_id !== user?.user_id && (
+                          <>
+                            <button
+                              onClick={() => setTogglingUser(u)}
+                              className={`p-1.5 rounded transition-colors ${
+                                u.is_active
+                                  ? "hover:bg-amber-50 dark:hover:bg-amber-900/20 text-muted-foreground hover:text-amber-600"
+                                  : "hover:bg-emerald-50 dark:hover:bg-emerald-900/20 text-muted-foreground hover:text-emerald-600"
+                              }`}
+                            >
+                              {u.is_active ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
+                            </button>
+                            <button
+                              onClick={() => setDeletingUser(u)}
+                              className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors text-muted-foreground hover:text-red-600"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop table layout */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/50">

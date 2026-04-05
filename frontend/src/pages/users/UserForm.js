@@ -202,7 +202,7 @@ export default function UserForm() {
 
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight mb-1">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight mb-1">
             {isEditing ? "Editar Usuário" : "Novo Usuário"}
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -237,7 +237,7 @@ export default function UserForm() {
       <Card>
         <CardContent className="pt-6">
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="user-first-name">Nome</Label>
                 <Input

@@ -239,7 +239,7 @@ export default function CompanyForm() {
         Voltar
       </button>
 
-      <h1 className="text-2xl font-bold tracking-tight mb-1">
+      <h1 className="text-xl sm:text-2xl font-bold tracking-tight mb-1">
         {isEditing ? "Editar Empresa" : "Nova Empresa"}
       </h1>
       <p className="text-sm text-muted-foreground mb-6">
@@ -272,7 +272,7 @@ export default function CompanyForm() {
         <Card>
           <CardContent className="pt-6">
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="company-name">Nome</Label>
                   <Input
