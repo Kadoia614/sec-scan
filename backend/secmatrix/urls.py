@@ -72,6 +72,9 @@ from secmatrix.views.pptx_template import (
     PptxComponentMappingView, PptxComponentMappingDeleteView,
     PptxComponentMappingPlaceholdersView,
 )
+from secmatrix.views.oidc import (
+    oidc_login, oidc_callback, AuthConfigView,
+)
 from secmatrix.views.swagger import (
     ProtectedSchemaView, ProtectedSwaggerView, ProtectedRedocView,
 )
@@ -104,6 +107,11 @@ urlpatterns = [
     path('api/auth/me/', MeView.as_view(), name='auth-me'),
     path('api/auth/change-password/', ChangePasswordView.as_view(), name='auth-change-password'),
     path('api/auth/token/', TokenFromPATView.as_view(), name='auth-token-pat'),
+    path('api/auth/config/', AuthConfigView.as_view(), name='auth-config'),
+
+    # OIDC (Office365 / Azure AD)
+    path('oidc/login', oidc_login, name='oidc_login'),
+    path('oidc/callback', oidc_callback, name='oidc_callback'),
 
     # Profile & Personal Access Tokens
     path('api/profile/', ProfileUpdateView.as_view(), name='profile-update'),

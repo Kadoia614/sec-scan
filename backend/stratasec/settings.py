@@ -56,7 +56,7 @@ def _smart_cast(value: str):
 
 START_TIME = datetime.datetime.now()
 APP_STARTED = str(int(datetime.datetime.now().timestamp()))
-VERSION = 'v1.0.142'
+VERSION = 'v1.0.145'
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -249,6 +249,37 @@ MESSAGE_TAGS = {
     messages.WARNING: 'warning',
     messages.ERROR: 'danger',  # <-- troca 'error' por 'danger'
 }
+
+# =========================
+# Office365 / Azure AD OIDC
+# =========================
+OIDC_ENABLED = bool(globals().get('OIDC_ENABLED', False))
+OIDC_BASE_URL = globals().get('OIDC_BASE_URL', '')
+OIDC_FRONTEND_URL = globals().get('OIDC_FRONTEND_URL', '')
+OIDC_CLIENT_ID = globals().get('OIDC_CLIENT_ID', '') or ''
+OIDC_CLIENT_SECRET = globals().get('OIDC_CLIENT_SECRET', '') or ''
+OIDC_TENANT_ID = globals().get('OIDC_TENANT_ID', '') or ''
+# Populado em runtime pelo startup a partir do well-known openid-configuration
+OIDC_CONFIG = {}
+
+_allowed_tenants = globals().get('OIDC_ALLOWED_TENANTS', '')
+if isinstance(_allowed_tenants, str):
+    OIDC_ALLOWED_TENANTS = [t.strip() for t in _allowed_tenants.split(',') if t.strip()]
+elif isinstance(_allowed_tenants, list):
+    OIDC_ALLOWED_TENANTS = [str(t).strip() for t in _allowed_tenants if str(t).strip()]
+else:
+    OIDC_ALLOWED_TENANTS = []
+
+if OIDC_TENANT_ID and OIDC_TENANT_ID not in OIDC_ALLOWED_TENANTS:
+    OIDC_ALLOWED_TENANTS.append(OIDC_TENANT_ID)
+
+_admin_groups = globals().get('OIDC_ADMIN_GROUPS', '')
+if isinstance(_admin_groups, str):
+    OIDC_ADMIN_GROUPS = [g.strip() for g in _admin_groups.split(',') if g.strip()]
+elif isinstance(_admin_groups, list):
+    OIDC_ADMIN_GROUPS = [str(g).strip() for g in _admin_groups if str(g).strip()]
+else:
+    OIDC_ADMIN_GROUPS = []
 
 # Security settings for production
 if not DEBUG:

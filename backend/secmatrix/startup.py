@@ -66,9 +66,49 @@ def on_startup():
         from django.core.cache import cache
         cache.set("app:healthy", True, timeout=60)
 
+        # Descobre automaticamente os endpoints OIDC do Azure AD (uma vez)
+        bootstrap_oidc_from_azure()
+
         log.info("Startup ok.")
     except Exception:
         log.exception("Fail running startup tasks.")
+
+
+def bootstrap_oidc_from_azure():
+    """
+    Descobre os endpoints OIDC (authorization_endpoint, token_endpoint,
+    jwks_uri, issuer) a partir do well-known do Azure AD / Entra ID e popula
+    settings.OIDC_CONFIG. Executado uma única vez no startup.
+
+    Tenant usado (em ordem): settings.OIDC_TENANT_ID ou o primeiro de
+    settings.OIDC_ALLOWED_TENANTS.
+    """
+    if not getattr(settings, "OIDC_ENABLED", False):
+        return
+
+    tenant_id = (getattr(settings, "OIDC_TENANT_ID", "") or "").strip()
+    if not tenant_id:
+        allowed = getattr(settings, "OIDC_ALLOWED_TENANTS", []) or []
+        if allowed:
+            tenant_id = str(allowed[0]).strip()
+
+    if not tenant_id:
+        log.warning("OIDC habilitado, mas nenhum TENANT_ID encontrado para auto-discovery.")
+        return
+
+    url = (
+        f"https://login.microsoftonline.com/{tenant_id}"
+        f"/v2.0/.well-known/openid-configuration"
+    )
+
+    try:
+        import requests
+        resp = requests.get(url, timeout=10)
+        resp.raise_for_status()
+        settings.OIDC_CONFIG = resp.json() or {}
+        log.info("OIDC auto-configurado via well-known do tenant %s.", tenant_id)
+    except Exception:
+        log.exception("Falha ao obter openid-configuration do Azure AD (%s).", url)
 
 
 def create_default_dot_env():

@@ -9,7 +9,9 @@ import { useAuth } from "contexts/AuthContext";
 import api from "lib/api";
 import { setToken } from "lib/api";
 
-function EmailStep({ email, setEmail, onSubmit, loading, error }) {
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "http://localhost:9090";
+
+function EmailStep({ email, setEmail, onSubmit, loading, error, oidcEnabled }) {
   return (
     <div className="animate-fade-in">
       <CardHeader className="text-center pb-2">
@@ -21,6 +23,27 @@ function EmailStep({ email, setEmail, onSubmit, loading, error }) {
         </p>
       </CardHeader>
       <CardContent>
+        {oidcEnabled && (
+          <div className="mb-4">
+            <a
+              href={`${BACKEND_URL}/oidc/login`}
+              className="w-full inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-white border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition-colors duration-150"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 23 23" aria-hidden="true">
+                <rect x="1" y="1" width="10" height="10" fill="#F25022" />
+                <rect x="12" y="1" width="10" height="10" fill="#7FBA00" />
+                <rect x="1" y="12" width="10" height="10" fill="#00A4EF" />
+                <rect x="12" y="12" width="10" height="10" fill="#FFB900" />
+              </svg>
+              Entrar com Office 365
+            </a>
+            <div className="flex items-center gap-2 my-3">
+              <div className="flex-1 h-px bg-slate-200"></div>
+              <span className="text-xs text-slate-400 uppercase">ou</span>
+              <div className="flex-1 h-px bg-slate-200"></div>
+            </div>
+          </div>
+        )}
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="email" className="text-gray-700">E-mail</Label>
@@ -403,10 +426,17 @@ export default function Login() {
   // For change password flow
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [tempToken, setTempToken] = useState(null);
+  const [oidcEnabled, setOidcEnabled] = useState(false);
 
   useEffect(() => {
     if (user) navigate("/dashboard", { replace: true });
   }, [user, navigate]);
+
+  useEffect(() => {
+    api.get("/api/auth/config/")
+      .then((res) => setOidcEnabled(!!res.data?.oidc_enabled))
+      .catch(() => {});
+  }, []);
 
   const handleEmailSubmit = async (e) => {
     e.preventDefault();
@@ -524,6 +554,7 @@ export default function Login() {
                   onSubmit={handleEmailSubmit}
                   loading={loading}
                   error={error}
+                  oidcEnabled={oidcEnabled}
                 />
               )}
               {step === 2 && (

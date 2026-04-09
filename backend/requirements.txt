@@ -25,3 +25,4 @@ weasyprint
 matplotlib
 markdown
 python-pptx
+PyJWT[crypto]>=2.8.0

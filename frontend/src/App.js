@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "contexts/AuthContext";
 import AppLayout from "components/layout/AppLayout";
 import Login from "pages/Login";
+import OidcCallback from "pages/OidcCallback";
 import Dashboard from "pages/Dashboard";
 import Companies from "pages/admin/Companies";
 import CompanyForm from "pages/admin/CompanyForm";
@@ -54,6 +55,7 @@ function App() {
           <SessionExpiredModal />
           <Routes>
             <Route path="/login" element={<Login />} />
+            <Route path="/oidc/callback" element={<OidcCallback />} />
 
             {/* Authenticated routes */}
             <Route element={<AppLayout darkMode={darkMode} setDarkMode={setDarkMode} />}>
