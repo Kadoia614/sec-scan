@@ -38,6 +38,8 @@ services:
       - uwsgi
       - --http
       - 0.0.0.0:8001
+      - --http-buffer-size=32768
+      - --buffer-size=32768
       - --module
       - stratasec.wsgi
       - --env
