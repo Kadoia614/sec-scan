@@ -31,16 +31,17 @@ from rest_framework.views import APIView
 
 from drf_spectacular.utils import extend_schema, inline_serializer
 
+import logging
+
 from secmatrix.jwe_auth import create_token
-from secmatrix.libs.log import StrataLogger
 from secmatrix.models import User
 
-logger = StrataLogger(__name__)
+logger = logging.getLogger(__name__)
 
 
 def _log(event, **kwargs):
     try:
-        logger.log(f"{event} {kwargs}")
+        logger.info("%s %s", event, kwargs)
     except Exception:
         pass
 
@@ -55,7 +56,7 @@ def _frontend_url():
 
 def _frontend_redirect_with(params):
     base = _frontend_url() or ''
-    callback = f"{base}/oidc/callback" if base else "/oidc/callback"
+    callback = f"{base}/sso/callback" if base else "/sso/callback"
     return f"{callback}#{urlencode(params)}"
 
 

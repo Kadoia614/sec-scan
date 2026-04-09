@@ -55,7 +55,7 @@ function App() {
           <SessionExpiredModal />
           <Routes>
             <Route path="/login" element={<Login />} />
-            <Route path="/oidc/callback" element={<OidcCallback />} />
+            <Route path="/sso/callback" element={<OidcCallback />} />
 
             {/* Authenticated routes */}
             <Route element={<AppLayout darkMode={darkMode} setDarkMode={setDarkMode} />}>
