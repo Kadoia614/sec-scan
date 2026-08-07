@@ -36,11 +36,27 @@ from secmatrix.services import report_i18n
 logger = logging.getLogger(__name__)
 
 
-def collect_report_data(report):
+def _load_company_logo_b64(company):
+    """Read the company's white-label logo as base64. Empty string on failure."""
+    try:
+        with company.report_logo.open('rb') as f:
+            return base64.b64encode(f.read()).decode('utf-8')
+    except Exception as e:
+        logger.warning(
+            f'Could not load white-label logo for company {company.pk}: {e}'
+        )
+        return ''
+
+
+def collect_report_data(report, white_label=True):
     """Collect all report data and return a context dict.
 
     This is the shared data collection used by both PDF and PPTX generators.
     Returns a dict with all the data needed to render a report.
+
+    `white_label` controls whether the company's white-label branding (custom
+    logo and consultancy name) is applied. It is enabled for the PDF and off
+    for the PPTX, which keeps the default branding.
     """
     pentest = report.pentest
     company = pentest.company
@@ -48,6 +64,20 @@ def collect_report_data(report):
     # Report language comes from the company configuration
     lang = report_i18n.get_company_language(company)
     labels = report_i18n.get_labels(lang)
+
+    # Resolve branding once, up front: the custom name and the custom logo
+    # travel together, so a logo that cannot be read falls the whole report
+    # back to the default branding instead of mixing the two.
+    default_consultant_name = getattr(settings, 'CONSULTANT_COMPANY_NAME', 'StrataSec')
+    white_label_logo_b64 = ''
+    if white_label and company.white_label_enabled and company.report_logo:
+        white_label_logo_b64 = _load_company_logo_b64(company)
+
+    white_label = bool(white_label_logo_b64)
+    consultant_company_name = (
+        company.get_report_company_name(default_consultant_name)
+        if white_label else default_consultant_name
+    )
 
     # Get activities ordered by start_datetime (nulls last)
     activities = Activity.objects.filter(
@@ -235,9 +265,8 @@ def collect_report_data(report):
 
     stakeholders_raw = []
     seen_user_ids = set()
-    consultant_company_name = getattr(settings, 'CONSULTANT_COMPANY_NAME', 'StrataSec')
     target_company_name = company.name
-    consultant_names = {'stratasec', 'sec4us'}
+    consultant_names = {'stratasec', 'sec4us', consultant_company_name.lower().strip()}
 
     def _add_user(user, fallback):
         if user.pk in seen_user_ids:
@@ -290,13 +319,21 @@ def collect_report_data(report):
         report.classification, report.classification
     )
 
-    # Consultant company name (from settings or default)
-    consultant_company = getattr(settings, 'CONSULTANT_COMPANY_NAME', 'StrataSec')
+    # Branding: a company with white-label enabled replaces the consultancy
+    # name and cover logo, and drops the default brand artwork entirely.
+    consultant_company = consultant_company_name
 
-    # Load logos
-    logo_b64 = _load_image_b64('logo_strata_2.png')
-    offsec_logo_b64 = _load_image_b64('offsec_team.png')
-    s_logo_b64 = _load_image_b64('s_logo.png')
+    if white_label:
+        logo_b64 = white_label_logo_b64
+        offsec_logo_b64 = ''
+        s_logo_b64 = ''
+    else:
+        logo_b64 = _load_image_b64('logo_strata_2.png')
+        offsec_logo_b64 = _load_image_b64('offsec_team.png')
+        s_logo_b64 = _load_image_b64('s_logo.png')
+
+    # A white-label logo can be any shape, so cap its height on the cover.
+    logo_max_height_mm = 22 if white_label else 0
 
     # Date formatting (follows the company report language)
     def _fmt_full(dt):
@@ -383,6 +420,8 @@ def collect_report_data(report):
         'logo_b64': logo_b64,
         'offsec_logo_b64': offsec_logo_b64,
         's_logo_b64': s_logo_b64,
+        'white_label': white_label,
+        'logo_max_height_mm': logo_max_height_mm,
         'has_retest': has_retest,
         'retest_summary': retest_summary,
         'framework_sections': framework_sections,

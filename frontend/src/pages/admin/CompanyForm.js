@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Shield, X, Plus, Swords, Pencil, Trash2, Layers, Eye } from "lucide-react";
+import { ArrowLeft, Shield, X, Plus, Swords, Pencil, Trash2, Layers, Eye, Image as ImageIcon, Upload } from "lucide-react";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
@@ -92,6 +92,21 @@ export default function CompanyForm() {
   // Pentests state
   const [pentests, setPentests] = useState([]);
   const [pentestsLoading, setPentestsLoading] = useState(false);
+
+  // White-label state
+  const [whiteLabel, setWhiteLabel] = useState({
+    white_label_enabled: false,
+    report_company_name: "",
+    has_logo: false,
+    report_logo_width: 0,
+    report_logo_height: 0,
+  });
+  const [logoPreview, setLogoPreview] = useState(null);
+  const [wlLoading, setWlLoading] = useState(false);
+  const [wlSaving, setWlSaving] = useState(false);
+  const [wlUploading, setWlUploading] = useState(false);
+  const [wlMsg, setWlMsg] = useState("");
+  const [wlError, setWlError] = useState("");
 
   // Pentest merge/delete state
   const [deletePentest, setDeletePentest] = useState(null);
@@ -196,6 +211,118 @@ export default function CompanyForm() {
     }
   }, [activeTab, id, isEditing]);
 
+  // The logo is served by an authenticated endpoint, so it is fetched as a
+  // blob and shown through an object URL instead of a plain media src.
+  const loadLogoPreview = useCallback(async () => {
+    try {
+      const res = await api.get(`/api/companies/${id}/white-label/logo/`, {
+        responseType: "blob",
+      });
+      setLogoPreview((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return URL.createObjectURL(res.data);
+      });
+    } catch {
+      setLogoPreview((prev) => {
+        if (prev) URL.revokeObjectURL(prev);
+        return null;
+      });
+    }
+  }, [id]);
+
+  const clearLogoPreview = useCallback(() => {
+    setLogoPreview((prev) => {
+      if (prev) URL.revokeObjectURL(prev);
+      return null;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (isEditing && activeTab === "white_label") {
+      setWlLoading(true);
+      api
+        .get(`/api/companies/${id}/white-label/`)
+        .then((res) => {
+          setWhiteLabel(res.data);
+          if (res.data.has_logo) loadLogoPreview();
+        })
+        .catch(() => setWlError("Erro ao carregar configuração de white-label."))
+        .finally(() => setWlLoading(false));
+    }
+  }, [activeTab, id, isEditing, loadLogoPreview]);
+
+  // Release the object URL when leaving the page
+  useEffect(() => clearLogoPreview, [clearLogoPreview]);
+
+  const wlApiError = (err, fallback) => {
+    const data = err.response?.data;
+    if (typeof data?.detail === "string") return data.detail;
+    if (data && typeof data === "object") {
+      const messages = Object.values(data).flat().join(" ");
+      if (messages) return messages;
+    }
+    return fallback;
+  };
+
+  const handleUploadLogo = async (file) => {
+    if (!file) return;
+
+    setWlUploading(true);
+    setWlError("");
+    setWlMsg("");
+    try {
+      const formData = new FormData();
+      formData.append("logo", file);
+      const res = await api.post(
+        `/api/companies/${id}/white-label/logo/`,
+        formData,
+        { headers: { "Content-Type": "multipart/form-data" } }
+      );
+      setWhiteLabel(res.data);
+      await loadLogoPreview();
+      setWlMsg("Logo enviada e ajustada com sucesso.");
+      setTimeout(() => setWlMsg(""), 3000);
+    } catch (err) {
+      setWlError(wlApiError(err, "Erro ao enviar a logo."));
+    } finally {
+      setWlUploading(false);
+    }
+  };
+
+  const handleRemoveLogo = async () => {
+    setWlUploading(true);
+    setWlError("");
+    setWlMsg("");
+    try {
+      const res = await api.delete(`/api/companies/${id}/white-label/logo/`);
+      setWhiteLabel(res.data);
+      clearLogoPreview();
+    } catch (err) {
+      setWlError(wlApiError(err, "Erro ao remover a logo."));
+    } finally {
+      setWlUploading(false);
+    }
+  };
+
+  const handleSaveWhiteLabel = async () => {
+    setWlSaving(true);
+    setWlError("");
+    setWlMsg("");
+    try {
+      const res = await api.put(`/api/companies/${id}/white-label/`, {
+        white_label_enabled: whiteLabel.white_label_enabled,
+        report_company_name: whiteLabel.report_company_name,
+      });
+      setWhiteLabel(res.data);
+      setWlMsg("Configuração de white-label salva com sucesso.");
+      setTimeout(() => setWlMsg(""), 3000);
+    } catch (err) {
+      setWlError(wlApiError(err, "Erro ao salvar configuração de white-label."));
+    } finally {
+      setWlSaving(false);
+    }
+  };
+
   const handleSavePolicy = async () => {
     setPolicySaving(true);
     setPolicyMsg("");
@@ -228,6 +355,7 @@ export default function CompanyForm() {
   const tabs = [{ id: "dados", label: "Dados" }];
   if (isEditing) {
     tabs.push({ id: "pentests", label: "Testes" });
+    tabs.push({ id: "white_label", label: "White-Label" });
     tabs.push({ id: "password_policy", label: "Política de Senha" });
   }
 
@@ -553,6 +681,176 @@ export default function CompanyForm() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Tab: White-Label */}
+      {activeTab === "white_label" && isEditing && (
+        <div className="space-y-6">
+          {wlMsg && (
+            <div className="rounded-lg p-3 text-sm bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
+              {wlMsg}
+            </div>
+          )}
+          {wlError && (
+            <div className="rounded-lg p-3 text-sm bg-red-500/10 border border-red-500/30 text-red-400">
+              {wlError}
+            </div>
+          )}
+
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <ImageIcon className="w-5 h-5 text-emerald-500" />
+                <div>
+                  <h2 className="text-lg font-semibold">White-Label</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Substitui a logo e o nome da consultoria no PDF do relatório.
+                  </p>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {wlLoading ? (
+                <div className="flex justify-center py-8">
+                  <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
+                </div>
+              ) : (
+                <>
+                  {/* Logo */}
+                  <div className="space-y-3">
+                    <Label>Logo do relatório</Label>
+                    <p className="text-xs text-muted-foreground">
+                      A imagem é recortada, redimensionada e convertida em PNG com
+                      fundo transparente no tamanho adequado para a capa. Formatos
+                      aceitos: PNG, JPG, GIF, BMP ou WEBP, até 5 MB.
+                    </p>
+
+                    <div className="flex flex-wrap items-center gap-4">
+                      <div
+                        className="flex items-center justify-center rounded-lg border border-border p-4 min-w-[220px] min-h-[110px]"
+                        style={{
+                          background:
+                            "repeating-conic-gradient(#8883 0% 25%, transparent 0% 50%) 50% / 16px 16px",
+                        }}
+                      >
+                        {logoPreview ? (
+                          <img
+                            src={logoPreview}
+                            alt="Logo do relatório"
+                            className="max-h-[80px] max-w-[190px] object-contain"
+                          />
+                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            Nenhuma logo enviada
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        <input
+                          id="white-label-logo"
+                          type="file"
+                          accept="image/png,image/jpeg,image/gif,image/bmp,image/webp"
+                          className="hidden"
+                          onChange={(e) => {
+                            handleUploadLogo(e.target.files?.[0]);
+                            e.target.value = "";
+                          }}
+                        />
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={wlUploading}
+                            onClick={() =>
+                              document.getElementById("white-label-logo").click()
+                            }
+                          >
+                            <Upload className="w-4 h-4 mr-2" />
+                            {whiteLabel.has_logo ? "Substituir" : "Enviar logo"}
+                          </Button>
+                          {whiteLabel.has_logo && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              disabled={wlUploading}
+                              onClick={handleRemoveLogo}
+                            >
+                              <Trash2 className="w-4 h-4 mr-2" />
+                              Remover
+                            </Button>
+                          )}
+                        </div>
+                        {whiteLabel.has_logo && (
+                          <p className="text-xs text-muted-foreground font-mono">
+                            {whiteLabel.report_logo_width} x{" "}
+                            {whiteLabel.report_logo_height} px
+                          </p>
+                        )}
+                        {wlUploading && (
+                          <p className="text-xs text-muted-foreground">
+                            Processando imagem...
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Nome no relatório */}
+                  <div className="space-y-2 max-w-md">
+                    <Label htmlFor="white-label-name">Nome no relatório</Label>
+                    <Input
+                      id="white-label-name"
+                      value={whiteLabel.report_company_name || ""}
+                      onChange={(e) =>
+                        setWhiteLabel({
+                          ...whiteLabel,
+                          report_company_name: e.target.value,
+                        })
+                      }
+                      placeholder="Nome da consultoria"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Aparece no rodapé de confidencialidade e nas partes
+                      interessadas, no lugar de StrataSec/Sec4US.
+                    </p>
+                  </div>
+
+                  <Toggle
+                    checked={whiteLabel.white_label_enabled}
+                    onChange={(v) =>
+                      setWhiteLabel({ ...whiteLabel, white_label_enabled: v })
+                    }
+                    label="Ativar white-label"
+                    description="Exige uma logo enviada e um nome preenchido."
+                  />
+
+                  <div className="flex justify-end pt-2">
+                    <Button onClick={handleSaveWhiteLabel} loading={wlSaving}>
+                      Salvar White-Label
+                    </Button>
+                  </div>
+
+                  <div className="rounded-lg bg-blue-500/10 border border-blue-500/30 p-4">
+                    <h4 className="text-sm font-medium text-blue-400 mb-2">
+                      Sobre o White-Label
+                    </h4>
+                    <ul className="text-xs text-blue-300/80 space-y-1">
+                      <li>- Aplica-se somente ao PDF gerado para esta empresa.</li>
+                      <li>
+                        - A logo enviada entra no rodapé da capa; o escudo e a marca
+                        d'água padrão deixam de ser exibidos.
+                      </li>
+                      <li>
+                        - Se desativado, o relatório volta a usar a marca padrão.
+                      </li>
+                    </ul>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
         </div>
       )}
 

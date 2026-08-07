@@ -48,8 +48,15 @@ class CompanySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Company
-        fields = ['id', 'name', 'cnpj', 'report_language', 'enabled', 'created', 'updated']
-        read_only_fields = ['id', 'created', 'updated']
+        fields = [
+            'id', 'name', 'cnpj', 'report_language',
+            'white_label_enabled', 'report_company_name',
+            'enabled', 'created', 'updated',
+        ]
+        read_only_fields = [
+            'id', 'created', 'updated',
+            'white_label_enabled', 'report_company_name',
+        ]
 
     def validate_cnpj(self, value):
         if not value:
@@ -109,6 +116,42 @@ class CompanyPasswordPolicySerializer(serializers.ModelSerializer):
         fields = ['id', 'company', 'min_length', 'require_uppercase', 'require_lowercase',
                   'require_special_char', 'blacklist_words']
         read_only_fields = ['id', 'company']
+
+
+class CompanyWhiteLabelSerializer(serializers.ModelSerializer):
+    """White-label branding applied to the generated PDF report.
+
+    The logo itself is not exposed as a media URL — MEDIA is not publicly
+    served — it is streamed by the white-label logo endpoint instead.
+    """
+    has_logo = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Company
+        fields = [
+            'white_label_enabled', 'report_company_name',
+            'has_logo', 'report_logo_width', 'report_logo_height',
+        ]
+        read_only_fields = ['report_logo_width', 'report_logo_height']
+
+    def get_has_logo(self, obj):
+        return bool(obj.report_logo)
+
+    def validate(self, attrs):
+        enabled = attrs.get('white_label_enabled', self.instance.white_label_enabled)
+        name = attrs.get('report_company_name', self.instance.report_company_name)
+
+        if enabled and not (name or '').strip():
+            raise serializers.ValidationError({
+                'report_company_name': 'Informe o nome que aparecerá no relatório.',
+            })
+
+        if enabled and not self.instance.report_logo:
+            raise serializers.ValidationError({
+                'logo': 'Envie a logo antes de ativar o white-label.',
+            })
+
+        return attrs
 
 
 class UserManagementSerializer(serializers.Serializer):

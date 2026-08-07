@@ -1,4 +1,11 @@
+import os
+
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
+from django.http import FileResponse
+
 from rest_framework import serializers, status
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 
 from drf_spectacular.utils import extend_schema, inline_serializer
@@ -7,7 +14,8 @@ from secmatrix.dbmodels.company_password_policy import CompanyPasswordPolicy
 from secmatrix.dbmodels.password_policy import PasswordPolicy
 from secmatrix.decorators import require_scope
 from secmatrix.models import Company
-from secmatrix.serializers import CompanySerializer
+from secmatrix.serializers import CompanySerializer, CompanyWhiteLabelSerializer
+from secmatrix.services.white_label import ALLOWED_EXTENSIONS, LogoError, normalize_logo
 from secmatrix.views.base import CompanyBaseView
 
 
@@ -108,3 +116,166 @@ class CompanyDetailView(CompanyBaseView):
         company.enabled = False
         company.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class CompanyWhiteLabelView(CompanyBaseView):
+    """GET/PUT the white-label branding used on the company's PDF reports."""
+
+    @extend_schema(
+        summary='Obter configuração de white-label da empresa',
+        responses={200: CompanyWhiteLabelSerializer},
+    )
+    @require_scope(required_scope='admin')
+    def get(self, request, pk):
+        company, error = self.get_company(pk, request.user)
+        if error:
+            return error
+
+        serializer = CompanyWhiteLabelSerializer(company, context={'request': request})
+        return Response(serializer.data)
+
+    @extend_schema(
+        summary='Atualizar configuração de white-label da empresa',
+        request=CompanyWhiteLabelSerializer,
+        responses={200: CompanyWhiteLabelSerializer},
+    )
+    @require_scope(required_scope='admin')
+    def put(self, request, pk):
+        company, error = self.get_company(pk, request.user)
+        if error:
+            return error
+
+        serializer = CompanyWhiteLabelSerializer(
+            company, data=request.data, partial=True, context={'request': request},
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+
+class CompanyWhiteLabelLogoView(CompanyBaseView):
+    """Upload/remove the white-label logo. The uploaded image is normalized
+    into a transparent PNG canvas sized for the report cover."""
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
+    @extend_schema(
+        summary='Baixar a logo de white-label',
+        responses={
+            200: {
+                'type': 'string',
+                'format': 'binary',
+                'description': 'PNG normalizado da logo de white-label',
+            },
+        },
+    )
+    @require_scope(required_scope='admin')
+    def get(self, request, pk):
+        company, error = self.get_company(pk, request.user)
+        if error:
+            return error
+
+        if not company.report_logo:
+            return Response(
+                {'detail': 'Logo não configurada.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        try:
+            return FileResponse(
+                company.report_logo.open('rb'),
+                content_type='image/png',
+            )
+        except Exception:
+            return Response(
+                {'detail': 'Não foi possível ler a logo.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+    @extend_schema(
+        summary='Upload da logo de white-label',
+        request={'multipart/form-data': inline_serializer('CompanyWhiteLabelLogoUpload', fields={
+            'logo': serializers.FileField(),
+        })},
+        responses={200: CompanyWhiteLabelSerializer},
+    )
+    @require_scope(required_scope='admin')
+    def post(self, request, pk):
+        company, error = self.get_company(pk, request.user)
+        if error:
+            return error
+
+        uploaded = request.FILES.get('logo')
+        if not uploaded:
+            return Response(
+                {'detail': 'Nenhum arquivo enviado.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if uploaded.size > self.MAX_UPLOAD_BYTES:
+            return Response(
+                {'detail': 'A imagem deve ter no máximo 5 MB.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        ext = os.path.splitext(uploaded.name)[1].lstrip('.').lower()
+        if ext not in ALLOWED_EXTENSIONS:
+            allowed = ', '.join(sorted(ALLOWED_EXTENSIONS))
+            return Response(
+                {'detail': f'Formato não suportado. Use um destes: {allowed}.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            png_bytes, width, height = normalize_logo(uploaded.read())
+        except LogoError as e:
+            return Response({'detail': str(e)}, status=status.HTTP_400_BAD_REQUEST)
+
+        self._delete_logo_file(company)
+
+        saved_path = default_storage.save(
+            os.path.join('white_label', f'{company.id}.png'),
+            ContentFile(png_bytes),
+        )
+        company.report_logo = saved_path
+        company.report_logo_width = width
+        company.report_logo_height = height
+        company.save(update_fields=['report_logo', 'report_logo_width', 'report_logo_height'])
+
+        serializer = CompanyWhiteLabelSerializer(company, context={'request': request})
+        return Response(serializer.data)
+
+    @extend_schema(
+        summary='Remover a logo de white-label',
+        responses={200: CompanyWhiteLabelSerializer},
+    )
+    @require_scope(required_scope='admin')
+    def delete(self, request, pk):
+        company, error = self.get_company(pk, request.user)
+        if error:
+            return error
+
+        self._delete_logo_file(company)
+
+        # Without a logo there is nothing to brand the report with, so the
+        # white-label falls back to the default branding.
+        company.report_logo = ''
+        company.report_logo_width = 0
+        company.report_logo_height = 0
+        company.white_label_enabled = False
+        company.save(update_fields=[
+            'report_logo', 'report_logo_width', 'report_logo_height', 'white_label_enabled',
+        ])
+
+        serializer = CompanyWhiteLabelSerializer(company, context={'request': request})
+        return Response(serializer.data)
+
+    @staticmethod
+    def _delete_logo_file(company):
+        if not company.report_logo:
+            return
+        try:
+            default_storage.delete(company.report_logo.name)
+        except Exception:
+            pass

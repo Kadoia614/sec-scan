@@ -1677,8 +1677,8 @@ def generate_pptx_report(report):
         if not template or not template.parsed:
             raise ValueError('Template PPTX não encontrado ou não foi processado.')
 
-        # Collect report data
-        data = collect_report_data(report)
+        # Collect report data — white-label branding applies to the PDF only
+        data = collect_report_data(report, white_label=False)
 
         # Open the template PPTX — keep existing slides as-is
         template.file.open('rb')
