@@ -56,6 +56,10 @@ class Report(Base):
         null=True, blank=True,
         related_name='reports',
     )
+    include_stakeholders = models.BooleanField(
+        default=True,
+        help_text='Inclui a seção "Partes interessadas" (1.2) no relatório.',
+    )
     file = models.FileField(upload_to='reports', max_length=500, blank=True, default='')
     error_message = models.TextField(blank=True, default='')
     overview = models.TextField(blank=True, default='')

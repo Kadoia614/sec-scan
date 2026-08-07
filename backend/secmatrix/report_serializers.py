@@ -18,6 +18,7 @@ class ReportListSerializer(serializers.ModelSerializer):
             'version', 'format', 'generated_by', 'generated_by_name',
             'retest', 'retest_name',
             'pptx_template', 'pptx_template_name',
+            'include_stakeholders',
             'overview', 'scope', 'methodology', 'observations',
             'final_considerations',
             'created', 'updated',
@@ -47,6 +48,7 @@ class ReportDetailSerializer(serializers.ModelSerializer):
             'version', 'format', 'generated_by', 'generated_by_name',
             'retest', 'retest_name',
             'pptx_template', 'pptx_template_name',
+            'include_stakeholders',
             'overview', 'scope', 'methodology', 'observations',
             'final_considerations', 'error_message', 'has_file',
             'created', 'updated',
@@ -76,6 +78,7 @@ class ReportCreateSerializer(serializers.Serializer):
     )
     retest = serializers.UUIDField(required=False, allow_null=True, default=None)
     pptx_template = serializers.UUIDField(required=False, allow_null=True, default=None)
+    include_stakeholders = serializers.BooleanField(default=True)
     overview = serializers.CharField(required=False, allow_blank=True, default='')
     scope = serializers.CharField(required=False, allow_blank=True, default='')
     methodology = serializers.CharField(required=False, allow_blank=True, default='')

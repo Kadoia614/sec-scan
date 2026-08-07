@@ -136,6 +136,7 @@ class ReportListCreateView(PentestBaseView):
             pptx_template=pptx_template_obj,
             classification=serializer.validated_data.get('classification', 'tlp_red'),
             version=serializer.validated_data.get('version', 'v1.0'),
+            include_stakeholders=serializer.validated_data.get('include_stakeholders', True),
             **text_values,
         )
 

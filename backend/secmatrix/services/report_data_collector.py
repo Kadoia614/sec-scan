@@ -255,7 +255,11 @@ def collect_report_data(report, white_label=True):
     if pentest.blue_team_enabled:
         detection_data = _compute_blue_team_data(pentest, list(activities), lang)
 
-    # Build stakeholders list (deduped, ordered by group then name)
+    # Build stakeholders list (deduped, ordered by group then name).
+    # Skipped entirely when the report opts out of the section, so the user
+    # queries below are not run at all.
+    include_stakeholders = report.include_stakeholders
+
     def _user_entry(user, fallback_company):
         return {
             'company': user.company_name or fallback_company,
@@ -274,24 +278,25 @@ def collect_report_data(report, white_label=True):
         seen_user_ids.add(user.pk)
         stakeholders_raw.append(_user_entry(user, fallback))
 
-    system_admins = User.objects.filter(is_admin=True, is_active=True)
-    for sa in system_admins:
-        _add_user(sa, consultant_company_name)
+    if include_stakeholders:
+        system_admins = User.objects.filter(is_admin=True, is_active=True)
+        for sa in system_admins:
+            _add_user(sa, consultant_company_name)
 
-    if report.generated_by:
-        _add_user(report.generated_by, company.name)
+        if report.generated_by:
+            _add_user(report.generated_by, company.name)
 
-    company_admins = CompanyMember.objects.filter(
-        company=company, is_admin=True, enabled=True,
-    ).select_related('user')
-    for cm in company_admins:
-        _add_user(cm.user, company.name)
+        company_admins = CompanyMember.objects.filter(
+            company=company, is_admin=True, enabled=True,
+        ).select_related('user')
+        for cm in company_admins:
+            _add_user(cm.user, company.name)
 
-    pentest_members = PentestMember.objects.filter(
-        pentest=pentest, enabled=True,
-    ).select_related('user')
-    for pm in pentest_members:
-        _add_user(pm.user, company.name)
+        pentest_members = PentestMember.objects.filter(
+            pentest=pentest, enabled=True,
+        ).select_related('user')
+        for pm in pentest_members:
+            _add_user(pm.user, company.name)
 
     def _stakeholder_sort_key(s):
         co = (s.get('company') or '').lower().strip()
@@ -401,6 +406,7 @@ def collect_report_data(report, white_label=True):
         'version_history': version_history,
         'author_name': author_name,
         'stakeholders': stakeholders,
+        'include_stakeholders': include_stakeholders,
         'findings': findings,
         'severity_chart_b64': severity_chart_b64,
         'attack_chain_b64': attack_chain_b64,
