@@ -1,5 +1,6 @@
 import mimetypes
 import os
+import re
 
 from django.db import models as db_models, transaction
 from django.conf import settings as django_settings
@@ -21,6 +22,12 @@ from secmatrix.activity_serializers import (
     ActivityCreateUpdateSerializer,
     ActivityEvidenceSerializer,
 )
+
+
+def _slugify_file_name(name, max_length=60):
+    """Turn an evidence name into a safe file name stem."""
+    slug = re.sub(r'[^A-Za-z0-9._-]+', '_', (name or '').strip()).strip('._-')
+    return slug[:max_length]
 
 
 def _generate_text_thumbnail(file_content, file_path, file_type):
@@ -412,7 +419,10 @@ class ActivityCloneView(ActivityBaseView):
 
 
 class ActivityEvidenceListCreateView(ActivityBaseView):
-    parser_classes = [MultiPartParser, FormParser]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    # Types that can be written straight from the console, with no file upload
+    TEXT_TYPES = {'note', 'text', 'source_code', 'body_text'}
 
     @extend_schema(
         summary='Listar evidências de um cenário',
@@ -472,21 +482,39 @@ class ActivityEvidenceListCreateView(ActivityBaseView):
             )
 
         uploaded_file = request.FILES.get('file')
-        if not uploaded_file:
+        content = request.data.get('content')
+
+        # Text evidences (notes and friends) can be typed in the console
+        # instead of uploaded, in which case the text becomes the file.
+        if uploaded_file:
+            file_content = uploaded_file.read()
+            file_name = uploaded_file.name
+            ext = os.path.splitext(file_name)[1].lower()
+
+            image_extensions = {'.jpg', '.jpeg', '.gif', '.png', '.mp4'}
+            if ext in image_extensions:
+                file_type = 'image'
+            else:
+                file_type = request.data.get('file_type', 'other')
+                if file_type not in dict(ActivityEvidence.TYPE_CHOICES):
+                    file_type = 'other'
+        elif content is not None:
+            file_type = request.data.get('file_type', 'note')
+            if file_type not in self.TEXT_TYPES:
+                return Response(
+                    {'detail': 'Conteúdo em texto só é aceito para evidências do tipo nota, texto, código fonte ou body text.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            file_content = str(content).encode('utf-8')
+            ext = '.txt'
+            name = (request.data.get('name') or '').strip()
+            file_name = f'{_slugify_file_name(name) or file_type}.txt'
+        else:
             return Response(
-                {'detail': 'Nenhum arquivo enviado.'},
+                {'detail': 'Envie um arquivo ou o conteúdo em texto.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
-        # Auto-detect image type by extension
-        image_extensions = {'.jpg', '.jpeg', '.gif', '.png', '.mp4'}
-        ext = os.path.splitext(uploaded_file.name)[1].lower()
-        if ext in image_extensions:
-            file_type = 'image'
-        else:
-            file_type = request.data.get('file_type', 'other')
-            if file_type not in dict(ActivityEvidence.TYPE_CHOICES):
-                file_type = 'other'
 
         # Auto-assign next order
         max_order = activity.evidences.filter(enabled=True).aggregate(
@@ -503,7 +531,8 @@ class ActivityEvidenceListCreateView(ActivityBaseView):
         evidence = ActivityEvidence.objects.create(
             activity=activity,
             file='',
-            file_name=uploaded_file.name,
+            name=(request.data.get('name') or '').strip(),
+            file_name=file_name,
             file_type=file_type,
             order=next_order,
             detection=is_detection,
@@ -517,7 +546,6 @@ class ActivityEvidenceListCreateView(ActivityBaseView):
         )
 
         # Save file to storage
-        file_content = uploaded_file.read()
         saved_path = default_storage.save(file_path, ContentFile(file_content))
         evidence.file = saved_path
 
@@ -592,6 +620,10 @@ class ActivityEvidenceDetailView(ActivityBaseView):
                     required=False,
                     help_text='Tipo do arquivo',
                 ),
+                'content': serializers.CharField(
+                    required=False,
+                    help_text='Conteúdo em texto (apenas para nota, texto, código fonte e body text)',
+                ),
             },
         ),
         responses={200: ActivityEvidenceSerializer},
@@ -607,6 +639,41 @@ class ActivityEvidenceDetailView(ActivityBaseView):
         if name is not None:
             evidence.name = name.strip()
             update_fields.append('name')
+
+        # Rewrite the stored text for evidences edited in the console
+        content = request.data.get('content')
+        if content is not None:
+            target_type = request.data.get('file_type') or evidence.file_type
+            if target_type not in ActivityEvidenceListCreateView.TEXT_TYPES:
+                return Response(
+                    {'detail': 'Só é possível editar o conteúdo de evidências do tipo nota, texto, código fonte ou body text.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            file_content = str(content).encode('utf-8')
+            file_path = evidence.file.name
+            if file_path:
+                default_storage.delete(file_path)
+            else:
+                file_path = os.path.join(
+                    'evidences',
+                    str(evidence.activity.pentest.company_id),
+                    str(evidence.activity.pentest_id),
+                    str(evidence.id),
+                )
+
+            evidence.file = default_storage.save(file_path, ContentFile(file_content))
+            update_fields.append('file')
+
+            if target_type in {'text', 'source_code', 'note'}:
+                try:
+                    evidence.thumbnail = _generate_text_thumbnail(
+                        file_content, evidence.file.name, target_type,
+                    )
+                    if 'thumbnail' not in update_fields:
+                        update_fields.append('thumbnail')
+                except Exception:
+                    pass
 
         order = request.data.get('order')
         if order is not None:

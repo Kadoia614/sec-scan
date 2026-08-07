@@ -870,7 +870,10 @@ class ResponseLogDetailView(DetectionBaseView):
 # ──────────────────────────────────────────────
 
 class DetectionEvidenceListCreateView(DetectionBaseView):
-    parser_classes = [MultiPartParser, FormParser]
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    # Types that can be written straight from the console, with no file upload
+    TEXT_TYPES = {'note', 'text', 'source_code', 'body_text'}
 
     @extend_schema(
         summary='Listar evidências de uma detecção',
@@ -935,21 +938,41 @@ class DetectionEvidenceListCreateView(DetectionBaseView):
             )
 
         uploaded_file = request.FILES.get('file')
-        if not uploaded_file:
+        content = request.data.get('content')
+
+        # Text evidences (notes and body text) can be typed in the console
+        # instead of uploaded, in which case the text becomes the file.
+        if uploaded_file:
+            file_content = uploaded_file.read()
+            file_name = uploaded_file.name
+            ext = os.path.splitext(file_name)[1].lower()
+
+            image_extensions = {'.jpg', '.jpeg', '.gif', '.png', '.mp4'}
+            if ext in image_extensions:
+                file_type = 'image'
+            else:
+                file_type = request.data.get('file_type', 'other')
+                if file_type not in dict(DetectionEvidence.TYPE_CHOICES):
+                    file_type = 'other'
+        elif content is not None:
+            from secmatrix.views.activity import _slugify_file_name
+
+            file_type = request.data.get('file_type', 'note')
+            if file_type not in self.TEXT_TYPES:
+                return Response(
+                    {'detail': 'Conteúdo em texto só é aceito para evidências do tipo nota, texto, código fonte ou body text.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            file_content = str(content).encode('utf-8')
+            ext = '.txt'
+            name = (request.data.get('name') or '').strip()
+            file_name = f'{_slugify_file_name(name) or file_type}.txt'
+        else:
             return Response(
-                {'detail': 'Nenhum arquivo enviado.'},
+                {'detail': 'Envie um arquivo ou o conteúdo em texto.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
-        # Determine type from request or auto-detect for images
-        image_extensions = {'.jpg', '.jpeg', '.gif', '.png', '.mp4'}
-        ext = os.path.splitext(uploaded_file.name)[1].lower()
-        if ext in image_extensions:
-            file_type = 'image'
-        else:
-            file_type = request.data.get('file_type', 'other')
-            if file_type not in dict(DetectionEvidence.TYPE_CHOICES):
-                file_type = 'other'
 
         # Determine parent (detection or response)
         response_pk = request.data.get('response_id')
@@ -980,7 +1003,8 @@ class DetectionEvidenceListCreateView(DetectionBaseView):
             detection=detection if not response_log else None,
             response=response_log,
             file='',
-            file_name=uploaded_file.name,
+            name=(request.data.get('name') or '').strip(),
+            file_name=file_name,
             file_type=file_type,
             order=next_order,
         )
@@ -989,12 +1013,12 @@ class DetectionEvidenceListCreateView(DetectionBaseView):
             'detection_evidences', str(pentest.company_id), str(pentest.id), str(evidence.id)
         )
 
-        file_content = uploaded_file.read()
         saved_path = default_storage.save(file_path, ContentFile(file_content))
         evidence.file = saved_path
 
         # Generate thumbnail for images
         thumbnail_extensions = {'.jpg', '.jpeg', '.gif', '.png'}
+        text_thumbnail_types = {'text', 'source_code', 'note'}
         if ext in thumbnail_extensions:
             try:
                 from PIL import Image as PILImage
@@ -1010,6 +1034,15 @@ class DetectionEvidenceListCreateView(DetectionBaseView):
                 thumb_path = file_path + '_thumb'
                 saved_thumb = default_storage.save(thumb_path, ContentFile(thumb_io.read()))
                 evidence.thumbnail = saved_thumb
+            except Exception:
+                pass
+        elif file_type in text_thumbnail_types:
+            try:
+                from secmatrix.views.activity import _generate_text_thumbnail
+
+                evidence.thumbnail = _generate_text_thumbnail(
+                    file_content, file_path, file_type,
+                )
             except Exception:
                 pass
 
@@ -1167,12 +1200,52 @@ class DetectionEvidenceDetailView(DetectionBaseView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
+        update_fields = []
+
         name = request.data.get('name')
         if name is not None:
             evidence.name = name
-            evidence.save(update_fields=['name', 'updated'])
+            update_fields.append('name')
 
-        return Response({'id': str(evidence.id), 'name': evidence.name})
+        # Rewrite the stored text for evidences edited in the console
+        content = request.data.get('content')
+        if content is not None:
+            target_type = request.data.get('file_type') or evidence.file_type
+            if target_type not in DetectionEvidenceListCreateView.TEXT_TYPES:
+                return Response(
+                    {'detail': 'Só é possível editar o conteúdo de evidências do tipo nota, texto, código fonte ou body text.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            file_content = str(content).encode('utf-8')
+            file_path = evidence.file.name
+            if file_path:
+                default_storage.delete(file_path)
+            else:
+                file_path = os.path.join(
+                    'detection_evidences', str(pentest.company_id),
+                    str(pentest.id), str(evidence.id),
+                )
+
+            evidence.file = default_storage.save(file_path, ContentFile(file_content))
+            update_fields.append('file')
+
+            if target_type in {'text', 'source_code', 'note'}:
+                try:
+                    from secmatrix.views.activity import _generate_text_thumbnail
+
+                    evidence.thumbnail = _generate_text_thumbnail(
+                        file_content, evidence.file.name, target_type,
+                    )
+                    update_fields.append('thumbnail')
+                except Exception:
+                    pass
+
+        if update_fields:
+            evidence.save(update_fields=update_fields + ['updated'])
+
+        serializer = DetectionEvidenceSerializer(evidence, context={'request': request})
+        return Response(serializer.data)
 
 
 # ──────────────────────────────────────────────
