@@ -23,14 +23,15 @@ from secmatrix.models import (
     PentestMember, Report, Retest, RetestActivity, RetestEvidence, User,
 )
 from secmatrix.views.pentest import FRAMEWORK_PRIORITY
+from secmatrix.services.report_i18n import DEFAULT_LANGUAGE, get_labels
 
 logger = logging.getLogger(__name__)
 
-MONTHS_PT = {
-    1: 'janeiro', 2: 'fevereiro', 3: 'março', 4: 'abril',
-    5: 'maio', 6: 'junho', 7: 'julho', 8: 'agosto',
-    9: 'setembro', 10: 'outubro', 11: 'novembro', 12: 'dezembro',
-}
+# Default-language (pt-br) label maps, kept for backwards compatibility.
+# Language-aware code should use `get_labels(lang)` instead.
+_PT_LABELS = get_labels(DEFAULT_LANGUAGE)
+
+MONTHS_PT = _PT_LABELS['months']
 
 RISK_ORDER = ['critical', 'high', 'medium', 'low', 'info']
 
@@ -50,12 +51,7 @@ RISK_COLORS = {
     'info': '#17a2b8',
 }
 
-STATUS_DISPLAY = {
-    'running': 'Em execução',
-    'success': 'Executado com sucesso',
-    'failure': 'Executado sem sucesso',
-    'caveat': 'Executado com ressalvas',
-}
+STATUS_DISPLAY = _PT_LABELS['status_display']
 
 STATUS_COLORS = {
     'running': '#9ca3af',     # gray-400
@@ -64,12 +60,7 @@ STATUS_COLORS = {
     'caveat': '#fb923c',      # orange-400
 }
 
-RETEST_STATUS_DISPLAY = {
-    'pending': 'Pendente',
-    'mitigated': 'Mitigado',
-    'not_reproducible': 'Não foi possível reproduzir',
-    'not_fixed': 'Não corrigido',
-}
+RETEST_STATUS_DISPLAY = _PT_LABELS['retest_status_display']
 
 RETEST_STATUS_COLORS = {
     'pending': '#9ca3af',
@@ -147,8 +138,9 @@ def _md_to_html(text):
     )
 
 
-def _generate_severity_chart(risk_counts):
+def _generate_severity_chart(risk_counts, lang=DEFAULT_LANGUAGE):
     """Generate a bar chart of severity distribution, return base64-encoded PNG."""
+    i18n = get_labels(lang)
     labels = []
     values = []
     colors = []
@@ -171,7 +163,7 @@ def _generate_severity_chart(risk_counts):
                 ha='center', va='bottom', fontweight='bold', fontsize=10,
             )
 
-    ax.set_title('Severidade', fontsize=14, fontweight='bold')
+    ax.set_title(i18n['chart_severity_title'], fontsize=14, fontweight='bold')
     ax.set_ylabel('')
     ax.set_ylim(0, max(values + [1]) + 1.5)
     ax.yaxis.set_major_locator(plt.MaxNLocator(integer=True))
@@ -202,21 +194,17 @@ DETECTION_STATUS_COLORS = {
     'not_integrated': '#374151',
 }
 
-DETECTION_STATUS_LABELS = {
-    'blocked': 'Bloqueado',
-    'partial_block': 'Bloqueado parcial',
-    'not_detected': 'Não detectado',
-    'detected': 'Detectado',
-    'partial_detect': 'Detectado parcial',
-    'not_applicable': 'Não aplicável',
-    'not_integrated': 'Não integrado',
-}
+DETECTION_STATUS_LABELS = _PT_LABELS['detection_status_labels']
 
 
-def _generate_detection_donuts(by_status_tool, by_status_siem, tool_rate, siem_rate):
+def _generate_detection_donuts(by_status_tool, by_status_siem, tool_rate, siem_rate,
+                               lang=DEFAULT_LANGUAGE):
     """Generate a single image with two donut charts side by side + legends, matching dashboard."""
     import matplotlib.patches as mpatches
     from matplotlib.patches import FancyBboxPatch as FBP
+
+    i18n = get_labels(lang)
+    status_labels = i18n['detection_status_labels']
 
     fig = plt.figure(figsize=(8, 6.5))
 
@@ -245,7 +233,7 @@ def _generate_detection_donuts(by_status_tool, by_status_siem, tool_rate, siem_r
         ax.set_aspect('equal')
         ax.text(0, 0.06, f'{rate:.2f}%', ha='center', va='center',
                 fontsize=16, fontweight='bold', color='#333')
-        ax.text(0, -0.18, 'Taxa de Detecção', ha='center', va='center',
+        ax.text(0, -0.18, i18n['chart_detection_rate'], ha='center', va='center',
                 fontsize=7, color='#888')
         ax.set_title(title, fontsize=9, fontweight='bold', pad=6)
 
@@ -257,7 +245,7 @@ def _generate_detection_donuts(by_status_tool, by_status_siem, tool_rate, siem_r
         for i, st in enumerate(DETECTION_STATUS_ORDER):
             y = len(DETECTION_STATUS_ORDER) - i - 0.5
             color = DETECTION_STATUS_COLORS.get(st, '#999')
-            label = DETECTION_STATUS_LABELS.get(st, st)
+            label = status_labels.get(st, st)
             count = by_status.get(st, 0)
 
             ax.add_patch(mpatches.FancyBboxPatch(
@@ -268,12 +256,12 @@ def _generate_detection_donuts(by_status_tool, by_status_siem, tool_rate, siem_r
             ax.text(9.7, y, str(count), ha='right', va='center',
                     fontsize=8, fontweight='bold', color='#333')
 
-    # Left: Ferramentas
-    _draw_donut(fig.add_subplot(gs[0, 0]), by_status_tool, 'Ferramentas de Segurança', tool_rate)
+    # Left: security tools
+    _draw_donut(fig.add_subplot(gs[0, 0]), by_status_tool, i18n['chart_tools_title'], tool_rate)
     _draw_legend(fig.add_subplot(gs[1, 0]), by_status_tool)
 
     # Right: SIEM
-    _draw_donut(fig.add_subplot(gs[0, 1]), by_status_siem, 'SIEM', siem_rate)
+    _draw_donut(fig.add_subplot(gs[0, 1]), by_status_siem, i18n['chart_siem_title'], siem_rate)
     _draw_legend(fig.add_subplot(gs[1, 1]), by_status_siem)
 
     buf = io.BytesIO()
@@ -283,30 +271,9 @@ def _generate_detection_donuts(by_status_tool, by_status_siem, tool_rate, siem_r
     return base64.b64encode(buf.read()).decode('utf-8')
 
 
-DETECTION_METHOD_LABELS = {
-    'siem': 'SIEM',
-    'edr': 'EDR',
-    'ids_ips': 'IDS/IPS',
-    'ndr': 'NDR',
-    'waf': 'WAF',
-    'dlp': 'DLP',
-    'av': 'Antivírus',
-    'email_gateway': 'Email Gateway',
-    'manual': 'Análise manual',
-    'threat_hunting': 'Threat Hunting',
-    'log_analysis': 'Análise de logs',
-    'user_report': 'Reporte de usuário',
-    'other': 'Outro',
-    'sem_apontamento': 'Sem apontamento',
-}
+DETECTION_METHOD_LABELS = _PT_LABELS['detection_method_labels']
 
-CONFIDENCE_LABELS = {
-    'critical': 'Crítica',
-    'high': 'Alta',
-    'medium': 'Média',
-    'low': 'Baixa',
-    'sem_apontamento': 'Sem apontamento',
-}
+CONFIDENCE_LABELS = _PT_LABELS['confidence_labels']
 
 CONFIDENCE_COLORS = {
     'critical': '#7e22ce',
@@ -316,20 +283,15 @@ CONFIDENCE_COLORS = {
     'sem_apontamento': '#6b7280',
 }
 
-RESPONSE_STATUS_LABELS = {
-    'no_incident': 'Não gerou incidente',
-    'responding': 'Respondendo',
-    'contained': 'Contido',
-    'eradicated': 'Erradicado',
-    'recovered': 'Recuperado',
-    'closed': 'Encerrado',
-}
+RESPONSE_STATUS_LABELS = _PT_LABELS['response_status_labels']
 
 RESPONSE_STATUS_ORDER = ['no_incident', 'responding', 'contained', 'eradicated', 'recovered', 'closed']
 
 
-def _generate_confidence_chart(by_confidence):
+def _generate_confidence_chart(by_confidence, lang=DEFAULT_LANGUAGE):
     """Generate a horizontal bar chart for confidence levels, return base64 PNG."""
+    i18n = get_labels(lang)
+    confidence_labels = i18n['confidence_labels']
     order = ['critical', 'high', 'medium', 'low', 'sem_apontamento']
     labels = []
     values = []
@@ -337,7 +299,7 @@ def _generate_confidence_chart(by_confidence):
 
     for conf in order:
         count = by_confidence.get(conf, 0)
-        labels.append(CONFIDENCE_LABELS.get(conf, conf))
+        labels.append(confidence_labels.get(conf, conf))
         values.append(count)
         colors.append(CONFIDENCE_COLORS.get(conf, '#999'))
 
@@ -353,7 +315,7 @@ def _generate_confidence_chart(by_confidence):
             ax.text(bar.get_width() + 0.2, bar.get_y() + bar.get_height() / 2,
                     str(val), ha='left', va='center', fontweight='bold', fontsize=9)
 
-    ax.set_title('Confiança das Detecções', fontsize=11, fontweight='bold')
+    ax.set_title(i18n['chart_confidence_title'], fontsize=11, fontweight='bold')
     ax.set_xlim(0, max(values + [1]) + 1.5)
     ax.xaxis.set_major_locator(plt.MaxNLocator(integer=True))
     ax.spines['top'].set_visible(False)
@@ -367,8 +329,9 @@ def _generate_confidence_chart(by_confidence):
     return base64.b64encode(buf.read()).decode('utf-8')
 
 
-def _generate_method_chart(by_method):
+def _generate_method_chart(by_method, lang=DEFAULT_LANGUAGE):
     """Generate a horizontal bar chart for detection methods, return base64 PNG."""
+    i18n = get_labels(lang)
     # Sort by count descending, exclude sem_apontamento
     items = sorted(
         [(k, v) for k, v in by_method.items() if k != 'sem_apontamento' and v > 0],
@@ -377,7 +340,7 @@ def _generate_method_chart(by_method):
     if not items:
         return ''
 
-    labels = [DETECTION_METHOD_LABELS.get(k, k) for k, _ in items]
+    labels = [i18n['detection_method_labels'].get(k, k) for k, _ in items]
     values = [v for _, v in items]
 
     fig, ax = plt.subplots(figsize=(8, max(2, len(items) * 0.5 + 1)))
@@ -389,7 +352,7 @@ def _generate_method_chart(by_method):
             ax.text(bar.get_width() + 0.2, bar.get_y() + bar.get_height() / 2,
                     str(val), ha='left', va='center', fontweight='bold', fontsize=9)
 
-    ax.set_title('Detecções por Método', fontsize=11, fontweight='bold')
+    ax.set_title(i18n['chart_method_title'], fontsize=11, fontweight='bold')
     ax.set_xlim(0, max(values + [1]) + 1.5)
     ax.xaxis.set_major_locator(plt.MaxNLocator(integer=True))
     ax.spines['top'].set_visible(False)
@@ -403,7 +366,7 @@ def _generate_method_chart(by_method):
     return base64.b64encode(buf.read()).decode('utf-8')
 
 
-def _generate_attack_chain_chart(activities, pentest_name):
+def _generate_attack_chain_chart(activities, pentest_name, lang=DEFAULT_LANGUAGE):
     """Generate a dependency graph (attack chain) as a landscape base64 PNG.
 
     Root node = pentest name.
@@ -513,10 +476,7 @@ def _generate_attack_chain_chart(activities, pentest_name):
         'critical': '#a855f7', 'high': '#ef4444', 'medium': '#f97316',
         'low': '#eab308', 'info': '#3b82f6',
     }
-    status_labels = {
-        'running': 'Em execução', 'success': 'Sucesso',
-        'failure': 'Sem sucesso', 'caveat': 'Com ressalvas',
-    }
+    status_labels = get_labels(lang)['attack_chain_status']
 
     # Create figure (landscape) — cap size to avoid decompression bomb
     fig_w = min(max(total_w * 1.1, 8), 40)
@@ -621,9 +581,11 @@ def _generate_attack_chain_chart(activities, pentest_name):
     return base64.b64encode(buf.read()).decode('utf-8')
 
 
-def _compute_blue_team_data(pentest, activities):
+def _compute_blue_team_data(pentest, activities, lang=DEFAULT_LANGUAGE):
     """Compute all blue team data for the PDF report using stats_service."""
     from secmatrix.stats_service import get_or_compute_stats
+
+    i18n = get_labels(lang)
 
     total_items = len(activities)
     if total_items == 0:
@@ -653,7 +615,7 @@ def _compute_blue_team_data(pentest, activities):
 
     # Generate combined donut chart (single image with both donuts)
     detection_donuts_b64 = _generate_detection_donuts(
-        by_status_tool, by_status_siem, tool_rate, siem_rate,
+        by_status_tool, by_status_siem, tool_rate, siem_rate, lang,
     )
 
     # Build comparison table rows
@@ -661,7 +623,7 @@ def _compute_blue_team_data(pentest, activities):
     for st in DETECTION_STATUS_ORDER:
         comparison_rows.append({
             'status': st,
-            'label': DETECTION_STATUS_LABELS.get(st, st),
+            'label': i18n['detection_status_labels'].get(st, st),
             'tool_count': by_status_tool.get(st, 0),
             'siem_count': by_status_siem.get(st, 0),
         })
@@ -683,12 +645,12 @@ def _compute_blue_team_data(pentest, activities):
 
     # Detection method chart
     by_method = det.get('by_method', {})
-    method_chart_b64 = _generate_method_chart(by_method)
+    method_chart_b64 = _generate_method_chart(by_method, lang)
 
     # Method table rows (sorted by count desc, for table fallback)
     method_rows = sorted(
         [
-            {'method': DETECTION_METHOD_LABELS.get(k, k), 'count': v}
+            {'method': i18n['detection_method_labels'].get(k, k), 'count': v}
             for k, v in by_method.items() if v > 0
         ],
         key=lambda x: x['count'], reverse=True,
@@ -696,13 +658,13 @@ def _compute_blue_team_data(pentest, activities):
 
     # Confidence chart
     by_confidence = det.get('by_confidence', {})
-    confidence_chart_b64 = _generate_confidence_chart(by_confidence)
+    confidence_chart_b64 = _generate_confidence_chart(by_confidence, lang)
 
     # Confidence rows
     confidence_order = ['critical', 'high', 'medium', 'low', 'sem_apontamento']
     confidence_rows = [
         {
-            'label': CONFIDENCE_LABELS.get(c, c),
+            'label': i18n['confidence_labels'].get(c, c),
             'count': by_confidence.get(c, 0),
             'color': CONFIDENCE_COLORS.get(c, '#999'),
         }
@@ -717,11 +679,12 @@ def _compute_blue_team_data(pentest, activities):
     )
     no_incident_count = max(total_items - other_response_count, 0)
     response_rows = []
+    response_labels = i18n['response_status_labels']
     for st in RESPONSE_STATUS_ORDER:
         if st == 'no_incident':
-            response_rows.append({'label': RESPONSE_STATUS_LABELS[st], 'count': no_incident_count})
+            response_rows.append({'label': response_labels[st], 'count': no_incident_count})
         else:
-            response_rows.append({'label': RESPONSE_STATUS_LABELS.get(st, st), 'count': resp_by_status.get(st, 0)})
+            response_rows.append({'label': response_labels.get(st, st), 'count': resp_by_status.get(st, 0)})
     has_responses = resp.get('total', 0) > 0
 
     return {
@@ -809,8 +772,9 @@ def _get_evidence_data(evidence, figure_counter):
     return result
 
 
-def _build_finding_data(activity, figure_counter):
+def _build_finding_data(activity, figure_counter, lang=DEFAULT_LANGUAGE):
     """Transform an Activity into template-ready finding dict."""
+    i18n = get_labels(lang)
     risk = activity.risk or 'info'
 
     # Build affected resources from origin + destination
@@ -835,18 +799,24 @@ def _build_finding_data(activity, figure_counter):
         figure_counter += 1
         evidences_data.append(_get_evidence_data(ev, figure_counter))
 
+    # Framework catalog names: pt-br reports prefer the translated name
+    def _catalog_name(obj):
+        if lang == 'pt-br':
+            return obj.name_pt or obj.name
+        return obj.name or obj.name_pt
+
     # MITRE technique info
     technique_name = ''
     technique_id = ''
     if activity.technique:
-        technique_name = activity.technique.name_pt or activity.technique.name
+        technique_name = _catalog_name(activity.technique)
         technique_id = activity.technique.mitre_id
 
     # OWASP item info
     owasp_item_name = ''
     owasp_item_id = ''
     if activity.owasp_item:
-        owasp_item_name = activity.owasp_item.name_pt or activity.owasp_item.name
+        owasp_item_name = _catalog_name(activity.owasp_item)
         owasp_item_id = activity.owasp_item.owasp_id
 
     # Framework reference (generic label for the template)
@@ -867,7 +837,7 @@ def _build_finding_data(activity, figure_counter):
         'risk': risk,
         'risk_display': RISK_DISPLAY.get(risk, risk),
         'status': activity.status,
-        'status_display': STATUS_DISPLAY.get(activity.status, activity.status),
+        'status_display': i18n['status_display'].get(activity.status, activity.status),
         'status_color': STATUS_COLORS.get(activity.status, '#666'),
         'affected_resources': affected_resources,
         'tactical_position_name': activity.tactical_position.name if activity.tactical_position else '',
@@ -917,7 +887,7 @@ def _build_finding_data(activity, figure_counter):
     }, figure_counter
 
 
-def _build_framework_sections(findings, activities, pentest_frameworks):
+def _build_framework_sections(findings, activities, pentest_frameworks, lang=DEFAULT_LANGUAGE):
     """Group findings into framework sections, respecting priority order.
 
     Each section is a dict with 'name', 'framework_type', and 'findings'.
@@ -988,7 +958,7 @@ def _build_framework_sections(findings, activities, pentest_frameworks):
 
     if unassigned:
         sections.append({
-            'name': 'Outros',
+            'name': get_labels(lang)['other_section'],
             'framework_type': '',
             'findings': unassigned,
         })

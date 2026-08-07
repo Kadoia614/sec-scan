@@ -24,15 +24,14 @@ from secmatrix.models import (
 )
 from secmatrix.views.pentest import FRAMEWORK_PRIORITY
 from secmatrix.services.report_generator import (
-    MONTHS_PT, RISK_ORDER, RISK_DISPLAY, RISK_COLORS,
-    STATUS_DISPLAY, STATUS_COLORS,
-    RETEST_STATUS_DISPLAY, RETEST_STATUS_COLORS,
-    DETECTION_STATUS_LABELS,
+    RISK_ORDER, RISK_DISPLAY, RISK_COLORS,
+    STATUS_COLORS, RETEST_STATUS_COLORS,
     _md_to_html, _load_image_b64, _get_evidence_data,
     _build_finding_data, _build_framework_sections,
     _generate_severity_chart, _generate_attack_chain_chart,
     _compute_blue_team_data, _get_pentest_type_display,
 )
+from secmatrix.services import report_i18n
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +44,10 @@ def collect_report_data(report):
     """
     pentest = report.pentest
     company = pentest.company
+
+    # Report language comes from the company configuration
+    lang = report_i18n.get_company_language(company)
+    labels = report_i18n.get_labels(lang)
 
     # Get activities ordered by start_datetime (nulls last)
     activities = Activity.objects.filter(
@@ -70,13 +73,13 @@ def collect_report_data(report):
     findings = []
     figure_counter = 0
     for act in activities:
-        finding_data, figure_counter = _build_finding_data(act, figure_counter)
+        finding_data, figure_counter = _build_finding_data(act, figure_counter, lang)
         findings.append(finding_data)
 
     # Group findings into framework sections
     multiple_frameworks = len(pentest_frameworks) > 1
     framework_sections = _build_framework_sections(
-        findings, activities, pentest_frameworks,
+        findings, activities, pentest_frameworks, lang,
     )
 
     # If a retest is linked, enrich findings with retest data
@@ -95,7 +98,7 @@ def collect_report_data(report):
             ra = ra_map.get(str(act.pk))
             if ra and idx < len(findings):
                 findings[idx]['retest_status'] = ra.status
-                findings[idx]['retest_status_display'] = RETEST_STATUS_DISPLAY.get(
+                findings[idx]['retest_status_display'] = labels['retest_status_display'].get(
                     ra.status, ra.status
                 )
                 findings[idx]['retest_status_color'] = RETEST_STATUS_COLORS.get(
@@ -135,7 +138,7 @@ def collect_report_data(report):
             det_map[str(d.activity_id)] = d
 
         def _fmt_dt(dt):
-            return dt.strftime('%d/%m/%Y %H:%M') if dt else None
+            return report_i18n.format_short_datetime(dt, lang) if dt else None
 
         for idx, act in enumerate(activities):
             d = det_map.get(str(act.pk))
@@ -151,15 +154,19 @@ def collect_report_data(report):
                 ) if detected_by else None
                 has_action = d.status_tool != 'not_detected' or d.status_siem != 'not_detected'
                 f['detection_has_action'] = has_action
-                f['detection_method'] = d.get_detection_method_display()
+                f['detection_method'] = labels['detection_method_labels'].get(
+                    d.detection_method, d.get_detection_method_display()
+                )
                 f['detection_source'] = d.detection_source or None
-                f['detection_confidence'] = d.get_confidence_display()
-                f['detection_is_tp'] = 'Sim' if d.is_true_positive else 'Não'
+                f['detection_confidence'] = labels['confidence_labels'].get(
+                    d.confidence, d.get_confidence_display()
+                )
+                f['detection_is_tp'] = labels['yes'] if d.is_true_positive else labels['no']
 
-                f['detection_status_tool'] = DETECTION_STATUS_LABELS.get(
+                f['detection_status_tool'] = labels['detection_status_labels'].get(
                     d.status_tool, d.status_tool
                 )
-                f['detection_status_siem'] = DETECTION_STATUS_LABELS.get(
+                f['detection_status_siem'] = labels['detection_status_labels'].get(
                     d.status_siem, d.status_siem
                 )
 
@@ -189,7 +196,9 @@ def collect_report_data(report):
                 ).select_related('responded_by').order_by('-response_started_at').first()
                 if resp:
                     f['has_response'] = True
-                    f['response_status'] = resp.get_status_display()
+                    f['response_status'] = labels['response_status_labels'].get(
+                        resp.status, resp.get_status_display()
+                    )
                     responded_by = resp.responded_by
                     f['response_responded_by'] = (
                         f'{responded_by.first_name} {responded_by.last_name}'.strip()
@@ -206,15 +215,15 @@ def collect_report_data(report):
     risk_counts = Counter(a.risk or 'info' for a in activities)
 
     # Generate severity chart
-    severity_chart_b64 = _generate_severity_chart(risk_counts)
+    severity_chart_b64 = _generate_severity_chart(risk_counts, lang)
 
     # Generate attack chain (dependency graph)
-    attack_chain_b64 = _generate_attack_chain_chart(activities, pentest.name)
+    attack_chain_b64 = _generate_attack_chain_chart(activities, pentest.name, lang)
 
     # Blue team data (only if blue team enabled)
     detection_data = None
     if pentest.blue_team_enabled:
-        detection_data = _compute_blue_team_data(pentest, list(activities))
+        detection_data = _compute_blue_team_data(pentest, list(activities), lang)
 
     # Build stakeholders list (deduped, ordered by group then name)
     def _user_entry(user, fallback_company):
@@ -268,11 +277,12 @@ def collect_report_data(report):
     stakeholders = sorted(stakeholders_raw, key=_stakeholder_sort_key)
 
     # Author
+    system_author = labels['system_author']
     author = report.generated_by
     author_name = (
         f'{author.first_name} {author.last_name}'.strip()
-        if author else 'Sistema'
-    ) or (author.email if author else 'Sistema')
+        if author else system_author
+    ) or (author.email if author else system_author)
 
     # Classification
     classification_map = dict(Report.CLASSIFICATION_CHOICES)
@@ -288,19 +298,19 @@ def collect_report_data(report):
     offsec_logo_b64 = _load_image_b64('offsec_team.png')
     s_logo_b64 = _load_image_b64('s_logo.png')
 
-    # Date formatting (pt-BR)
+    # Date formatting (follows the company report language)
     def _fmt_full(dt):
-        return f'{dt.day} de {MONTHS_PT[dt.month]} de {dt.year}'
+        return report_i18n.format_full_date(dt, lang)
 
     def _fmt_month_year(dt):
-        return f'{MONTHS_PT[dt.month]} de {dt.year}'
+        return report_i18n.format_month_year(dt, lang)
 
     report_date = _fmt_full(report.created) if report.created else _fmt_full(datetime.now())
     start_date = _fmt_month_year(pentest.start_date) if pentest.start_date else '-'
     end_date = _fmt_month_year(pentest.end_date) if pentest.end_date else '-'
 
     def _fmt_datetime(dt):
-        return f'{dt.day} de {MONTHS_PT[dt.month]} de {dt.year} {dt.strftime("%H:%M")}'
+        return report_i18n.format_full_datetime(dt, lang)
 
     # Build version history from all completed reports of this pentest
     version_history = []
@@ -312,8 +322,8 @@ def collect_report_data(report):
         prev_author = prev.generated_by
         prev_author_name = (
             f'{prev_author.first_name} {prev_author.last_name}'.strip()
-            if prev_author else 'Sistema'
-        ) or (prev_author.email if prev_author else 'Sistema')
+            if prev_author else system_author
+        ) or (prev_author.email if prev_author else system_author)
         version_history.append({
             'version': prev.version,
             'date': _fmt_datetime(prev.created),
@@ -326,7 +336,23 @@ def collect_report_data(report):
         'author': author_name,
     })
 
+    # Translated hardcoded strings for the HTML template, with the report
+    # placeholders (company, dates, ...) already interpolated.
+    strings = report_i18n.get_strings(
+        lang,
+        company_name=company.name,
+        consultant_company=consultant_company,
+        pentest_name=pentest.name,
+        pentest_type_display=_get_pentest_type_display(pentest),
+        start_date=start_date,
+        end_date=end_date,
+        retest_name=retest_summary.get('name', ''),
+    )
+
     return {
+        't': strings,
+        'report_language': lang,
+        'html_lang': report_i18n.get_html_lang(lang),
         'company_name': company.name,
         'consultant_company': consultant_company,
         'pentest_name': pentest.name,

@@ -1,0 +1,905 @@
+"""Translations for the report templates and generated charts.
+
+The company (`Company.report_language`) decides which language every hardcoded
+string of the report is rendered in. Two languages are supported: `pt-br` and
+`en`.
+
+Two kinds of translations live here:
+
+* `get_labels(lang)` — labels used from Python (chart titles, status maps,
+  month names). Consumed by `report_generator` / `report_data_collector`.
+* `get_strings(lang, **fmt)` — every hardcoded string of the HTML template,
+  exposed to it as the `t` context variable. Prose entries may contain
+  `{placeholders}` which are filled with the `fmt` values.
+"""
+
+DEFAULT_LANGUAGE = 'pt-br'
+
+LANGUAGE_CHOICES = [
+    ('pt-br', 'Português (Brasil)'),
+    ('en', 'English'),
+]
+
+SUPPORTED_LANGUAGES = [code for code, _ in LANGUAGE_CHOICES]
+
+# html lang attribute per language
+HTML_LANG = {
+    'pt-br': 'pt-BR',
+    'en': 'en',
+}
+
+
+def normalize_language(value):
+    """Return a supported language code for any input (falls back to default)."""
+    if not value:
+        return DEFAULT_LANGUAGE
+
+    value = str(value).strip().lower().replace('_', '-')
+    if value in SUPPORTED_LANGUAGES:
+        return value
+
+    # Accept variants like 'pt', 'pt-BR', 'en-US'
+    prefix = value.split('-')[0]
+    if prefix == 'pt':
+        return 'pt-br'
+    if prefix == 'en':
+        return 'en'
+
+    return DEFAULT_LANGUAGE
+
+
+def get_company_language(company):
+    """Report language configured for a company."""
+    return normalize_language(getattr(company, 'report_language', None))
+
+
+def get_pentest_language(pentest):
+    """Report language configured for the company owning a pentest."""
+    return get_company_language(getattr(pentest, 'company', None))
+
+
+# ---------------------------------------------------------------------------
+# Labels used from Python code (charts, status maps, dates)
+# ---------------------------------------------------------------------------
+
+_LABELS = {
+    'pt-br': {
+        'months': {
+            1: 'janeiro', 2: 'fevereiro', 3: 'março', 4: 'abril',
+            5: 'maio', 6: 'junho', 7: 'julho', 8: 'agosto',
+            9: 'setembro', 10: 'outubro', 11: 'novembro', 12: 'dezembro',
+        },
+        'status_display': {
+            'running': 'Em execução',
+            'success': 'Executado com sucesso',
+            'failure': 'Executado sem sucesso',
+            'caveat': 'Executado com ressalvas',
+        },
+        'attack_chain_status': {
+            'running': 'Em execução',
+            'success': 'Sucesso',
+            'failure': 'Sem sucesso',
+            'caveat': 'Com ressalvas',
+        },
+        'retest_status_display': {
+            'pending': 'Pendente',
+            'mitigated': 'Mitigado',
+            'not_reproducible': 'Não foi possível reproduzir',
+            'not_fixed': 'Não corrigido',
+        },
+        'detection_status_labels': {
+            'blocked': 'Bloqueado',
+            'partial_block': 'Bloqueado parcial',
+            'not_detected': 'Não detectado',
+            'detected': 'Detectado',
+            'partial_detect': 'Detectado parcial',
+            'not_applicable': 'Não aplicável',
+            'not_integrated': 'Não integrado',
+        },
+        'detection_method_labels': {
+            'siem': 'SIEM',
+            'edr': 'EDR',
+            'ids_ips': 'IDS/IPS',
+            'ndr': 'NDR',
+            'waf': 'WAF',
+            'dlp': 'DLP',
+            'av': 'Antivírus',
+            'email_gateway': 'Email Gateway',
+            'manual': 'Análise manual',
+            'threat_hunting': 'Threat Hunting',
+            'log_analysis': 'Análise de logs',
+            'user_report': 'Reporte de usuário',
+            'other': 'Outro',
+            'sem_apontamento': 'Sem apontamento',
+        },
+        'confidence_labels': {
+            'critical': 'Crítica',
+            'high': 'Alta',
+            'medium': 'Média',
+            'low': 'Baixa',
+            'sem_apontamento': 'Sem apontamento',
+        },
+        'response_status_labels': {
+            'no_incident': 'Não gerou incidente',
+            'responding': 'Respondendo',
+            'contained': 'Contido',
+            'eradicated': 'Erradicado',
+            'recovered': 'Recuperado',
+            'closed': 'Encerrado',
+        },
+        'chart_severity_title': 'Severidade',
+        'chart_detection_rate': 'Taxa de Detecção',
+        'chart_tools_title': 'Ferramentas de Segurança',
+        'chart_siem_title': 'SIEM',
+        'chart_confidence_title': 'Confiança das Detecções',
+        'chart_method_title': 'Detecções por Método',
+        'other_section': 'Outros',
+        'system_author': 'Sistema',
+        'yes': 'Sim',
+        'no': 'Não',
+    },
+    'en': {
+        'months': {
+            1: 'January', 2: 'February', 3: 'March', 4: 'April',
+            5: 'May', 6: 'June', 7: 'July', 8: 'August',
+            9: 'September', 10: 'October', 11: 'November', 12: 'December',
+        },
+        'status_display': {
+            'running': 'In progress',
+            'success': 'Executed successfully',
+            'failure': 'Executed without success',
+            'caveat': 'Executed with caveats',
+        },
+        'attack_chain_status': {
+            'running': 'In progress',
+            'success': 'Success',
+            'failure': 'No success',
+            'caveat': 'With caveats',
+        },
+        'retest_status_display': {
+            'pending': 'Pending',
+            'mitigated': 'Mitigated',
+            'not_reproducible': 'Could not be reproduced',
+            'not_fixed': 'Not fixed',
+        },
+        'detection_status_labels': {
+            'blocked': 'Blocked',
+            'partial_block': 'Partially blocked',
+            'not_detected': 'Not detected',
+            'detected': 'Detected',
+            'partial_detect': 'Partially detected',
+            'not_applicable': 'Not applicable',
+            'not_integrated': 'Not integrated',
+        },
+        'detection_method_labels': {
+            'siem': 'SIEM',
+            'edr': 'EDR',
+            'ids_ips': 'IDS/IPS',
+            'ndr': 'NDR',
+            'waf': 'WAF',
+            'dlp': 'DLP',
+            'av': 'Antivirus',
+            'email_gateway': 'Email Gateway',
+            'manual': 'Manual analysis',
+            'threat_hunting': 'Threat Hunting',
+            'log_analysis': 'Log analysis',
+            'user_report': 'User report',
+            'other': 'Other',
+            'sem_apontamento': 'No finding',
+        },
+        'confidence_labels': {
+            'critical': 'Critical',
+            'high': 'High',
+            'medium': 'Medium',
+            'low': 'Low',
+            'sem_apontamento': 'No finding',
+        },
+        'response_status_labels': {
+            'no_incident': 'No incident raised',
+            'responding': 'Responding',
+            'contained': 'Contained',
+            'eradicated': 'Eradicated',
+            'recovered': 'Recovered',
+            'closed': 'Closed',
+        },
+        'chart_severity_title': 'Severity',
+        'chart_detection_rate': 'Detection Rate',
+        'chart_tools_title': 'Security Tools',
+        'chart_siem_title': 'SIEM',
+        'chart_confidence_title': 'Detection Confidence',
+        'chart_method_title': 'Detections by Method',
+        'other_section': 'Other',
+        'system_author': 'System',
+        'yes': 'Yes',
+        'no': 'No',
+    },
+}
+
+
+def get_labels(lang=None):
+    """Return the Python-side label map for a language."""
+    return _LABELS[normalize_language(lang)]
+
+
+# ---------------------------------------------------------------------------
+# Date formatting
+# ---------------------------------------------------------------------------
+
+def format_full_date(dt, lang=None):
+    """`22 de março de 2026` / `March 22, 2026`."""
+    lang = normalize_language(lang)
+    month = _LABELS[lang]['months'][dt.month]
+    if lang == 'en':
+        return f'{month} {dt.day}, {dt.year}'
+    return f'{dt.day} de {month} de {dt.year}'
+
+
+def format_month_year(dt, lang=None):
+    """`março de 2026` / `March 2026`."""
+    lang = normalize_language(lang)
+    month = _LABELS[lang]['months'][dt.month]
+    if lang == 'en':
+        return f'{month} {dt.year}'
+    return f'{month} de {dt.year}'
+
+
+def format_full_datetime(dt, lang=None):
+    """Full date plus `HH:MM`."""
+    return f'{format_full_date(dt, lang)} {dt.strftime("%H:%M")}'
+
+
+def format_short_datetime(dt, lang=None):
+    """`22/03/2026 14:30` / `03/22/2026 14:30`."""
+    if normalize_language(lang) == 'en':
+        return dt.strftime('%m/%d/%Y %H:%M')
+    return dt.strftime('%d/%m/%Y %H:%M')
+
+
+# ---------------------------------------------------------------------------
+# Template strings (exposed to the HTML template as `t`)
+# ---------------------------------------------------------------------------
+
+_STRINGS = {
+    'pt-br': {
+        # Page furniture
+        'page_header_prefix': 'Relatório técnico –',
+        'page_footer_between': 'Documento confidencial entre',
+        'page_footer_and': 'e',
+        'page_word': 'Página:',
+        'page_of': 'de',
+
+        # Cover
+        'cover_title_line1': 'Relatório',
+        'cover_title_line2': 'Técnico',
+        'cover_subtitle': 'Teste de Invasão',
+        'cover_client_label': 'Executado para:',
+
+        # 1. Document details
+        'document_details': 'Detalhes do Documento',
+        'classification': 'Classificação',
+        'last_revision': 'Última revisão',
+        'author': 'Autor',
+        'version': 'Versão',
+        'col_identification': 'Identificação',
+        'col_date': 'Data',
+        'col_author': 'Autor',
+        'stakeholders': 'Partes interessadas',
+        'col_company': 'Empresa',
+        'col_name': 'Nome',
+        'col_contact': 'Contato',
+
+        # 2. TOC
+        'table_of_contents': 'Sumário',
+
+        # 3. Executive summary
+        'executive_summary': 'Sumário Executivo',
+        'overview': 'Overview',
+        'scope': 'Contexto e escopo',
+        'methodology': 'Metodologia',
+        'observations': 'Principais Observações de Melhoria dos Controles e Processos',
+        'results_summary': 'Sumário dos resultados',
+        'severity_classification': 'Tabela de classificação por severidade',
+        'attack_chain': 'Cadeia de Ataque',
+        'blue_team_kpis': 'Indicadores do Blue Team',
+        'detection_consolidated': 'Detecção consolidada — Ferramentas vs SIEM',
+        'mttd_mttc': 'MTTD & MTTC — Ferramentas vs SIEM',
+        'tool_efficacy': 'Eficácia por ferramenta de detecção',
+        'position_coverage': 'Cobertura por posição tática',
+        'detection_metrics': 'Métricas de detecção',
+        'incident_response': 'Resposta a incidentes',
+
+        'exec_intro_p1': (
+            'O documento tem como objetivo destacar as conclusões identificadas durante a '
+            '"Avaliação de Segurança" na infraestrutura da "{company_name}", conforme descrito '
+            'na seção "3.2 Contexto e Escopo".'
+        ),
+        'exec_intro_p2': (
+            'Os resultados apresentados refletem a metodologia e o processo seguido pelo analista '
+            'durante a realização dos testes, evidenciando as etapas e técnicas utilizadas para '
+            'identificar e explorar vulnerabilidades no ambiente. A análise inclui uma visão '
+            'detalhada dos pontos de entrada, exploração de falhas e os caminhos traçados para '
+            'atingir os objetivos dos testes dentro do prazo estabelecido.'
+        ),
+        'exec_intro_p3': 'Para cada apontamento, as seguintes informações são fornecidas:',
+        'finding_info_items': [
+            {'label': 'Severidade:', 'text': 'a pontuação do apontamento ("3.5.1 Tabela de classificação por severidade").'},
+            {'label': 'Recursos afetados:', 'text': 'quais componentes o apontamento está presente e/ou relacionado.'},
+            {'label': 'Status:', 'text': 'status atual do apontamento.'},
+            {'label': 'Descrição:', 'text': 'tipo e contexto do apontamento detectado.'},
+            {'label': 'Prova de Conceito:', 'text': 'evidências e/ou etapas para reprodução.'},
+            {'label': 'Remediação sugerida:', 'text': 'configurações ou ações necessárias para remediar o apontamento.'},
+        ],
+
+        # Default texts when the pentest content is empty
+        'default_overview': (
+            '<p>Entre o período de {start_date} até {end_date} o time realizou o teste de '
+            'invasão em metodologia {pentest_type_display}.</p>'
+        ),
+        'default_scope': (
+            '<p>Por se tratar de um teste de segurança em metodologia {pentest_type_display}, os '
+            'analistas envolvidos no teste realizaram a avaliação de segurança tendo como escopo '
+            'a identificação de vulnerabilidades e obtenção de acesso a dados confidenciais.</p>'
+        ),
+        'default_methodology': (
+            '<p>Os testes foram realizados baseados nos frameworks PTES (Penetration Testing '
+            'Execution Standard), OWASP Testing Guide v4.2 e MITRE ATT&amp;CK framework, tendo as '
+            'atividades do teste de invasão, seguido as etapas descritas abaixo:</p>'
+            '<ul>'
+            '<li><strong>Planejamento</strong> – coleta dos objetivos do cliente e definição das regras de abordagem;</li>'
+            '<li><strong>Coletas de informações e enumeração</strong> – realização de varredura, coleta de informações '
+            'e enumeração de potenciais vulnerabilidades e fraquezas para exploração;</li>'
+            '<li><strong>Descoberta, Exploração e Remediações</strong> – Validação das vulnerabilidades encontradas, '
+            'através da exploração e realização de novas descobertas a partir de novos acessos obtidos, oferecendo as '
+            'remediações e recomendações para aquilo que estiver fora de conformidade;</li>'
+            '<li><strong>Report</strong> – Documentação de todas as vulnerabilidades e possíveis explorações '
+            'encontradas, falhas e forças do cliente.</li>'
+            '</ul>'
+        ),
+        'default_observations': (
+            '<p>Dentre as principais observações de melhorias realizadas, podemos destacar:</p>'
+            '<ol>'
+            '<li>Implementação de um SIEM bem como tratamento e respostas a incidentes</li>'
+            '<li>Utilização de MFA e captcha em todas aplicações (internas e externas)</li>'
+            '<li>Utilização de cofre de senha para credenciais de alto privilégio e de credenciais de sistema</li>'
+            '<li>Implementar controle e segregação de rede</li>'
+            '<li>Monitoramento dos vazamentos de credenciais</li>'
+            '<li>Hardenização de servidores quanto as melhores práticas</li>'
+            '</ol>'
+        ),
+        'default_final_considerations': (
+            '<p>Este relatório apresentou os resultados da avaliação de segurança realizada no ambiente da '
+            '{company_name}. As vulnerabilidades identificadas foram documentadas com suas respectivas descrições, '
+            'impactos, provas de conceito e remediações sugeridas.</p>'
+            '<p>Recomenda-se que as vulnerabilidades críticas e de alta severidade sejam tratadas com prioridade, '
+            'seguidas das de média e baixa severidade. A implementação das remediações sugeridas contribuirá '
+            'significativamente para o fortalecimento da postura de segurança da organização.</p>'
+            '<p>Após a aplicação das correções, é aconselhável a realização de um reteste para validar a eficácia '
+            'das medidas implementadas.</p>'
+        ),
+
+        # 3.5 Results summary
+        'severity_chart_intro': 'O gráfico a seguir mostra o número de vulnerabilidades encontradas por severidade:',
+        'col_id': 'ID',
+        'col_vulnerability': 'Vulnerabilidade',
+        'col_severity': 'Severidade',
+        'col_status': 'Status',
+        'col_retest': 'Reteste',
+        'col_description': 'Descrição',
+        'severity_rows': [
+            {
+                'label': 'CRITICAL',
+                'css': 'critical',
+                'description': (
+                    'Vulnerabilidade que permite comprometer toda a aplicação, host e/ou infraestrutura. Em alguns '
+                    'casos, ela permite acesso, em leitura e/ou escrita, a dados altamente sensíveis, impactando '
+                    'totalmente os recursos em termos de confidencialidade, integridade e disponibilidade. Geralmente, '
+                    'tais vulnerabilidades podem ser exploradas sem a necessidade de credenciais válidas, sem '
+                    'dificuldade considerável e com a possibilidade de ataques automatizados, altamente confiáveis e '
+                    'acionáveis remotamente.'
+                ),
+            },
+            {
+                'label': 'HIGH',
+                'css': 'high',
+                'description': (
+                    'Vulnerabilidade que afeta significativamente a confidencialidade, integridade e disponibilidade '
+                    'de dados confidenciais e sensíveis. No entanto, os pré-requisitos para o ataque afetam a '
+                    'probabilidade de sucesso, como a presença de controles ou mitigações e a necessidade de um '
+                    'determinado conjunto de privilégios.'
+                ),
+            },
+            {
+                'label': 'MEDIUM',
+                'css': 'medium',
+                'description': (
+                    'Vulnerabilidade que permite obter apenas um conjunto limitado ou menos sensível de dados, '
+                    'comprometendo parcialmente a confidencialidade. Em alguns casos, pode afetar a integridade e a '
+                    'disponibilidade das informações, mas com um nível de severidade menor. Além disso, as chances de '
+                    'sucesso dessa vulnerabilidade podem depender de fatores externos e/ou condições fora do controle '
+                    'do atacante.'
+                ),
+            },
+            {
+                'label': 'LOW',
+                'css': 'low',
+                'description': (
+                    'Vulnerabilidade que resulta em uma perda limitada de confidencialidade, integridade e '
+                    'disponibilidade dos dados. Em alguns casos, depende de condições que não estão alinhadas a um '
+                    'cenário real ou exige que o atacante tenha acesso a credenciais com um alto nível de privilégios. '
+                    'Além disso, uma vulnerabilidade de baixa severidade pode fornecer informações úteis para explorar '
+                    'com sucesso uma vulnerabilidade de maior impacto.'
+                ),
+            },
+            {
+                'label': 'INFORMATIONAL',
+                'css': 'info',
+                'description': (
+                    'Problemas que não impactam diretamente a confidencialidade, integridade e disponibilidade. '
+                    'Geralmente, esses problemas indicam a ausência de mecanismos de segurança ou a configuração '
+                    'inadequada deles. A mitigação desse tipo de problema aumenta o nível geral de segurança do '
+                    'sistema e, em alguns casos, pode prevenir novas vulnerabilidades potenciais e/ou limitar o '
+                    'impacto das vulnerabilidades existentes.'
+                ),
+            },
+        ],
+
+        # Attack chain
+        'attack_chain_intro': (
+            'O gráfico abaixo ilustra a cadeia de dependências entre os apontamentos identificados durante o teste. '
+            'Atividades conectadas diretamente ao nó raiz não possuem dependências, enquanto as demais seguem a ordem '
+            'de execução conforme suas relações de dependência.'
+        ),
+
+        # Blue team
+        'detection_coverage': 'Cobertura de detecção',
+        'mttd_label': 'MTTD (Tempo médio de detecção)',
+        'mttr_label': 'MTTR (Tempo médio de resposta)',
+        'simulation_efficiency': 'Eficiência da simulação',
+        'handled_suffix': 'tratados',
+        'detection_consolidated_intro': (
+            'Os gráficos abaixo apresentam a taxa de detecção consolidada por canal, comparando as ferramentas de '
+            'segurança e o SIEM:'
+        ),
+        'comparison': 'Comparativo',
+        'col_tools': 'Ferramentas',
+        'col_siem': 'SIEM',
+        'gap_between_channels': 'Gap entre canais',
+        'gap_note': (
+            '<strong>Gap entre canais</strong> representa a diferença, em pontos percentuais (pp), entre a taxa de '
+            'detecção das ferramentas de segurança e a taxa de detecção do SIEM. É calculado como: <em>Taxa de '
+            'Detecção Ferramentas − Taxa de Detecção SIEM</em>. Um valor positivo indica que as ferramentas '
+            'detectaram proporcionalmente mais atividades que o SIEM; um valor negativo indica o contrário.'
+        ),
+        'mttd_tools': 'MTTD Ferramentas',
+        'mttd_siem': 'MTTD SIEM',
+        'mttd_delta': 'Delta MTTD (SIEM / Ferramentas)',
+        'mttc_tools': 'MTTC Ferramentas',
+        'mttc_siem': 'MTTC SIEM',
+        'col_tool': 'Ferramenta',
+        'col_blocked': 'Bloqueado',
+        'col_partial_block': 'Bloq. parcial',
+        'col_detected': 'Detectado',
+        'col_partial_detect': 'Detect. parcial',
+        'col_not_detected': 'Não detectado',
+        'col_score': 'Score',
+        'tool_score_note': (
+            'Score de 0 a 5 — ponderado pela criticidade e quantidade total de achados. Bloqueado=1.0 | '
+            'Bloq. parcial=0.7 | Detectado=0.5 | Detect. parcial=0.3 | Não detectado=0.'
+        ),
+        'col_tactical_position': 'Posição tática',
+        'col_critical': 'Crítico',
+        'col_high': 'Alto',
+        'col_medium': 'Médio',
+        'col_low': 'Baixo',
+        'col_info': 'Info',
+        'col_total': 'Total',
+        'position_score_note': (
+            'Cenários agrupados por posição tática. Score ponderado de 0 a 5 pela criticidade e status de detecção.'
+        ),
+        'false_positive_rate': 'Taxa de falso positivo',
+        'true_positives': 'Verdadeiros positivos',
+        'col_quantity': 'Quantidade',
+
+        # 4. Findings
+        'details': 'Detalhamento',
+        'details_intro': (
+            'O detalhamento abaixo foi ordenado com base na sequência de cadeia de ataque, desta forma não '
+            'necessariamente seguindo uma sequência cronológica, nem tampouco de criticidade.'
+        ),
+        'affected_resources': 'Recursos afetados',
+        'retest_status': 'Status do Reteste',
+        'description': 'Descrição',
+        'caveats': 'Ressalvas',
+        'proof_of_concept': 'Prova de conceito',
+        'suggested_remediation': 'Remediação sugerida',
+        'retest_result': 'Resultado do reteste',
+        'retest_observations': 'Observações do reteste',
+        'retest_evidences': 'Evidências do reteste',
+        'figure': 'Figura',
+        'detection_blue_team': 'Detecção — Blue Team',
+        'tools': 'Ferramentas',
+        'status_tools': 'Status Ferramentas',
+        'status_siem': 'Status SIEM',
+        'tool_detected_at': 'Detecção por ferramenta',
+        'tool_contained_at': 'Contenção por ferramenta',
+        'siem_detected_at': 'Detecção pelo SIEM',
+        'siem_contained_at': 'Contenção pelo SIEM',
+        'detection_observations': 'Observações da detecção',
+        'detection_evidences': 'Evidências da detecção',
+        'incident_response_single': 'Resposta a incidente',
+        'responsible': 'Responsável',
+        'response_started_at': 'Início da resposta',
+        'response_completed_at': 'Conclusão da resposta',
+        'containment_actions': 'Ações de contenção',
+        'eradication_actions': 'Ações de erradicação',
+        'recovery_actions': 'Ações de recuperação',
+        'response_observations': 'Observações da resposta',
+
+        # 5. Retest
+        'retest_result_section': 'Resultado do Reteste',
+        'retest_intro': (
+            'O reteste "<strong>{retest_name}</strong>" foi realizado para validar as correções aplicadas nos '
+            'apontamentos identificados durante o teste de invasão original.'
+        ),
+        'retest_total': 'Total de apontamentos',
+        'retest_mitigated': 'Mitigados',
+        'retest_not_fixed': 'Não corrigidos',
+        'retest_not_reproducible': 'Não foi possível reproduzir',
+        'retest_pending': 'Pendentes',
+        'retest_details_per_finding': 'Detalhamento por apontamento',
+        'col_original_status': 'Status Original',
+        'col_retest_status': 'Status Reteste',
+
+        # 6. Final considerations
+        'final_considerations': 'Considerações finais',
+    },
+
+    'en': {
+        # Page furniture
+        'page_header_prefix': 'Technical report –',
+        'page_footer_between': 'Confidential document between',
+        'page_footer_and': 'and',
+        'page_word': 'Page:',
+        'page_of': 'of',
+
+        # Cover
+        'cover_title_line1': 'Technical',
+        'cover_title_line2': 'Report',
+        'cover_subtitle': 'Penetration Test',
+        'cover_client_label': 'Performed for:',
+
+        # 1. Document details
+        'document_details': 'Document Details',
+        'classification': 'Classification',
+        'last_revision': 'Last revision',
+        'author': 'Author',
+        'version': 'Version',
+        'col_identification': 'Identification',
+        'col_date': 'Date',
+        'col_author': 'Author',
+        'stakeholders': 'Stakeholders',
+        'col_company': 'Company',
+        'col_name': 'Name',
+        'col_contact': 'Contact',
+
+        # 2. TOC
+        'table_of_contents': 'Table of Contents',
+
+        # 3. Executive summary
+        'executive_summary': 'Executive Summary',
+        'overview': 'Overview',
+        'scope': 'Context and scope',
+        'methodology': 'Methodology',
+        'observations': 'Key Improvement Observations on Controls and Processes',
+        'results_summary': 'Summary of results',
+        'severity_classification': 'Severity classification table',
+        'attack_chain': 'Attack Chain',
+        'blue_team_kpis': 'Blue Team Indicators',
+        'detection_consolidated': 'Consolidated detection — Tools vs SIEM',
+        'mttd_mttc': 'MTTD & MTTC — Tools vs SIEM',
+        'tool_efficacy': 'Effectiveness by detection tool',
+        'position_coverage': 'Coverage by tactical position',
+        'detection_metrics': 'Detection metrics',
+        'incident_response': 'Incident response',
+
+        'exec_intro_p1': (
+            'The purpose of this document is to highlight the conclusions identified during the '
+            '"Security Assessment" of the "{company_name}" infrastructure, as described in section '
+            '"3.2 Context and scope".'
+        ),
+        'exec_intro_p2': (
+            'The results presented reflect the methodology and the process followed by the analyst while '
+            'performing the tests, showing the stages and techniques used to identify and exploit '
+            'vulnerabilities in the environment. The analysis includes a detailed view of the entry points, '
+            'the exploitation of flaws and the paths taken to reach the objectives of the tests within the '
+            'agreed timeframe.'
+        ),
+        'exec_intro_p3': 'For each finding, the following information is provided:',
+        'finding_info_items': [
+            {'label': 'Severity:', 'text': 'the score of the finding ("3.5.1 Severity classification table").'},
+            {'label': 'Affected resources:', 'text': 'which components the finding is present in and/or related to.'},
+            {'label': 'Status:', 'text': 'current status of the finding.'},
+            {'label': 'Description:', 'text': 'type and context of the finding detected.'},
+            {'label': 'Proof of Concept:', 'text': 'evidence and/or steps to reproduce.'},
+            {'label': 'Suggested remediation:', 'text': 'settings or actions required to remediate the finding.'},
+        ],
+
+        # Default texts when the pentest content is empty
+        'default_overview': (
+            '<p>Between {start_date} and {end_date} the team performed the penetration test using the '
+            '{pentest_type_display} methodology.</p>'
+        ),
+        'default_scope': (
+            '<p>As this is a security test using the {pentest_type_display} methodology, the analysts involved '
+            'carried out the security assessment with the scope of identifying vulnerabilities and obtaining '
+            'access to confidential data.</p>'
+        ),
+        'default_methodology': (
+            '<p>The tests were performed based on the PTES (Penetration Testing Execution Standard), OWASP '
+            'Testing Guide v4.2 and MITRE ATT&amp;CK frameworks, with the penetration test activities following '
+            'the stages described below:</p>'
+            '<ul>'
+            '<li><strong>Planning</strong> – gathering the client objectives and defining the rules of engagement;</li>'
+            '<li><strong>Information gathering and enumeration</strong> – scanning, information gathering and '
+            'enumeration of potential vulnerabilities and weaknesses for exploitation;</li>'
+            '<li><strong>Discovery, Exploitation and Remediation</strong> – Validation of the vulnerabilities found, '
+            'through exploitation and new discoveries made from the newly obtained access, providing the remediations '
+            'and recommendations for anything found to be non-compliant;</li>'
+            '<li><strong>Report</strong> – Documentation of all vulnerabilities and possible exploitations found, '
+            'as well as the weaknesses and strengths of the client.</li>'
+            '</ul>'
+        ),
+        'default_observations': (
+            '<p>Among the main improvement observations made, we can highlight:</p>'
+            '<ol>'
+            '<li>Implementation of a SIEM as well as incident handling and response</li>'
+            '<li>Use of MFA and captcha in all applications (internal and external)</li>'
+            '<li>Use of a password vault for high-privilege and system credentials</li>'
+            '<li>Implementation of network control and segregation</li>'
+            '<li>Monitoring of credential leaks</li>'
+            '<li>Server hardening according to best practices</li>'
+            '</ol>'
+        ),
+        'default_final_considerations': (
+            '<p>This report presented the results of the security assessment performed on the {company_name} '
+            'environment. The vulnerabilities identified were documented with their respective descriptions, '
+            'impacts, proofs of concept and suggested remediations.</p>'
+            '<p>It is recommended that critical and high severity vulnerabilities be addressed as a priority, '
+            'followed by those of medium and low severity. Implementing the suggested remediations will '
+            'significantly contribute to strengthening the organization’s security posture.</p>'
+            '<p>After the fixes have been applied, it is advisable to perform a retest to validate the '
+            'effectiveness of the measures implemented.</p>'
+        ),
+
+        # 3.5 Results summary
+        'severity_chart_intro': 'The chart below shows the number of vulnerabilities found by severity:',
+        'col_id': 'ID',
+        'col_vulnerability': 'Vulnerability',
+        'col_severity': 'Severity',
+        'col_status': 'Status',
+        'col_retest': 'Retest',
+        'col_description': 'Description',
+        'severity_rows': [
+            {
+                'label': 'CRITICAL',
+                'css': 'critical',
+                'description': (
+                    'A vulnerability that allows the entire application, host and/or infrastructure to be '
+                    'compromised. In some cases it allows read and/or write access to highly sensitive data, fully '
+                    'impacting the resources in terms of confidentiality, integrity and availability. Such '
+                    'vulnerabilities can usually be exploited without valid credentials, without considerable '
+                    'difficulty and with the possibility of automated, highly reliable and remotely triggerable '
+                    'attacks.'
+                ),
+            },
+            {
+                'label': 'HIGH',
+                'css': 'high',
+                'description': (
+                    'A vulnerability that significantly affects the confidentiality, integrity and availability of '
+                    'confidential and sensitive data. However, the prerequisites for the attack affect the likelihood '
+                    'of success, such as the presence of controls or mitigations and the need for a particular set of '
+                    'privileges.'
+                ),
+            },
+            {
+                'label': 'MEDIUM',
+                'css': 'medium',
+                'description': (
+                    'A vulnerability that only allows a limited or less sensitive set of data to be obtained, '
+                    'partially compromising confidentiality. In some cases it may affect the integrity and '
+                    'availability of the information, but at a lower severity level. In addition, the chances of '
+                    'success of this vulnerability may depend on external factors and/or conditions outside the '
+                    'attacker’s control.'
+                ),
+            },
+            {
+                'label': 'LOW',
+                'css': 'low',
+                'description': (
+                    'A vulnerability that results in a limited loss of confidentiality, integrity and availability of '
+                    'data. In some cases it depends on conditions that are not aligned with a real scenario or '
+                    'requires the attacker to have access to credentials with a high level of privileges. In '
+                    'addition, a low severity vulnerability may provide useful information to successfully exploit a '
+                    'higher impact vulnerability.'
+                ),
+            },
+            {
+                'label': 'INFORMATIONAL',
+                'css': 'info',
+                'description': (
+                    'Issues that do not directly impact confidentiality, integrity and availability. These issues '
+                    'usually indicate the absence of security mechanisms or their inadequate configuration. '
+                    'Mitigating this type of issue raises the overall security level of the system and, in some '
+                    'cases, may prevent new potential vulnerabilities and/or limit the impact of existing ones.'
+                ),
+            },
+        ],
+
+        # Attack chain
+        'attack_chain_intro': (
+            'The chart below illustrates the dependency chain between the findings identified during the test. '
+            'Activities connected directly to the root node have no dependencies, while the others follow the '
+            'execution order according to their dependency relationships.'
+        ),
+
+        # Blue team
+        'detection_coverage': 'Detection coverage',
+        'mttd_label': 'MTTD (Mean time to detect)',
+        'mttr_label': 'MTTR (Mean time to respond)',
+        'simulation_efficiency': 'Simulation efficiency',
+        'handled_suffix': 'handled',
+        'detection_consolidated_intro': (
+            'The charts below present the consolidated detection rate per channel, comparing the security tools and '
+            'the SIEM:'
+        ),
+        'comparison': 'Comparison',
+        'col_tools': 'Tools',
+        'col_siem': 'SIEM',
+        'gap_between_channels': 'Gap between channels',
+        'gap_note': (
+            '<strong>Gap between channels</strong> represents the difference, in percentage points (pp), between the '
+            'detection rate of the security tools and the detection rate of the SIEM. It is calculated as: <em>Tools '
+            'Detection Rate − SIEM Detection Rate</em>. A positive value indicates that the tools detected '
+            'proportionally more activities than the SIEM; a negative value indicates the opposite.'
+        ),
+        'mttd_tools': 'MTTD Tools',
+        'mttd_siem': 'MTTD SIEM',
+        'mttd_delta': 'MTTD Delta (SIEM / Tools)',
+        'mttc_tools': 'MTTC Tools',
+        'mttc_siem': 'MTTC SIEM',
+        'col_tool': 'Tool',
+        'col_blocked': 'Blocked',
+        'col_partial_block': 'Partial block',
+        'col_detected': 'Detected',
+        'col_partial_detect': 'Partial detect',
+        'col_not_detected': 'Not detected',
+        'col_score': 'Score',
+        'tool_score_note': (
+            'Score from 0 to 5 — weighted by criticality and total number of findings. Blocked=1.0 | '
+            'Partial block=0.7 | Detected=0.5 | Partial detect=0.3 | Not detected=0.'
+        ),
+        'col_tactical_position': 'Tactical position',
+        'col_critical': 'Critical',
+        'col_high': 'High',
+        'col_medium': 'Medium',
+        'col_low': 'Low',
+        'col_info': 'Info',
+        'col_total': 'Total',
+        'position_score_note': (
+            'Scenarios grouped by tactical position. Score weighted from 0 to 5 by criticality and detection status.'
+        ),
+        'false_positive_rate': 'False positive rate',
+        'true_positives': 'True positives',
+        'col_quantity': 'Quantity',
+
+        # 4. Findings
+        'details': 'Findings',
+        'details_intro': (
+            'The findings below are ordered based on the attack chain sequence, therefore not necessarily following '
+            'a chronological sequence nor a criticality order.'
+        ),
+        'affected_resources': 'Affected resources',
+        'retest_status': 'Retest Status',
+        'description': 'Description',
+        'caveats': 'Caveats',
+        'proof_of_concept': 'Proof of concept',
+        'suggested_remediation': 'Suggested remediation',
+        'retest_result': 'Retest result',
+        'retest_observations': 'Retest observations',
+        'retest_evidences': 'Retest evidence',
+        'figure': 'Figure',
+        'detection_blue_team': 'Detection — Blue Team',
+        'tools': 'Tools',
+        'status_tools': 'Tools Status',
+        'status_siem': 'SIEM Status',
+        'tool_detected_at': 'Detection by tool',
+        'tool_contained_at': 'Containment by tool',
+        'siem_detected_at': 'Detection by SIEM',
+        'siem_contained_at': 'Containment by SIEM',
+        'detection_observations': 'Detection observations',
+        'detection_evidences': 'Detection evidence',
+        'incident_response_single': 'Incident response',
+        'responsible': 'Responsible',
+        'response_started_at': 'Response start',
+        'response_completed_at': 'Response completion',
+        'containment_actions': 'Containment actions',
+        'eradication_actions': 'Eradication actions',
+        'recovery_actions': 'Recovery actions',
+        'response_observations': 'Response observations',
+
+        # 5. Retest
+        'retest_result_section': 'Retest Result',
+        'retest_intro': (
+            'The retest "<strong>{retest_name}</strong>" was performed to validate the fixes applied to the findings '
+            'identified during the original penetration test.'
+        ),
+        'retest_total': 'Total findings',
+        'retest_mitigated': 'Mitigated',
+        'retest_not_fixed': 'Not fixed',
+        'retest_not_reproducible': 'Could not be reproduced',
+        'retest_pending': 'Pending',
+        'retest_details_per_finding': 'Details per finding',
+        'col_original_status': 'Original Status',
+        'col_retest_status': 'Retest Status',
+
+        # 6. Final considerations
+        'final_considerations': 'Final considerations',
+    },
+}
+
+
+def _format_value(value, fmt):
+    """Apply `str.format` to strings, recursing into lists/dicts."""
+    if isinstance(value, str):
+        try:
+            return value.format(**fmt)
+        except (KeyError, IndexError):
+            return value
+    if isinstance(value, list):
+        return [_format_value(item, fmt) for item in value]
+    if isinstance(value, dict):
+        return {k: _format_value(v, fmt) for k, v in value.items()}
+    return value
+
+
+def get_strings(lang=None, **fmt):
+    """Return the template string map for a language.
+
+    Any `{placeholder}` present in a string is replaced with the matching
+    keyword argument (e.g. `company_name`, `start_date`, `retest_name`).
+    """
+    strings = _STRINGS[normalize_language(lang)]
+    if not fmt:
+        return dict(strings)
+    return {key: _format_value(value, fmt) for key, value in strings.items()}
+
+
+def get_html_lang(lang=None):
+    """Value for the `<html lang="...">` attribute."""
+    return HTML_LANG[normalize_language(lang)]
+
+
+# ---------------------------------------------------------------------------
+# AI prompt language instruction
+# ---------------------------------------------------------------------------
+
+_AI_LANGUAGE_INSTRUCTION = {
+    'pt-br': (
+        'IDIOMA DE SAÍDA: escreva TODO o conteúdo gerado em português do Brasil (pt-BR). '
+        'Mesmo que o conteúdo enviado esteja em outro idioma, traduza e produza os textos '
+        'finais em português do Brasil. Não altere nomes próprios, identificadores técnicos '
+        '(IDs MITRE/OWASP), comandos ou trechos de código.'
+    ),
+    'en': (
+        'OUTPUT LANGUAGE: write ALL generated content in English (en-US). '
+        'Even if the supplied content is in another language, translate it and produce the final '
+        'texts in English. Do not translate proper nouns, technical identifiers (MITRE/OWASP IDs), '
+        'commands or code snippets.'
+    ),
+}
+
+
+def get_ai_language_instruction(lang=None):
+    """Instruction appended to the ChatGPT system prompt to force the output language."""
+    return _AI_LANGUAGE_INSTRUCTION[normalize_language(lang)]

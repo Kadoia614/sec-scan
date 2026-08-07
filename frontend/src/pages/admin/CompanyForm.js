@@ -71,6 +71,7 @@ export default function CompanyForm() {
   const [activeTab, setActiveTab] = useState("dados");
   const [name, setName] = useState("");
   const [cnpj, setCnpj] = useState("");
+  const [reportLanguage, setReportLanguage] = useState("pt-br");
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(isEditing);
   const [error, setError] = useState("");
@@ -109,6 +110,7 @@ export default function CompanyForm() {
         .then(([companyRes, policyRes]) => {
           setName(companyRes.data.name);
           setCnpj(companyRes.data.cnpj || "");
+          setReportLanguage(companyRes.data.report_language || "pt-br");
           setPolicy(policyRes.data);
         })
         .catch(() => {
@@ -130,7 +132,7 @@ export default function CompanyForm() {
     setLoading(true);
 
     try {
-      const data = { name, cnpj: cnpj || null };
+      const data = { name, cnpj: cnpj || null, report_language: reportLanguage };
       if (isEditing) {
         await api.put(`/api/companies/${id}/`, data);
       } else {
@@ -292,6 +294,21 @@ export default function CompanyForm() {
                     onChange={(e) => setCnpj(formatCnpj(e.target.value))}
                     placeholder="00.000.000/0000-00"
                   />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="company-report-language">Idioma do relatório</Label>
+                  <select
+                    id="company-report-language"
+                    value={reportLanguage}
+                    onChange={(e) => setReportLanguage(e.target.value)}
+                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  >
+                    <option value="pt-br">Português (Brasil)</option>
+                    <option value="en">English</option>
+                  </select>
+                  <p className="text-xs text-muted-foreground">
+                    Idioma dos textos fixos do relatório e da geração de textos por IA.
+                  </p>
                 </div>
               </div>
               {error && <p className="text-sm text-red-500">{error}</p>}

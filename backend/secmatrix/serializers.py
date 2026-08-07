@@ -42,10 +42,13 @@ class UserSerializer(serializers.Serializer):
 
 class CompanySerializer(serializers.ModelSerializer):
     cnpj = serializers.CharField(max_length=18, required=False, allow_blank=True, allow_null=True)
+    report_language = serializers.ChoiceField(
+        choices=Company.REPORT_LANGUAGE_CHOICES, required=False,
+    )
 
     class Meta:
         model = Company
-        fields = ['id', 'name', 'cnpj', 'enabled', 'created', 'updated']
+        fields = ['id', 'name', 'cnpj', 'report_language', 'enabled', 'created', 'updated']
         read_only_fields = ['id', 'created', 'updated']
 
     def validate_cnpj(self, value):

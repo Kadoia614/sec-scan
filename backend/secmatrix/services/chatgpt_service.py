@@ -5,6 +5,7 @@ import re
 import requests
 
 from secmatrix.models import ChatGPTSettings
+from secmatrix.services import report_i18n
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +17,9 @@ def generate_pentest_texts(pentest):
     """Call the OpenAI ChatGPT API to generate/improve pentest report texts.
 
     Builds a text summary of the pentest (activities, findings, current texts)
-    and sends it to ChatGPT with the configured prompt.
+    and sends it to ChatGPT with the configured prompt. The generated texts are
+    produced in the language configured for the pentest company
+    (`Company.report_language`), translating the existing content when needed.
 
     Returns a dict with keys: overview, scope, methodology, observations, final_considerations.
     Raises ValueError on configuration or API errors.
@@ -26,12 +29,18 @@ def generate_pentest_texts(pentest):
     if not settings.api_key:
         raise ValueError('Chave da API do ChatGPT não configurada. Configure em Admin > ChatGPT.')
 
-    # Build pentest content text
-    content_text = _build_pentest_text(pentest)
+    # Output language comes from the company configuration
+    lang = report_i18n.get_pentest_language(pentest)
 
-    # Build messages
+    # Build pentest content text
+    content_text = _build_pentest_text(pentest, lang)
+
+    # Build messages — the language instruction is appended to the configured
+    # prompt so it always wins over whatever the admin prompt says.
+    system_prompt = f'{settings.prompt}\n\n{report_i18n.get_ai_language_instruction(lang)}'
+
     messages = [
-        {'role': 'system', 'content': settings.prompt},
+        {'role': 'system', 'content': system_prompt},
         {'role': 'user', 'content': content_text},
     ]
 
@@ -120,37 +129,90 @@ def _parse_json_response(content):
     raise json.JSONDecodeError('No valid JSON found in response', content, 0)
 
 
-def _build_pentest_text(pentest):
+_PROMPT_MARKERS = {
+    'pt-br': {
+        'title': 'TESTE DE INVASÃO',
+        'company': 'Empresa',
+        'type': 'Tipo',
+        'period': 'Período',
+        'period_sep': 'a',
+        'current_texts': 'TEXTOS ATUAIS DO RELATÓRIO',
+        'overview': 'Overview',
+        'scope': 'Contexto e Escopo',
+        'methodology': 'Metodologia',
+        'observations': 'Observações de Melhoria',
+        'final_considerations': 'Considerações Finais',
+        'empty': '(vazio)',
+        'activities': 'ATIVIDADES / APONTAMENTOS',
+        'activity': 'Atividade',
+        'status': 'Status',
+        'risk': 'Risco',
+        'mitre': 'Técnica MITRE',
+        'owasp': 'OWASP',
+        'description': 'Descrição',
+        'caveats': 'Ressalvas',
+        'recommendation': 'Recomendação',
+    },
+    'en': {
+        'title': 'PENETRATION TEST',
+        'company': 'Company',
+        'type': 'Type',
+        'period': 'Period',
+        'period_sep': 'to',
+        'current_texts': 'CURRENT REPORT TEXTS',
+        'overview': 'Overview',
+        'scope': 'Context and Scope',
+        'methodology': 'Methodology',
+        'observations': 'Improvement Observations',
+        'final_considerations': 'Final Considerations',
+        'empty': '(empty)',
+        'activities': 'ACTIVITIES / FINDINGS',
+        'activity': 'Activity',
+        'status': 'Status',
+        'risk': 'Risk',
+        'mitre': 'MITRE Technique',
+        'owasp': 'OWASP',
+        'description': 'Description',
+        'caveats': 'Caveats',
+        'recommendation': 'Recommendation',
+    },
+}
+
+
+def _build_pentest_text(pentest, lang=report_i18n.DEFAULT_LANGUAGE):
     """Build a comprehensive text summary of the pentest for ChatGPT."""
     from secmatrix.models import Activity
 
+    m = _PROMPT_MARKERS[report_i18n.normalize_language(lang)]
+    empty = m['empty']
+
     lines = []
-    lines.append(f'=== TESTE DE INVASÃO: {pentest.name} ===')
-    lines.append(f'Empresa: {pentest.company.name}')
+    lines.append(f'=== {m["title"]}: {pentest.name} ===')
+    lines.append(f'{m["company"]}: {pentest.company.name}')
 
     if pentest.pentest_type:
-        lines.append(f'Tipo: {pentest.pentest_type.name}')
+        lines.append(f'{m["type"]}: {pentest.pentest_type.name}')
 
-    lines.append(f'Período: {pentest.start_date} a {pentest.end_date}')
+    lines.append(f'{m["period"]}: {pentest.start_date} {m["period_sep"]} {pentest.end_date}')
     lines.append('')
 
     # Current texts
-    lines.append('=== TEXTOS ATUAIS DO RELATÓRIO ===')
+    lines.append(f'=== {m["current_texts"]} ===')
     lines.append('')
-    lines.append('--- Overview ---')
-    lines.append(pentest.overview or '(vazio)')
+    lines.append(f'--- {m["overview"]} ---')
+    lines.append(pentest.overview or empty)
     lines.append('')
-    lines.append('--- Contexto e Escopo ---')
-    lines.append(pentest.scope or '(vazio)')
+    lines.append(f'--- {m["scope"]} ---')
+    lines.append(pentest.scope or empty)
     lines.append('')
-    lines.append('--- Metodologia ---')
-    lines.append(pentest.methodology or '(vazio)')
+    lines.append(f'--- {m["methodology"]} ---')
+    lines.append(pentest.methodology or empty)
     lines.append('')
-    lines.append('--- Observações de Melhoria ---')
-    lines.append(pentest.observations or '(vazio)')
+    lines.append(f'--- {m["observations"]} ---')
+    lines.append(pentest.observations or empty)
     lines.append('')
-    lines.append('--- Considerações Finais ---')
-    lines.append(pentest.final_considerations or '(vazio)')
+    lines.append(f'--- {m["final_considerations"]} ---')
+    lines.append(pentest.final_considerations or empty)
     lines.append('')
 
     # Activities/Findings
@@ -161,25 +223,25 @@ def _build_pentest_text(pentest):
     ).order_by('created')
 
     if activities.exists():
-        lines.append('=== ATIVIDADES / APONTAMENTOS ===')
+        lines.append(f'=== {m["activities"]} ===')
         lines.append('')
 
         for i, act in enumerate(activities, 1):
-            lines.append(f'--- Atividade {i}: {act.name} ---')
-            lines.append(f'Status: {act.status}')
-            lines.append(f'Risco: {act.risk or "N/A"}')
+            lines.append(f'--- {m["activity"]} {i}: {act.name} ---')
+            lines.append(f'{m["status"]}: {act.status}')
+            lines.append(f'{m["risk"]}: {act.risk or "N/A"}')
 
             if act.technique:
-                lines.append(f'Técnica MITRE: {act.technique.name} ({act.technique.mitre_id})')
+                lines.append(f'{m["mitre"]}: {act.technique.name} ({act.technique.mitre_id})')
             if act.owasp_item:
-                lines.append(f'OWASP: {act.owasp_item.name}')
+                lines.append(f'{m["owasp"]}: {act.owasp_item.name}')
 
             if act.description:
-                lines.append(f'Descrição: {act.description}')
+                lines.append(f'{m["description"]}: {act.description}')
             if act.caveat_description:
-                lines.append(f'Ressalvas: {act.caveat_description}')
+                lines.append(f'{m["caveats"]}: {act.caveat_description}')
             if act.recommendation:
-                lines.append(f'Recomendação: {act.recommendation}')
+                lines.append(f'{m["recommendation"]}: {act.recommendation}')
 
             lines.append('')
 
