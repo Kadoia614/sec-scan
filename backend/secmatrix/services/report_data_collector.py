@@ -79,13 +79,15 @@ def collect_report_data(report, white_label=True):
         if white_label else default_consultant_name
     )
 
-    # Get activities ordered by start_datetime (nulls last)
+    # Manual ordering first (display_order is what the drag-and-drop reorder
+    # writes; it defaults to 999999, so activities never reordered all tie and
+    # fall back to chronological order), then start_datetime, then creation.
     activities = Activity.objects.filter(
         pentest=pentest, enabled=True,
     ).select_related('technique', 'owasp_item', 'owasp_item__framework', 'tactical_position').prefetch_related(
         'evidences', 'depends_on_activities',
     ).order_by(
-        models.F('start_datetime').asc(nulls_last=True), 'display_order', 'created',
+        'display_order', models.F('start_datetime').asc(nulls_last=True), 'created',
     )
 
     # Get pentest frameworks ordered by priority

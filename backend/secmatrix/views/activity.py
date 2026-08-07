@@ -189,10 +189,13 @@ class ActivityListCreateView(ActivityBaseView):
         if error:
             return error
 
+        # Manual ordering first, so a drag-and-drop reorder survives a reload;
+        # display_order defaults to 999999, so activities never reordered all
+        # tie and fall back to chronological order.
         activities = Activity.objects.filter(
             pentest=pentest, enabled=True
         ).select_related('technique', 'owasp_item').order_by(
-            db_models.F('start_datetime').asc(nulls_last=True), 'display_order', 'created',
+            'display_order', db_models.F('start_datetime').asc(nulls_last=True), 'created',
         )
 
         technique_id = request.query_params.get('technique')
