@@ -1,3 +1,16 @@
+/** A whole line between quotes, with no quote of its own inside. Kept in sync
+ *  with `_quoted_lines_to_blockquote` in report_generator.py. */
+export const QUOTED_LINE_RE = /^\s*(?:"[^"]+"|“[^”]+”)\s*$/;
+
+const headingClasses = [
+  "text-lg font-bold text-foreground mt-3 mb-1",
+  "text-base font-bold text-foreground mt-3 mb-1",
+  "text-sm font-bold text-foreground mt-2 mb-1",
+  "text-sm font-semibold text-foreground mt-2 mb-1",
+  "text-xs font-semibold text-foreground mt-2 mb-1",
+  "text-xs font-semibold text-muted-foreground mt-2 mb-1",
+];
+
 export function renderMarkdown(text) {
   if (!text) return "";
   // Escape HTML
@@ -24,6 +37,11 @@ export function renderMarkdown(text) {
     /\*\*([^*]+)\*\*/g,
     '<strong>$1</strong>'
   );
+  // Italic *text* / _text_ — bold ran first, so any leftover asterisk is an
+  // emphasis marker. The underscore form requires word boundaries so that
+  // snake_case identifiers are left alone.
+  html = html.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+  html = html.replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s.,;:!?)])/g, "$1<em>$2</em>");
   // Links [text](url)
   html = html.replace(
     /\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g,
@@ -59,6 +77,37 @@ export function renderMarkdown(text) {
     if (line.includes("\x00CODEBLOCK")) {
       closeAllLists();
       result.push(line);
+      continue;
+    }
+
+    // A line that is nothing but a quoted sentence reads as a citation. The
+    // report renders it as a block quote, so the preview must match. Tags are
+    // stripped for the test only, so a quote containing a link or bold text
+    // still counts. A line with several quoted fragments does not.
+    if (QUOTED_LINE_RE.test(line.replace(/<[^>]*>/g, ""))) {
+      closeAllLists();
+      // The quotes are the marker, not content: the citation styling replaces
+      // them. Removing the first and the last one (rather than slicing the
+      // ends) keeps a citation that begins or ends with bold text or a link
+      // intact, since those carry tags — and quotes inside an href — around it.
+      const inner = line
+        .trim()
+        .replace(/["“]/, "")
+        .replace(/["”](?![\s\S]*["”])/, "");
+      result.push(
+        `<blockquote class="my-2 border-l-2 border-border bg-muted/40 px-3 py-2 font-semibold text-foreground">${inner}</blockquote>`
+      );
+      continue;
+    }
+
+    // Headings — the report renders them (Python-Markdown handles # natively),
+    // so the console preview has to as well.
+    const headingMatch = line.match(/^(#{1,6})\s+(.*)$/);
+    if (headingMatch) {
+      closeAllLists();
+      const level = headingMatch[1].length;
+      const cls = headingClasses[level - 1];
+      result.push(`<h${level} class="${cls}">${headingMatch[2]}</h${level}>`);
       continue;
     }
 

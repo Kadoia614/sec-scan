@@ -233,6 +233,11 @@ if DEBUG:
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(DATA_DIR, 'media')
 
+# The evidence document editor posts every text block in one JSON request, and
+# a pasted log can be large. Django's 2.5 MB default would reject it; nginx
+# already allows 100 MB (nginx/nginx.conf).
+DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 

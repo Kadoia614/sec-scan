@@ -37,6 +37,12 @@ import Profile from "pages/Profile";
 import SessionExpiredModal from "components/SessionExpiredModal";
 import "./App.css";
 
+// The document editor pulls in the rich-text engine, so it is only loaded when
+// someone actually opens it.
+const EvidenceEditorPage = React.lazy(() =>
+  import("pages/pentests/EvidenceEditorPage")
+);
+
 function App() {
   const [darkMode, setDarkMode] = useState(true);
 
@@ -53,6 +59,7 @@ function App() {
       <BrowserRouter>
         <AuthProvider>
           <SessionExpiredModal />
+          <React.Suspense fallback={null}>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/sso/callback" element={<OidcCallback />} />
@@ -69,9 +76,11 @@ function App() {
               <Route path="/pentests/:id/technique/:techniqueId" element={<PentestTechnique />} />
               <Route path="/pentests/:id/technique/:techniqueId/activity/new" element={<ActivityForm />} />
               <Route path="/pentests/:id/technique/:techniqueId/activity/:activityId/edit" element={<ActivityForm />} />
+              <Route path="/pentests/:id/technique/:techniqueId/activity/:activityId/editor" element={<EvidenceEditorPage />} />
               <Route path="/pentests/:id/owasp/:owaspItemId" element={<PentestOwaspItem />} />
               <Route path="/pentests/:id/owasp/:owaspItemId/activity/new" element={<ActivityForm />} />
               <Route path="/pentests/:id/owasp/:owaspItemId/activity/:activityId/edit" element={<ActivityForm />} />
+              <Route path="/pentests/:id/owasp/:owaspItemId/activity/:activityId/editor" element={<EvidenceEditorPage />} />
               <Route path="/pentests/:id/activities" element={<ActivityList />} />
               <Route path="/pentests/:id/unlinked" element={<UnlinkedActivities />} />
               <Route path="/pentests/:id/detections" element={<DetectionList />} />
@@ -102,6 +111,7 @@ function App() {
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
+          </React.Suspense>
         </AuthProvider>
       </BrowserRouter>
     </div>

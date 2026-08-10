@@ -21,6 +21,7 @@ from secmatrix.activity_serializers import (
     ActivityDetailSerializer,
     ActivityCreateUpdateSerializer,
     ActivityEvidenceSerializer,
+    ActivityEvidenceDocumentSerializer,
 )
 
 
@@ -780,6 +781,320 @@ class ActivityEvidenceReorderView(ActivityBaseView):
         return Response(serializer.data)
 
 
+class ActivityEvidenceDocumentView(ActivityBaseView):
+    """Reads and writes the whole evidence list as a single document.
+
+    The document editor in the console shows every evidence of a scenario as a
+    block of one editable page. On save it sends the blocks back in their new
+    order and this view reconciles them against the stored evidences, so the
+    storage format never changes: body text and notes stay Markdown, source
+    code stays verbatim, images stay files.
+    """
+
+    TEXT_TYPES = ActivityEvidenceListCreateView.TEXT_TYPES
+    THUMBNAIL_TEXT_TYPES = {'text', 'source_code', 'note'}
+
+    def _get_activity(self, request, pk, activity_pk):
+        pentest, error = self.get_pentest(pk, request.user)
+        if error:
+            return None, None, error
+
+        try:
+            activity = Activity.objects.get(
+                pk=activity_pk, pentest=pentest, enabled=True
+            )
+        except Activity.DoesNotExist:
+            return None, None, Response(
+                {'detail': 'Cenario nao encontrado.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return pentest, activity, None
+
+    def _document_response(self, request, activity, extra=None):
+        evidences = activity.evidences.filter(enabled=True).order_by('order', 'created')
+        serializer = ActivityEvidenceDocumentSerializer(
+            evidences, many=True, context={'request': request}
+        )
+        payload = {'activity_id': str(activity.id), 'blocks': serializer.data}
+        if extra:
+            payload.update(extra)
+        return Response(payload)
+
+    def _write_text(self, evidence, pentest, content, target_type):
+        """Store text as the evidence file, mirroring the PATCH endpoint."""
+        file_content = str(content).encode('utf-8')
+        file_path = evidence.file.name
+        if file_path:
+            default_storage.delete(file_path)
+        else:
+            file_path = os.path.join(
+                'evidences', str(pentest.company_id), str(pentest.id), str(evidence.id)
+            )
+
+        evidence.file = default_storage.save(file_path, ContentFile(file_content))
+        fields = ['file']
+
+        if target_type in self.THUMBNAIL_TEXT_TYPES:
+            try:
+                evidence.thumbnail = _generate_text_thumbnail(
+                    file_content, evidence.file.name, target_type
+                )
+                fields.append('thumbnail')
+            except Exception:
+                pass
+        elif evidence.thumbnail:
+            evidence.thumbnail = ''
+            fields.append('thumbnail')
+
+        return fields
+
+    @extend_schema(
+        summary='Carregar as evidências de um cenário como documento',
+        responses={
+            200: inline_serializer(
+                name='ActivityEvidenceDocumentResponse',
+                fields={
+                    'activity_id': serializers.UUIDField(),
+                    'blocks': ActivityEvidenceDocumentSerializer(many=True),
+                },
+            ),
+        },
+    )
+    @require_scope(required_scope='auth')
+    def get(self, request, pk, activity_pk):
+        _, activity, error = self._get_activity(request, pk, activity_pk)
+        if error:
+            return error
+        return self._document_response(request, activity)
+
+    @extend_schema(
+        summary='Salvar as evidências de um cenário a partir do documento',
+        request=inline_serializer(
+            name='ActivityEvidenceDocumentSaveRequest',
+            fields={
+                'known_ids': serializers.ListField(
+                    child=serializers.UUIDField(),
+                    required=False,
+                    help_text='IDs das evidências carregadas quando o documento foi aberto. '
+                              'Somente esses podem ser excluídos; o que outra pessoa criou '
+                              'enquanto isso é preservado.',
+                ),
+                'blocks': serializers.ListField(
+                    child=serializers.DictField(),
+                    help_text='Blocos na ordem final do documento',
+                ),
+            },
+        ),
+        responses={
+            200: inline_serializer(
+                name='ActivityEvidenceDocumentSaveResponse',
+                fields={
+                    'activity_id': serializers.UUIDField(),
+                    'blocks': ActivityEvidenceDocumentSerializer(many=True),
+                    'block_ids': serializers.ListField(child=serializers.UUIDField()),
+                    'conflicts': serializers.ListField(child=serializers.UUIDField()),
+                },
+            ),
+        },
+    )
+    @require_scope(required_scope='auth')
+    def post(self, request, pk, activity_pk):
+        pentest, activity, error = self._get_activity(request, pk, activity_pk)
+        if error:
+            return error
+
+        blocks = request.data.get('blocks')
+        if not isinstance(blocks, list):
+            return Response(
+                {'detail': 'Campo blocks deve ser uma lista.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        current = {
+            str(ev.id): ev
+            for ev in activity.evidences.filter(enabled=True)
+        }
+        known_ids = {
+            str(i) for i in (request.data.get('known_ids') or []) if str(i) in current
+        }
+
+        # Validate everything before touching storage, so a bad payload cannot
+        # leave the document half written.
+        submitted_ids = []
+        for idx, block in enumerate(blocks):
+            if not isinstance(block, dict):
+                return Response(
+                    {'detail': f'Bloco {idx + 1} inválido.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            block_id = block.get('id')
+            if block_id is None:
+                file_type = block.get('file_type')
+                if file_type not in self.TEXT_TYPES:
+                    return Response(
+                        {'detail': f'Bloco {idx + 1}: só é possível criar evidências de '
+                                   'texto pelo documento. Imagens são enviadas no upload.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                continue
+
+            evidence = current.get(str(block_id))
+            if evidence is None:
+                return Response(
+                    {'detail': f'Bloco {idx + 1}: evidência não encontrada neste cenário.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if str(block_id) in submitted_ids:
+                return Response(
+                    {'detail': f'Bloco {idx + 1}: evidência repetida no documento.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            submitted_ids.append(str(block_id))
+
+            writes = any(block.get(f) is not None for f in ('name', 'content', 'file_type'))
+            if evidence.detection and writes:
+                return Response(
+                    {'detail': f'Bloco {idx + 1}: evidências do Blue Team não podem ser '
+                               'editadas pelo documento.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            file_type = block.get('file_type')
+            if file_type is not None and file_type not in dict(ActivityEvidence.TYPE_CHOICES):
+                return Response(
+                    {'detail': f'Bloco {idx + 1}: tipo inválido.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if block.get('content') is not None:
+                target_type = file_type or evidence.file_type
+                if target_type not in self.TEXT_TYPES:
+                    return Response(
+                        {'detail': f'Bloco {idx + 1}: só evidências de texto têm conteúdo editável.'},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+        membership = pentest.members.filter(user=request.user).first()
+        user_team = membership.team if membership else 'red_team'
+        is_detection = user_team in ('blue_team', 'purple_team')
+
+        block_ids = []
+        with transaction.atomic():
+            for idx, block in enumerate(blocks, start=1):
+                block_id = block.get('id')
+
+                if block_id is None:
+                    file_type = block['file_type']
+                    name = (block.get('name') or '').strip()
+                    content = block.get('content') or ''
+                    evidence = ActivityEvidence.objects.create(
+                        activity=activity,
+                        file='',
+                        name=name,
+                        file_name=f'{_slugify_file_name(name) or file_type}.txt',
+                        file_type=file_type,
+                        order=idx,
+                        detection=is_detection,
+                        uploaded_by=request.user,
+                        team=user_team,
+                    )
+                    fields = self._write_text(evidence, pentest, content, file_type)
+                    evidence.save(update_fields=fields)
+                    block_ids.append(str(evidence.id))
+                    continue
+
+                evidence = current[str(block_id)]
+                block_ids.append(str(evidence.id))
+                update_fields = []
+
+                name = block.get('name')
+                if name is not None and name.strip() != evidence.name:
+                    evidence.name = name.strip()
+                    update_fields.append('name')
+
+                file_type = block.get('file_type')
+                target_type = file_type or evidence.file_type
+                if file_type is not None and file_type != evidence.file_type:
+                    evidence.file_type = file_type
+                    update_fields.append('file_type')
+
+                # Only rewrite the file when the text actually changed: an
+                # untouched evidence must come out of a save byte-identical.
+                content = block.get('content')
+                if content is not None and content != self._stored_text(evidence):
+                    update_fields.extend(
+                        self._write_text(evidence, pentest, content, target_type)
+                    )
+                elif 'file_type' in update_fields:
+                    # Type changed but the text did not: the thumbnail still has
+                    # to follow the new type, as the PATCH endpoint does.
+                    update_fields.extend(
+                        self._refresh_thumbnail(evidence, target_type)
+                    )
+
+                if evidence.order != idx:
+                    evidence.order = idx
+                    update_fields.append('order')
+
+                if update_fields:
+                    evidence.save(update_fields=list(dict.fromkeys(update_fields)))
+
+            # Deletions are scoped to what the client had loaded, so a stale tab
+            # can never wipe evidences someone else added in the meantime.
+            removed = known_ids - set(submitted_ids)
+            conflicts = [
+                ev_id for ev_id in current
+                if ev_id not in known_ids and ev_id not in submitted_ids
+            ]
+            for ev_id in removed:
+                evidence = current[ev_id]
+                if evidence.detection:
+                    continue
+                evidence.enabled = False
+                evidence.save(update_fields=['enabled'])
+
+            # Anything created elsewhere while the document was open keeps its
+            # place at the end instead of being dropped.
+            for offset, ev_id in enumerate(conflicts, start=len(blocks) + 1):
+                evidence = current[ev_id]
+                if evidence.order != offset:
+                    evidence.order = offset
+                    evidence.save(update_fields=['order'])
+
+        return self._document_response(
+            request, activity, {'block_ids': block_ids, 'conflicts': conflicts},
+        )
+
+    def _stored_text(self, evidence):
+        if not evidence.file:
+            return None
+        try:
+            evidence.file.open('rb')
+            data = evidence.file.read()
+            evidence.file.close()
+            return data.decode('utf-8', errors='replace')
+        except Exception:
+            return None
+
+    def _refresh_thumbnail(self, evidence, target_type):
+        """Regenerate (or drop) the tile thumbnail after a type change."""
+        if target_type in self.THUMBNAIL_TEXT_TYPES:
+            try:
+                evidence.file.open('rb')
+                file_content = evidence.file.read()
+                evidence.file.close()
+                evidence.thumbnail = _generate_text_thumbnail(
+                    file_content, evidence.file.name, target_type
+                )
+                return ['thumbnail']
+            except Exception:
+                return []
+        if evidence.thumbnail and target_type not in ('image',):
+            evidence.thumbnail = ''
+            return ['thumbnail']
+        return []
+
+
 class ActivityShareListCreateView(ActivityBaseView):
 
     @extend_schema(
@@ -1055,9 +1370,11 @@ class EvidenceDownloadView(APIView):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        # Mark as used immediately
-        download_token.used = True
-        download_token.save(update_fields=['used'])
+        # Burn one use immediately. Single-use tokens (the default) are also
+        # flagged as used, so anything still reading `used` keeps working.
+        download_token.uses = (download_token.uses or 0) + 1
+        download_token.used = download_token.uses >= download_token.max_uses
+        download_token.save(update_fields=['uses', 'used'])
 
         evidence = download_token.evidence
         if not evidence.file or not default_storage.exists(evidence.file.name):

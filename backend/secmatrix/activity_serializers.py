@@ -4,7 +4,7 @@ import mimetypes
 from django.core.files.storage import default_storage
 from rest_framework import serializers
 
-from secmatrix.models import Activity, ActivityEvidence, OwaspTestGuide, DetectionLog, ResponseLog, TacticalPosition
+from secmatrix.models import Activity, ActivityEvidence, DownloadToken, OwaspTestGuide, DetectionLog, ResponseLog, TacticalPosition
 
 
 class ActivityEvidenceSerializer(serializers.ModelSerializer):
@@ -43,6 +43,93 @@ class ActivityEvidenceSerializer(serializers.ModelSerializer):
             return f'data:{mime};base64,{b64}'
         except Exception:
             return None
+
+
+class ActivityEvidenceDocumentSerializer(serializers.ModelSerializer):
+    """Evidence as a block of the document editor.
+
+    Unlike ActivityEvidenceSerializer this one inlines the text of text
+    evidences (so opening the editor is a single request instead of two per
+    block) and, for images, a reusable download URL that can be used straight
+    as an <img src>. It deliberately leaves out `thumbnail_base64`: the editor
+    shows the real image, and inlining every 200x200 thumbnail would add tens
+    of kB per evidence for nothing.
+    """
+
+    # Text above this size is not loaded into the editor. Such an evidence is
+    # shown as a read-only block so a huge file can never be silently rewritten.
+    MAX_INLINE_TEXT = 512 * 1024
+
+    TEXT_TYPES = {'note', 'text', 'source_code', 'body_text'}
+    IMAGE_EXTENSIONS = {'jpg', 'jpeg', 'gif', 'png'}
+
+    file_type_display = serializers.CharField(source='get_file_type_display', read_only=True)
+    team_display = serializers.CharField(source='get_team_display', read_only=True)
+    content = serializers.SerializerMethodField()
+    image_url = serializers.SerializerMethodField()
+    editable = serializers.SerializerMethodField()
+    truncated = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ActivityEvidence
+        fields = [
+            'id', 'name', 'file_name', 'file_type', 'file_type_display',
+            'order', 'detection', 'team', 'team_display',
+            'content', 'image_url', 'editable', 'truncated',
+        ]
+        read_only_fields = fields
+
+    def _extension(self, obj):
+        return obj.file_name.rsplit('.', 1)[-1].lower() if '.' in obj.file_name else ''
+
+    def _is_editable_image(self, obj):
+        return obj.file_type == 'image' and self._extension(obj) in self.IMAGE_EXTENSIONS
+
+    def _raw_text(self, obj):
+        """Read the text of a text evidence, or None if it can't be inlined."""
+        if obj.file_type not in self.TEXT_TYPES or not obj.file:
+            return None
+        cache = self.context.setdefault('_text_cache', {})
+        if obj.id in cache:
+            return cache[obj.id]
+
+        value = None
+        try:
+            if obj.file.size <= self.MAX_INLINE_TEXT:
+                obj.file.open('rb')
+                data = obj.file.read()
+                obj.file.close()
+                value = data.decode('utf-8', errors='replace')
+        except Exception:
+            value = None
+        cache[obj.id] = value
+        return value
+
+    def get_content(self, obj):
+        return self._raw_text(obj)
+
+    def get_truncated(self, obj):
+        return obj.file_type in self.TEXT_TYPES and self._raw_text(obj) is None
+
+    def get_editable(self, obj):
+        if obj.detection:
+            return False
+        if obj.file_type in self.TEXT_TYPES:
+            return self._raw_text(obj) is not None
+        return self._is_editable_image(obj)
+
+    def get_image_url(self, obj):
+        if not self._is_editable_image(obj) or not obj.file:
+            return None
+        request = self.context.get('request')
+        if not request or not request.user or not request.user.is_authenticated:
+            return None
+        # The browser may refetch the same URL (reload, cache eviction, image
+        # viewer), so this token survives more than one hit.
+        token = DownloadToken.create_for(
+            user=request.user, evidence=obj, ttl_seconds=3600, max_uses=200,
+        )
+        return f'/api/evidences/download/?token={token.token}'
 
 
 class OwaspTestGuideMinimalSerializer(serializers.ModelSerializer):

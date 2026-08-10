@@ -40,7 +40,7 @@ from secmatrix.views.activity import (
     ActivityListCreateView, ActivityDetailView,
     ActivityCloneView, ActivityReorderView,
     ActivityEvidenceListCreateView, ActivityEvidenceDetailView,
-    ActivityEvidenceReorderView,
+    ActivityEvidenceReorderView, ActivityEvidenceDocumentView,
     ActivityShareListCreateView, ActivityShareDeleteView,
     EvidenceDownloadTokenView, EvidenceDownloadView,
 )
@@ -168,6 +168,7 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/clone/', ActivityCloneView.as_view(), name='activity-clone'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/', ActivityEvidenceListCreateView.as_view(), name='activity-evidence-list'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/reorder/', ActivityEvidenceReorderView.as_view(), name='activity-evidence-reorder'),
+    path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/document/', ActivityEvidenceDocumentView.as_view(), name='activity-evidence-document'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/<uuid:evidence_pk>/', ActivityEvidenceDetailView.as_view(), name='activity-evidence-detail'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/shares/', ActivityShareListCreateView.as_view(), name='activity-share-list'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/shares/<uuid:share_pk>/', ActivityShareDeleteView.as_view(), name='activity-share-delete'),
