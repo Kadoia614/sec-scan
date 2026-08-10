@@ -127,10 +127,43 @@ def _ensure_blank_before_lists(text):
     return '\n'.join(result)
 
 
+def _quoted_lines_to_blockquote(text):
+    """Turn a line that is nothing but a quoted sentence into a block quote.
+
+    Writers type a citation as its own line between quotes — an assessment
+    objective, a client question — and expect it to stand out. Markdown has no
+    syntax for that, so the line is rewritten as `> "..."`.
+
+    The quotes are the marker, not content: once the line is styled as a
+    citation they are redundant, so they are dropped from the output.
+
+    A line with several quoted fragments is left alone: the inner text must
+    contain no quote of its own.
+    """
+    import re
+    quote_re = re.compile(r'^\s*(?:"([^"]+)"|“([^”]+)”)\s*$')
+    lines = text.split('\n')
+    result = []
+    for line in lines:
+        match = quote_re.match(line)
+        prev = result[-1] if result else ''
+        # A block quote has to start its own block, and the paragraph after it
+        # must not be swallowed as a lazy continuation.
+        if bool(match) != prev.startswith('> ') and prev.strip() and (match or line.strip()):
+            result.append('')
+        if match:
+            inner = (match.group(1) or match.group(2)).strip()
+            result.append(f'> {inner}')
+        else:
+            result.append(line)
+    return '\n'.join(result)
+
+
 def _md_to_html(text):
     """Convert markdown text to HTML. Returns empty string if blank."""
     if not text or not text.strip():
         return ''
+    text = _quoted_lines_to_blockquote(text)
     text = _ensure_blank_before_lists(text)
     return md.markdown(
         text,
@@ -777,18 +810,17 @@ def _build_finding_data(activity, figure_counter, lang=DEFAULT_LANGUAGE):
     i18n = get_labels(lang)
     risk = activity.risk or 'info'
 
-    # Build affected resources from origin + destination
+    # Build affected resources from origin + destination. The same host is
+    # often both, so the list is deduplicated while keeping the order it was
+    # entered in.
     resources = []
-    if activity.origin:
-        resources.extend(
-            item if isinstance(item, str) else str(item)
-            for item in activity.origin
-        )
-    if activity.destination:
-        resources.extend(
-            item if isinstance(item, str) else str(item)
-            for item in activity.destination
-        )
+    seen_resources = set()
+    for item in list(activity.origin or []) + list(activity.destination or []):
+        value = (item if isinstance(item, str) else str(item)).strip()
+        if not value or value in seen_resources:
+            continue
+        seen_resources.add(value)
+        resources.append(value)
     affected_resources = ', '.join(resources) if resources else '-'
 
     # Load evidences (only image, source_code, text, note, body_text)
