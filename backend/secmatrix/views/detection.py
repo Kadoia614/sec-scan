@@ -55,7 +55,7 @@ class TacticalPositionListCreateView(APIView):
 
     def _get_pentest(self, pk, user):
         try:
-            pentest = Pentest.objects.get(pk=pk, enabled=True)
+            pentest = Pentest.objects.visible_to(user).get(pk=pk, enabled=True)
         except Pentest.DoesNotExist:
             return None, Response(
                 {'detail': 'Pentest não encontrado.'},
@@ -165,7 +165,7 @@ class DetectionBaseView(APIView):
     def get_pentest(self, pk, user):
         """Returns (pentest, error_response). Enforces blue_team_enabled."""
         try:
-            pentest = Pentest.objects.select_related('company', 'pentest_type').get(
+            pentest = Pentest.objects.visible_to(user).select_related('company', 'pentest_type').get(
                 pk=pk, enabled=True
             )
         except Pentest.DoesNotExist:

@@ -145,7 +145,7 @@ class PentestGenerateAITextsView(APIView):
             )
 
         try:
-            pentest = Pentest.objects.select_related(
+            pentest = Pentest.objects.visible_to(request.user).select_related(
                 'company', 'pentest_type',
             ).get(pk=pk, enabled=True)
         except Pentest.DoesNotExist:

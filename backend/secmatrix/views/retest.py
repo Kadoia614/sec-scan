@@ -41,7 +41,7 @@ class RetestBaseView(APIView):
 
     def get_pentest(self, pk, user, write=False):
         try:
-            pentest = Pentest.objects.select_related('company').get(pk=pk, enabled=True)
+            pentest = Pentest.objects.visible_to(user).select_related('company').get(pk=pk, enabled=True)
         except Pentest.DoesNotExist:
             return None, Response(
                 {'detail': 'Teste de invasao nao encontrado.'},

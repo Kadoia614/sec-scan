@@ -46,9 +46,9 @@ class PentestDashboardView(APIView):
     @require_scope(required_scope='auth')
     def get(self, request, pk):
         try:
-            pentest = Pentest.objects.select_related('company', 'pentest_type').get(
-                pk=pk, enabled=True,
-            )
+            pentest = Pentest.objects.visible_to(request.user).select_related(
+                'company', 'pentest_type',
+            ).get(pk=pk, enabled=True)
         except Pentest.DoesNotExist:
             return Response(
                 {'detail': 'Teste de invasao nao encontrado.'},

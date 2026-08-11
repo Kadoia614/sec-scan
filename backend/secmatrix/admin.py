@@ -189,9 +189,19 @@ class PentestAdmin(admin.ModelAdmin):
     autocomplete_fields = ['company']
     inlines = [PentestMemberInline]
 
+    def get_queryset(self, request):
+        """Private pentests stay hidden here too, staff status notwithstanding."""
+        return super().get_queryset(request).visible_to(request.user)
+
 
 @admin.register(PentestMember)
 class PentestMemberAdmin(admin.ModelAdmin):
+    def get_queryset(self, request):
+        """Do not leak a private pentest through its membership rows."""
+        return super().get_queryset(request).filter(
+            Pentest.visibility_filter(request.user, 'pentest'),
+        )
+
     list_display = ('user', 'pentest', 'team', 'created')
     list_filter = ('team', 'pentest')
     autocomplete_fields = ['user', 'pentest']

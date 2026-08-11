@@ -55,7 +55,7 @@ class RequirementBaseView(APIView):
 
     def get_pentest(self, pk, user):
         try:
-            pentest = Pentest.objects.select_related('company', 'pentest_type').get(
+            pentest = Pentest.objects.visible_to(user).select_related('company', 'pentest_type').get(
                 pk=pk, enabled=True
             )
         except Pentest.DoesNotExist:
