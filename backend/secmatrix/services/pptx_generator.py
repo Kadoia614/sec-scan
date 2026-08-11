@@ -1263,6 +1263,29 @@ def _generate_comparison_image(comparison_rows, tool_rate, siem_rate, gap_format
     return base64.b64encode(buf.read()).decode('utf-8')
 
 
+def _placeholder_px(component_mapping, data_field, dpi=150):
+    """Pixel size of the image placeholder a component draws into.
+
+    Returns `(width, height)`, or `None` when the component is not mapped or
+    the layout carries no measurement for it.
+    """
+    if not component_mapping:
+        return None
+
+    for m in component_mapping.placeholder_mappings.filter(enabled=True):
+        if m.data_field != data_field and m.placeholder_type not in ('PICTURE', 'CHART', 'OBJECT'):
+            continue
+        for ph in component_mapping.slide_layout.placeholders_json or []:
+            if ph['idx'] != m.placeholder_idx:
+                continue
+            width = int(ph.get('width', 0) / 914400 * dpi)
+            height = int(ph.get('height', 0) / 914400 * dpi)
+            return (width, height) if width and height else None
+        return None
+
+    return None
+
+
 def _set_placeholder_text(slide, ph_idx, text):
     """Set text in a placeholder, parsing markdown formatting.
 
@@ -2222,8 +2245,20 @@ def generate_pptx_report(report):
             'title': t['title_findings'],
         })
 
-        # Attack Chain (after findings cover)
+        # Attack Chain (after findings cover). Redrawn at the size of the
+        # placeholder it lands in: the copy built for the PDF is laid out to
+        # the tree's own proportions, and a deep chain scaled into a wide slide
+        # leaves most of the width empty.
         attack_chain_b64 = data.get('attack_chain_b64', '')
+        ac_px = _placeholder_px(mappings_by_type.get('attack_chain'), 'chart_image')
+        if ac_px and data.get('activities'):
+            from secmatrix.services.report_generator import _generate_attack_chain_chart
+            try:
+                attack_chain_b64 = _generate_attack_chain_chart(
+                    data['activities'], data['pentest_name'], lang, canvas_px=ac_px,
+                ) or attack_chain_b64
+            except Exception as e:
+                logger.warning(f'Could not redraw attack chain for the slide: {e}')
         if not attack_chain_b64:
             logger.warning('Attack chain chart is empty — skipping slide')
         _add_component_slide('attack_chain', {

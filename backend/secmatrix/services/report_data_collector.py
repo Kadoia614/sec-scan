@@ -412,6 +412,9 @@ def collect_report_data(report, white_label=True):
         'findings': findings,
         'severity_chart_b64': severity_chart_b64,
         'attack_chain_b64': attack_chain_b64,
+        # Kept so the PPTX can redraw the attack chain at its placeholder size
+        # instead of scaling down the one laid out for the PDF page.
+        'activities': list(activities),
         'overview': _md_to_html(report.overview),
         'scope': _md_to_html(report.scope),
         'methodology': _md_to_html(report.methodology),

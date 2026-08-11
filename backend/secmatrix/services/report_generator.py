@@ -399,12 +399,68 @@ def _generate_method_chart(by_method, lang=DEFAULT_LANGUAGE):
     return base64.b64encode(buf.read()).decode('utf-8')
 
 
-def _generate_attack_chain_chart(activities, pentest_name, lang=DEFAULT_LANGUAGE):
+def _fit_attack_chain_layout(build_layout, canvas_px, node_h):
+    """Pick attack-chain spacing that fills a target box as fully as possible.
+
+    Two things decide how large the chart ends up once scaled into the box:
+
+    * the share of the height eaten by the gaps between levels. The drawing is
+      scaled to fit, so only the ratio of node to gap matters — tightening the
+      vertical gap makes every node proportionally bigger. This is where a deep
+      tree wins the most.
+    * whatever width is left once the height is settled. Spending it on wider
+      nodes costs nothing until the tree is as wide as the box, and buys room
+      for longer activity names.
+
+    Returns `(node_w, h_gap, v_gap, positions, total_w, total_h)`.
+    """
+    canvas_w, canvas_h = canvas_px
+    if not (canvas_w and canvas_h):
+        positions, total_w, total_h = build_layout(3.0, 0.5, 1.2)[:3]
+        return 3.0, 0.5, 1.2, positions, total_w, total_h
+
+    target_aspect = canvas_w / canvas_h
+
+    # Enough vertical room for the elbow connector and its arrowhead, no more.
+    v_gap = 0.5
+    h_gap = 0.45
+    node_w = 3.0
+
+    positions, total_w, total_h = build_layout(node_w, h_gap, v_gap)[:3]
+
+    # Grow the nodes into the leftover width. Capped so a single straight chain
+    # does not turn into a row of absurdly stretched boxes.
+    budget_w = total_h * target_aspect
+    for _ in range(24):
+        if total_w >= budget_w or node_w >= 3.0 * 2.5:
+            break
+        step = min(0.25, (3.0 * 2.5) - node_w)
+        cand_w = node_w + step
+        cand_positions, cand_total_w, cand_total_h = build_layout(
+            cand_w, h_gap + step * 0.15, v_gap,
+        )[:3]
+        if cand_total_w > budget_w:
+            break
+        node_w, h_gap = cand_w, h_gap + step * 0.15
+        positions, total_w, total_h = cand_positions, cand_total_w, cand_total_h
+
+    return node_w, h_gap, v_gap, positions, total_w, total_h
+
+
+def _generate_attack_chain_chart(activities, pentest_name, lang=DEFAULT_LANGUAGE,
+                                 canvas_px=None):
     """Generate a dependency graph (attack chain) as a landscape base64 PNG.
 
     Root node = pentest name.
     Activities with no depends_on link directly to root.
     Others follow their depends_on chain.
+
+    `canvas_px` is the `(width, height)` in pixels of the box the chart will be
+    displayed in. Given it, the chart is laid out to fill that box instead of
+    taking whatever shape the tree happens to have: a deep, narrow chain would
+    otherwise render as a tall image that gets scaled down to the height of the
+    box, wasting the whole width. Left as None the chart keeps its natural
+    proportions, which is what the PDF wants.
     """
     from matplotlib.patches import FancyBboxPatch
     import matplotlib.patheffects as pe
@@ -450,60 +506,81 @@ def _generate_attack_chain_chart(activities, pentest_name, lang=DEFAULT_LANGUAGE
             _visit(a)
 
     # Layout constants (in data coords)
-    NODE_W = 3.0
     NODE_H = 0.65
-    H_GAP = 0.5
-    V_GAP = 1.2
-
-    # Memoised subtree widths
-    _sw_cache = {}
-    def subtree_w(aid):
-        if aid in _sw_cache:
-            return _sw_cache[aid]
-        ch = children_map.get(aid, [])
-        if not ch:
-            _sw_cache[aid] = NODE_W
-            return NODE_W
-        w = sum(subtree_w(str(c.pk)) for c in ch) + H_GAP * (len(ch) - 1)
-        _sw_cache[aid] = max(NODE_W, w)
-        return _sw_cache[aid]
-
-    # Position nodes
-    positions = {}  # aid -> (cx, cy)  center of node
-    max_y = [0]
-
-    def position_subtree(aid, left, top):
-        sw = subtree_w(aid)
-        cx = left + sw / 2
-        cy = top
-        positions[aid] = (cx, cy)
-        max_y[0] = max(max_y[0], top)
-        ch = children_map.get(aid, [])
-        child_left = left
-        for c in ch:
-            csw = subtree_w(str(c.pk))
-            position_subtree(str(c.pk), child_left, top + NODE_H + V_GAP)
-            child_left += csw + H_GAP
-
-    # Total width for all root trees
-    total_roots_w = sum(subtree_w(str(r.pk)) for r in roots) + H_GAP * max(len(roots) - 1, 0)
-
-    # Root pentest node
     ROOT_H = 0.55
+
+    def build_layout(node_w, h_gap, v_gap):
+        """Place every node for one set of spacing constants.
+
+        Returns `(positions, total_w, total_h, first_level_y)`.
+        """
+        sw_cache = {}
+
+        def subtree_w(aid):
+            if aid in sw_cache:
+                return sw_cache[aid]
+            ch = children_map.get(aid, [])
+            if not ch:
+                sw_cache[aid] = node_w
+                return node_w
+            w = sum(subtree_w(str(c.pk)) for c in ch) + h_gap * (len(ch) - 1)
+            sw_cache[aid] = max(node_w, w)
+            return sw_cache[aid]
+
+        positions = {}  # aid -> (cx, cy)  center of node
+        max_y = [0]
+
+        def position_subtree(aid, left, top):
+            positions[aid] = (left + subtree_w(aid) / 2, top)
+            max_y[0] = max(max_y[0], top)
+            child_left = left
+            for c in children_map.get(aid, []):
+                position_subtree(str(c.pk), child_left, top + NODE_H + v_gap)
+                child_left += subtree_w(str(c.pk)) + h_gap
+
+        total_roots_w = (
+            sum(subtree_w(str(r.pk)) for r in roots)
+            + h_gap * max(len(roots) - 1, 0)
+        )
+        first_level_y = ROOT_H + v_gap
+
+        start_x = 0.0
+        for r in roots:
+            position_subtree(str(r.pk), start_x, first_level_y)
+            start_x += subtree_w(str(r.pk)) + h_gap
+
+        return (
+            positions,
+            max(total_roots_w, node_w) + 1.0,
+            max_y[0] + NODE_H + 0.8,
+            first_level_y,
+        )
+
+    # Natural spacing, used as-is when no target box is given.
+    NODE_W, H_GAP, V_GAP = 3.0, 0.5, 1.2
+    positions, total_w, total_h, _ = build_layout(NODE_W, H_GAP, V_GAP)
+
+    if canvas_px:
+        NODE_W, H_GAP, V_GAP, positions, total_w, total_h = _fit_attack_chain_layout(
+            build_layout, canvas_px, NODE_H,
+        )
+
     root_y = 0.0
-    first_level_y = ROOT_H + V_GAP
-
-    start_x = 0.0
-    for r in roots:
-        position_subtree(str(r.pk), start_x, first_level_y)
-        start_x += subtree_w(str(r.pk)) + H_GAP
-
-    total_w = max(total_roots_w, NODE_W) + 1.0
-    total_h = max_y[0] + NODE_H + 0.8
 
     # Root center
     root_cx = total_w / 2
     root_cy = root_y
+
+    root_w_half = min(len(pentest_name) * 0.085 + 0.5, 4.0)
+
+    def content_bbox():
+        """Extent actually drawn, root box included, in data coordinates."""
+        xs = [root_cx - root_w_half, root_cx + root_w_half]
+        ys = [root_cy - ROOT_H / 2, root_cy + ROOT_H / 2]
+        for cx, cy in positions.values():
+            xs += [cx - NODE_W / 2, cx + NODE_W / 2]
+            ys += [cy - NODE_H / 2, cy + NODE_H / 2]
+        return min(xs), min(ys), max(xs), max(ys)
 
     risk_colors = {
         'critical': '#a855f7', 'high': '#ef4444', 'medium': '#f97316',
@@ -514,9 +591,39 @@ def _generate_attack_chain_chart(activities, pentest_name, lang=DEFAULT_LANGUAGE
     # Create figure (landscape) — cap size to avoid decompression bomb
     fig_w = min(max(total_w * 1.1, 8), 40)
     fig_h = min(max(total_h * 1.1, 4), 25)
-    fig, ax = plt.subplots(figsize=(fig_w, fig_h))
-    ax.set_xlim(-0.5, total_w + 0.5)
-    ax.set_ylim(total_h + 0.4, -0.8)  # inverted y (top-down)
+
+    # Text is sized in points, so it does not follow the data coordinates. This
+    # is the inches-per-data-unit of the natural layout; the fonts below are
+    # rescaled by however far the fitted layout departs from it, which keeps
+    # the labels the same size relative to the boxes they sit in.
+    NATURAL_SCALE = 1.1
+    font_k = 1.0
+
+    if canvas_px:
+        canvas_w, canvas_h = canvas_px
+        fig_w, fig_h = canvas_w / 150, canvas_h / 150
+
+        # Frame the tree in a view box with the canvas proportions, so the
+        # saved PNG needs no padding to fit and lands at full size. Centring on
+        # what is actually drawn keeps the margins even.
+        target_aspect = fig_w / fig_h
+        bx0, by0, bx1, by1 = content_bbox()
+        margin = NODE_H * 0.6
+        content_w, content_h = (bx1 - bx0) + 2 * margin, (by1 - by0) + 2 * margin
+        view_h = max(content_h, content_w / target_aspect)
+        view_w = view_h * target_aspect
+        cx0, cy0 = (bx0 + bx1) / 2, (by0 + by1) / 2
+
+        fig, ax = plt.subplots(figsize=(fig_w, fig_h))
+        fig.subplots_adjust(left=0, right=1, top=1, bottom=0)
+        ax.set_xlim(cx0 - view_w / 2, cx0 + view_w / 2)
+        ax.set_ylim(cy0 + view_h / 2, cy0 - view_h / 2)  # inverted y (top-down)
+        font_k = max(min((fig_h / view_h) / NATURAL_SCALE, 2.5), 0.45)
+    else:
+        fig, ax = plt.subplots(figsize=(fig_w, fig_h))
+        ax.set_xlim(-0.5, total_w + 0.5)
+        ax.set_ylim(total_h + 0.4, -0.8)  # inverted y (top-down)
+
     ax.set_aspect('equal')
     ax.axis('off')
     fig.patch.set_alpha(0)
@@ -563,19 +670,22 @@ def _generate_attack_chain_chart(activities, pentest_name, lang=DEFAULT_LANGUAGE
                     color='#999', linewidth=1.0, linestyle='dashed', solid_capstyle='round')
 
     # Draw root node
-    root_w_half = min(len(pentest_name) * 0.085 + 0.5, 4.0)
     root_box = FancyBboxPatch(
         (root_cx - root_w_half, root_cy - ROOT_H / 2), root_w_half * 2, ROOT_H,
         boxstyle="round,pad=0.1", facecolor='#059669', edgecolor='#047857', linewidth=1.5,
     )
     ax.add_patch(root_box)
     ax.text(root_cx, root_cy, pentest_name, ha='center', va='center',
-            fontsize=9, fontweight='bold', color='white',
+            fontsize=9 * font_k, fontweight='bold', color='white',
             path_effects=[pe.withStroke(linewidth=2, foreground='#047857')])
 
     # Draw activity nodes
     def truncate(s, mx):
         return (s[:mx - 1] + '…') if s and len(s) > mx else (s or '')
+
+    # Wider boxes fit more of the activity name; the natural layout allowed 30
+    # characters across 3.0 units, and the ratio holds as the nodes grow.
+    name_chars = max(int(NODE_W * 10), 12)
 
     for a in act_list:
         aid = str(a.pk)
@@ -597,18 +707,23 @@ def _generate_attack_chain_chart(activities, pentest_name, lang=DEFAULT_LANGUAGE
                 color=risk_color, linewidth=3, solid_capstyle='round')
 
         # Activity name
-        name = truncate(a.name, 30)
+        name = truncate(a.name, name_chars)
         ax.text(cx, cy - 0.08, name, ha='center', va='center',
-                fontsize=7, fontweight='600', color='#222')
+                fontsize=7 * font_k, fontweight='600', color='#222')
 
         # Status label
         status_text = status_labels.get(a.status, a.status or '')
         ax.text(cx, cy + 0.2, status_text, ha='center', va='center',
-                fontsize=5.5, color='#666')
+                fontsize=5.5 * font_k, color='#666')
 
-    plt.tight_layout(pad=0.3)
     buf = io.BytesIO()
-    fig.savefig(buf, format='png', dpi=150, bbox_inches='tight', transparent=True)
+    if canvas_px:
+        # No tight bbox: it would crop back to the drawing and undo the framing
+        # that makes the PNG match the target box.
+        fig.savefig(buf, format='png', dpi=150, pad_inches=0, transparent=True)
+    else:
+        plt.tight_layout(pad=0.3)
+        fig.savefig(buf, format='png', dpi=150, bbox_inches='tight', transparent=True)
     plt.close(fig)
     buf.seek(0)
     return base64.b64encode(buf.read()).decode('utf-8')
