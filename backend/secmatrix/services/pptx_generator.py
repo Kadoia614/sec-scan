@@ -9,7 +9,7 @@ from pptx.util import Inches, Pt, Emu
 
 from django.core.files.base import ContentFile
 
-from secmatrix.services import report_i18n
+from secmatrix.services import pptx_branding, report_i18n
 from secmatrix.services.report_i18n import DEFAULT_LANGUAGE
 
 logger = logging.getLogger(__name__)
@@ -1718,13 +1718,25 @@ def generate_pptx_report(report):
         if not template or not template.parsed:
             raise ValueError(t['error_template_not_parsed'])
 
-        # Collect report data — white-label branding applies to the PDF only
-        data = collect_report_data(report, white_label=False)
+        # Collect report data. White-label branding replaces the consultancy
+        # name on the cover, matching what is rewritten into the template below.
+        data = collect_report_data(report, white_label=True)
 
         # Open the template PPTX — keep existing slides as-is
         template.file.open('rb')
         prs = Presentation(template.file)
         template.file.close()
+
+        # First phase: rebrand the template itself. The consultancy logo and
+        # name live on the slide masters and layouts, which no placeholder ever
+        # touches, so they have to be rewritten before any slide is generated.
+        branding = pptx_branding.apply_white_label(prs, report.pentest.company)
+        if branding['applied']:
+            logger.info(
+                f'White label applied to report {report.id}: '
+                f'{branding["logos_replaced"]} logos, '
+                f'{branding["texts_replaced"]} text runs'
+            )
 
         # Set the default language of all text to the report language
         from lxml import etree as _etree
