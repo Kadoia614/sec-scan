@@ -9,7 +9,20 @@ from pptx.util import Inches, Pt, Emu
 
 from django.core.files.base import ContentFile
 
+from secmatrix.services import report_i18n
+from secmatrix.services.report_i18n import DEFAULT_LANGUAGE
+
 logger = logging.getLogger(__name__)
+
+
+def _reverse_label_map(label_map):
+    """Map every translated label back to its raw key.
+
+    The collector stores detection/response statuses already translated, so the
+    raw key has to be recovered before it can be used for colour lookups or
+    compared against the `not_detected`-style sentinels.
+    """
+    return {label: key for key, label in label_map.items()}
 
 
 # Data fields available for each component type
@@ -160,7 +173,8 @@ def get_component_data_fields(component_type):
     return COMPONENT_DATA_FIELDS.get(component_type, [])
 
 
-def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_px):
+def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_px,
+                              lang=DEFAULT_LANGUAGE):
     """Generate paginated timeline images matching the HTML panel layout.
 
     Returns a list of base64-encoded PNG strings, each fitting within
@@ -201,48 +215,43 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
         'critical': '#a855f7', 'high': '#ef4444', 'medium': '#f97316',
         'low': '#eab308', 'info': '#3b82f6',
     }
+    labels = report_i18n.get_labels(lang)
+    t = report_i18n.get_pptx_strings(lang)
+
     risk_labels = {
         'critical': 'Critical', 'high': 'High', 'medium': 'Medium',
         'low': 'Low', 'info': 'Info',
     }
-    status_labels = {
-        'running': 'Em execucao', 'success': 'Sucesso',
-        'failure': 'Sem sucesso', 'caveat': 'Com ressalvas',
-    }
-    det_status_labels = {
-        'blocked': 'Bloqueado', 'partial_block': 'Bloqueio parcial',
-        'detected': 'Detectado', 'partial_detect': 'Deteccao parcial',
-        'not_detected': 'Nao detectado', 'not_applicable': 'N/A',
-        'not_integrated': 'Nao integrado',
-    }
+    status_labels = labels['attack_chain_status']
+    det_status_labels = labels['detection_status_labels']
+    # The collector stores detection statuses already translated, so the raw
+    # key has to be recovered before looking a colour up.
+    det_status_keys = _reverse_label_map(det_status_labels)
+    response_keys = _reverse_label_map(labels['response_status_labels'])
     det_status_colors = {
         'blocked': '#10b981', 'partial_block': '#eab308',
         'detected': '#3b82f6', 'partial_detect': '#f97316',
         'not_detected': '#ef4444', 'not_applicable': '#9ca3af',
         'not_integrated': '#6b7280',
     }
-    response_labels = {
-        'no_incident': 'Sem incidente', 'responding': 'Respondendo',
-        'contained': 'Contido', 'eradicated': 'Erradicado',
-        'recovered': 'Recuperado', 'closed': 'Encerrado',
-    }
 
     def _fmt_dt(dt):
         if not dt:
             return ''
         if hasattr(dt, 'strftime'):
-            return dt.strftime('%d/%m/%Y %H:%M')
+            return report_i18n.format_short_datetime(dt, lang)
         return str(dt)
 
     def _elapsed(from_dt, to_str):
         if not from_dt or not to_str:
             return None
         try:
-            from datetime import datetime as _dt
             if not hasattr(from_dt, 'timestamp'):
                 return None
             start = from_dt
-            end = _dt.strptime(to_str, '%d/%m/%Y %H:%M')
+            end = report_i18n.parse_short_datetime(to_str, lang)
+            if end is None:
+                return None
             if hasattr(start, 'tzinfo') and start.tzinfo:
                 start = start.replace(tzinfo=None)
             total_s = int((end - start).total_seconds())
@@ -386,9 +395,9 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
             )
             ax.add_patch(box)
 
-            # Row 1: PASSO N + risk badge (top-right corner)
+            # Row 1: step number + risk badge (top-right corner)
             y1 = yt + 0.22
-            ax.text(rx + 0.15, y1, f'PASSO {gi + 1}',
+            ax.text(rx + 0.15, y1, t['timeline_step'].format(number=gi + 1),
                     fontsize=8, color='#dc2626', fontweight='bold')
             risk_display = risk_labels.get(risk, '').upper()
             badge_w = max(len(risk_display) * 0.1 + 0.25, 0.7)
@@ -434,12 +443,11 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
                 ds_tool = finding.get('detection_status_tool', '')
                 ds_siem = finding.get('detection_status_siem', '')
                 # Same rule as frontend: fully not_detected = no detection
-                _not_det = ('not_detected', '', None, 'Não detectado', 'Nao detectado',
-                            'not_applicable', 'Não aplicável', 'Nao aplicavel')
+                _not_det = ('not_detected', '', None, 'not_applicable')
                 is_fully_not_detected = (
                     has_det
-                    and ds_tool in _not_det
-                    and ds_siem in _not_det
+                    and det_status_keys.get(ds_tool, ds_tool) in _not_det
+                    and det_status_keys.get(ds_siem, ds_siem) in _not_det
                 )
                 effective_det = has_det and not is_fully_not_detected
                 ds_raw = ds_tool or ds_siem
@@ -447,7 +455,9 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
                 _place_icon(ax, fig, _shield_icon_buf, cx, yc + 0.22, 0.35)
 
                 if effective_det and ds_raw:
-                    dc = det_status_colors.get(ds_raw, '#9ca3af')
+                    dc = det_status_colors.get(
+                        det_status_keys.get(ds_raw, ds_raw), '#9ca3af',
+                    )
                     dl = det_status_labels.get(ds_raw, ds_raw or '')
 
                     box_b = FancyBboxPatch(
@@ -457,8 +467,8 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
                     )
                     ax.add_patch(box_b)
 
-                    # Row 1: DETECCAO header
-                    ax.text(bx + 0.15, y1, 'DETECCAO',
+                    # Row 1: detection header
+                    ax.text(bx + 0.15, y1, t['timeline_detection'],
                             fontsize=8, color='#1d4ed8', fontweight='bold')
 
                     # Row 2: Status
@@ -470,9 +480,9 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
                     ss = finding.get('detection_status_siem', '')
                     parts = []
                     if ts:
-                        parts.append(f'Ferramenta: {det_status_labels.get(ts, ts)}')
+                        parts.append(f'{t["timeline_tool"]}: {det_status_labels.get(ts, ts)}')
                     if ss:
-                        parts.append(f'SIEM: {det_status_labels.get(ss, ss)}')
+                        parts.append(f'{t["timeline_siem"]}: {det_status_labels.get(ss, ss)}')
                     if parts:
                         ax.text(bx + 0.15, y3, trunc(' | '.join(parts), _max_chars_detail),
                                 fontsize=7.5, color='#374151')
@@ -480,22 +490,22 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
                     # Row 4: Response + timing on same line
                     r4_parts = []
                     resp = finding.get('response_status')
-                    if resp and resp != 'no_incident':
-                        r4_parts.append(response_labels.get(resp, resp))
+                    if resp and response_keys.get(resp, resp) != 'no_incident':
+                        r4_parts.append(resp)
 
                     start_dt = finding.get('start_datetime')
                     det_at = finding.get('detection_tool_detected_at') or finding.get('detection_siem_detected_at')
                     el_det = _elapsed(start_dt, det_at)
                     if el_det:
-                        r4_parts.append(f'Det: {el_det}')
+                        r4_parts.append(f'{t["timeline_detected_abbr"]}: {el_det}')
                     cont_at = finding.get('detection_tool_contained_at') or finding.get('detection_siem_contained_at')
                     el_cont = _elapsed(start_dt, cont_at)
                     if el_cont:
-                        r4_parts.append(f'Cont: {el_cont}')
+                        r4_parts.append(f'{t["timeline_contained_abbr"]}: {el_cont}')
                     resp_at = finding.get('response_started_at')
                     el_resp = _elapsed(start_dt, resp_at)
                     if el_resp:
-                        r4_parts.append(f'Resp: {el_resp}')
+                        r4_parts.append(f'{t["timeline_response_abbr"]}: {el_resp}')
 
                     if r4_parts:
                         ax.text(bx + 0.15, y4, trunc('  |  '.join(r4_parts), _max_chars_small),
@@ -510,7 +520,7 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
                         linewidth=0.8, linestyle='dashed',
                     )
                     ax.add_patch(box_b)
-                    ax.text(bx + CARD_W / 2, yc, 'Sem registro de deteccao',
+                    ax.text(bx + CARD_W / 2, yc, t['timeline_no_detection'],
                             fontsize=8, color='#999999',
                             ha='center', va='center', style='italic')
 
@@ -524,10 +534,11 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
     return images_b64
 
 
-def _generate_findings_list_images(findings, img_width_px, img_height_px):
+def _generate_findings_list_images(findings, img_width_px, img_height_px,
+                                   lang=DEFAULT_LANGUAGE):
     """Generate paginated table images listing all findings.
 
-    Columns: ID | Vulnerabilidade | Severidade | Status
+    Columns: ID | Vulnerability | Severity | Status
     Returns a list of base64-encoded PNG strings.
     """
     import matplotlib
@@ -538,15 +549,18 @@ def _generate_findings_list_images(findings, img_width_px, img_height_px):
     if not findings:
         return []
 
+    t = report_i18n.get_pptx_strings(lang)
+
     risk_colors = {
         'critical': '#a855f7', 'high': '#ef4444', 'medium': '#f97316',
         'low': '#eab308', 'info': '#3b82f6',
     }
+    # Keyed by the raw status so the colour survives the report language
     status_colors = {
-        'Executado com sucesso': '#10b981',
-        'Executado sem sucesso': '#ef4444',
-        'Em execução': '#3b82f6',
-        'Executado com ressalvas': '#f97316',
+        'success': '#10b981',
+        'failure': '#ef4444',
+        'running': '#3b82f6',
+        'caveat': '#f97316',
     }
 
     DPI = 150
@@ -594,15 +608,15 @@ def _generate_findings_list_images(findings, img_width_px, img_height_px):
         # Header row
         ax.fill_between([col_id_x, col_id_x + table_w], 0, header_h,
                         color='#1f2937', zorder=0)
-        ax.text(col_id_x + col_id_w / 2, header_h / 2, 'ID',
+        ax.text(col_id_x + col_id_w / 2, header_h / 2, t['col_id'],
                 fontsize=9, color='white', fontweight='bold',
                 ha='center', va='center')
-        ax.text(col_name_x + 0.15, header_h / 2, 'Vulnerabilidade',
+        ax.text(col_name_x + 0.15, header_h / 2, t['col_vulnerability'],
                 fontsize=9, color='white', fontweight='bold', va='center')
-        ax.text(col_sev_x + col_sev_w / 2, header_h / 2, 'Severidade',
+        ax.text(col_sev_x + col_sev_w / 2, header_h / 2, t['col_severity'],
                 fontsize=9, color='white', fontweight='bold',
                 ha='center', va='center')
-        ax.text(col_st_x + col_st_w / 2, header_h / 2, 'Status',
+        ax.text(col_st_x + col_st_w / 2, header_h / 2, t['col_status'],
                 fontsize=9, color='white', fontweight='bold',
                 ha='center', va='center')
 
@@ -650,7 +664,7 @@ def _generate_findings_list_images(findings, img_width_px, img_height_px):
 
             # Status
             status_display = finding.get('status_display', '')
-            sc = status_colors.get(status_display, '#374151')
+            sc = status_colors.get(finding.get('status', ''), '#374151')
             ax.text(col_st_x + col_st_w / 2, y + row_h / 2,
                     status_display,
                     fontsize=8, color=sc, fontweight='bold',
@@ -671,7 +685,7 @@ def _generate_findings_list_images(findings, img_width_px, img_height_px):
     return images_b64
 
 
-def _generate_finding_header_image(finding, ph_width_emu=0):
+def _generate_finding_header_image(finding, ph_width_emu=0, lang=DEFAULT_LANGUAGE):
     """Generate a header table image for a finding with red/blue team sections.
 
     Left border: red for Red Team rows, blue for Blue Team rows.
@@ -682,6 +696,14 @@ def _generate_finding_header_image(finding, ph_width_emu=0):
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
 
+    labels = report_i18n.get_labels(lang)
+    t = report_i18n.get_pptx_strings(lang)
+
+    # The collector stores detection/response statuses already translated, so
+    # the raw key has to be recovered before looking a colour up.
+    det_status_keys = _reverse_label_map(labels['detection_status_labels'])
+    response_keys = _reverse_label_map(labels['response_status_labels'])
+
     risk_colors = {
         'critical': '#a855f7', 'high': '#ef4444', 'medium': '#f97316',
         'low': '#eab308', 'info': '#3b82f6',
@@ -691,22 +713,27 @@ def _generate_finding_header_image(finding, ph_width_emu=0):
         'not_reproducible': '#f97316', 'pending': '#eab308',
     }
     det_status_colors = {
-        'Bloqueado': '#10b981', 'Bloqueado parcial': '#eab308',
-        'Detectado': '#3b82f6', 'Detectado parcial': '#f97316',
-        'Não detectado': '#ef4444', 'Não aplicável': '#9ca3af',
-        'Não integrado': '#6b7280',
+        'blocked': '#10b981', 'partial_block': '#eab308',
+        'detected': '#3b82f6', 'partial_detect': '#f97316',
+        'not_detected': '#ef4444', 'not_applicable': '#9ca3af',
+        'not_integrated': '#6b7280',
     }
     response_colors = {
-        'Respondendo': '#f59e0b', 'Contido': '#10b981',
-        'Erradicado': '#059669', 'Recuperado': '#0284c7',
-        'Encerrado': '#6b7280',
+        'responding': '#f59e0b', 'contained': '#10b981',
+        'eradicated': '#059669', 'recovered': '#0284c7',
+        'closed': '#6b7280',
     }
+
+    def _det_color(status_display):
+        return det_status_colors.get(
+            det_status_keys.get(status_display, status_display), '#374151',
+        )
 
     def _fmt_dt(dt):
         if not dt:
             return ''
         if hasattr(dt, 'strftime'):
-            return dt.strftime('%d/%m/%Y %H:%M')
+            return report_i18n.format_short_datetime(dt, lang)
         return str(dt)
 
     def _elapsed_str(from_dt, to_str):
@@ -714,11 +741,12 @@ def _generate_finding_header_image(finding, ph_width_emu=0):
         if not from_dt or not to_str:
             return ''
         try:
-            from datetime import datetime as _dt
             if not hasattr(from_dt, 'timestamp'):
                 return ''
             start = from_dt
-            end = _dt.strptime(to_str, '%d/%m/%Y %H:%M')
+            end = report_i18n.parse_short_datetime(to_str, lang)
+            if end is None:
+                return ''
             if hasattr(start, 'tzinfo') and start.tzinfo:
                 start = start.replace(tzinfo=None)
             total_s = int((end - start).total_seconds())
@@ -738,10 +766,10 @@ def _generate_finding_header_image(finding, ph_width_emu=0):
     # 'red' = Red Team section, 'blue' = Blue Team section
     # Each row: (label, value, color, team)
     rows = [
-        ('Severidade', finding.get('risk_display', ''), risk_colors.get(finding.get('risk'), '#666'), 'red'),
-        ('Recursos Afetados', finding.get('affected_resources', ''), '#374151', 'red'),
-        ('Posição Tática', finding.get('tactical_position_name', '') or '—', '#374151', 'red'),
-        ('Status', finding.get('status_display', ''), finding.get('status_color', '#666'), 'red'),
+        (t['row_severity'], finding.get('risk_display', ''), risk_colors.get(finding.get('risk'), '#666'), 'red'),
+        (t['row_affected_resources'], finding.get('affected_resources', ''), '#374151', 'red'),
+        (t['row_tactical_position'], finding.get('tactical_position_name', '') or '—', '#374151', 'red'),
+        (t['row_status'], finding.get('status_display', ''), finding.get('status_color', '#666'), 'red'),
     ]
     if finding.get('framework_ref_label'):
         rows.append((
@@ -757,12 +785,12 @@ def _generate_finding_header_image(finding, ph_width_emu=0):
         dt_value = start_dt or '—'
         if end_dt:
             dt_value += f'  —  {end_dt}'
-        rows.append(('Período de Execução', dt_value, '#374151', 'red'))
+        rows.append((t['row_execution_period'], dt_value, '#374151', 'red'))
 
     # Retest
     if finding.get('retest_status'):
         rows.append((
-            'Status do Reteste',
+            t['row_retest_status'],
             finding.get('retest_status_display', ''),
             retest_colors.get(finding.get('retest_status'), '#666'), 'red',
         ))
@@ -774,12 +802,11 @@ def _generate_finding_header_image(finding, ph_width_emu=0):
         # Tool detection
         ds_tool = finding.get('detection_status_tool', '')
         if ds_tool:
-            rows.append(('Status Ferramenta', ds_tool,
-                         det_status_colors.get(ds_tool, '#374151'), 'blue'))
+            rows.append((t['row_tool_status'], ds_tool, _det_color(ds_tool), 'blue'))
 
         det_tools = finding.get('detection_tools')
         if det_tools:
-            rows.append(('Ferramenta Utilizada', det_tools, '#374151', 'blue'))
+            rows.append((t['row_tool_used'], det_tools, '#374151', 'blue'))
 
         det_tool_at = finding.get('detection_tool_detected_at')
         if det_tool_at:
@@ -787,7 +814,7 @@ def _generate_finding_header_image(finding, ph_width_emu=0):
             val = det_tool_at
             if elapsed:
                 val += f'  ({elapsed})'
-            rows.append(('Detecção Ferramenta em', val, '#374151', 'blue'))
+            rows.append((t['row_tool_detected_at'], val, '#374151', 'blue'))
 
         cont_tool_at = finding.get('detection_tool_contained_at')
         if cont_tool_at:
@@ -795,13 +822,12 @@ def _generate_finding_header_image(finding, ph_width_emu=0):
             val = cont_tool_at
             if elapsed:
                 val += f'  ({elapsed})'
-            rows.append(('Contenção Ferramenta em', val, '#374151', 'blue'))
+            rows.append((t['row_tool_contained_at'], val, '#374151', 'blue'))
 
         # SIEM detection
         ds_siem = finding.get('detection_status_siem', '')
         if ds_siem:
-            rows.append(('Status SIEM', ds_siem,
-                         det_status_colors.get(ds_siem, '#374151'), 'blue'))
+            rows.append((t['row_siem_status'], ds_siem, _det_color(ds_siem), 'blue'))
 
         det_siem_at = finding.get('detection_siem_detected_at')
         if det_siem_at:
@@ -809,7 +835,7 @@ def _generate_finding_header_image(finding, ph_width_emu=0):
             val = det_siem_at
             if elapsed:
                 val += f'  ({elapsed})'
-            rows.append(('Detecção SIEM em', val, '#374151', 'blue'))
+            rows.append((t['row_siem_detected_at'], val, '#374151', 'blue'))
 
         cont_siem_at = finding.get('detection_siem_contained_at')
         if cont_siem_at:
@@ -817,33 +843,37 @@ def _generate_finding_header_image(finding, ph_width_emu=0):
             val = cont_siem_at
             if elapsed:
                 val += f'  ({elapsed})'
-            rows.append(('Contenção SIEM em', val, '#374151', 'blue'))
+            rows.append((t['row_siem_contained_at'], val, '#374151', 'blue'))
 
-        # Only show "Detectado por" if at least one channel actually detected
-        _not_det_vals = ('not_detected', '', None, 'Não detectado', 'Nao detectado',
-                         'not_applicable', 'Não aplicável', 'Nao aplicavel')
+        # Only show "detected by" if at least one channel actually detected
+        _not_det_vals = ('not_detected', '', None, 'not_applicable')
         has_actual_detection = (
-            ds_tool not in _not_det_vals or ds_siem not in _not_det_vals
+            det_status_keys.get(ds_tool, ds_tool) not in _not_det_vals
+            or det_status_keys.get(ds_siem, ds_siem) not in _not_det_vals
         )
         det_by = finding.get('detection_detected_by')
         if det_by and has_actual_detection:
-            rows.append(('Detectado por', det_by, '#374151', 'blue'))
+            rows.append((t['row_detected_by'], det_by, '#374151', 'blue'))
 
     # Response info (Blue Team)
     if finding.get('has_response'):
         resp_status = finding.get('response_status')
         if resp_status:
-            rows.append(('Status da Resposta', resp_status,
-                         response_colors.get(resp_status, '#374151'), 'blue'))
+            rows.append((
+                t['row_response_status'], resp_status,
+                response_colors.get(
+                    response_keys.get(resp_status, resp_status), '#374151',
+                ), 'blue',
+            ))
         resp_by = finding.get('response_responded_by')
         if resp_by:
-            rows.append(('Respondido por', resp_by, '#374151', 'blue'))
+            rows.append((t['row_responded_by'], resp_by, '#374151', 'blue'))
         resp_start = finding.get('response_started_at')
         if resp_start:
-            rows.append(('Resposta iniciada em', resp_start, '#374151', 'blue'))
+            rows.append((t['row_response_started_at'], resp_start, '#374151', 'blue'))
         resp_end = finding.get('response_completed_at')
         if resp_end:
-            rows.append(('Resposta concluída em', resp_end, '#374151', 'blue'))
+            rows.append((t['row_response_completed_at'], resp_end, '#374151', 'blue'))
 
     n_rows = len(rows)
     row_h = 0.45
@@ -899,10 +929,10 @@ def _generate_finding_header_image(finding, ph_width_emu=0):
     return base64.b64encode(buf.read()).decode('utf-8')
 
 
-def _generate_tool_efficacy_image(tool_heatmap_rows):
+def _generate_tool_efficacy_image(tool_heatmap_rows, lang=DEFAULT_LANGUAGE):
     """Generate the tool efficacy heatmap table as a PNG image.
 
-    Columns: Ferramenta | Bloqueado | Bloq. parcial | Detectado | Detect. parcial | Não detectado | Score
+    Columns: Tool | Blocked | Partial block | Detected | Partial detect | Not detected | Score
     """
     import matplotlib
     matplotlib.use('Agg')
@@ -912,12 +942,14 @@ def _generate_tool_efficacy_image(tool_heatmap_rows):
     if not tool_heatmap_rows:
         return ''
 
+    t = report_i18n.get_pptx_strings(lang)
+
     status_cols = [
-        ('blocked', 'Bloqueado', '#10b981'),
-        ('partial_block', 'Bloq. parcial', '#eab308'),
-        ('detected', 'Detectado', '#3b82f6'),
-        ('partial_detect', 'Detect. parcial', '#f97316'),
-        ('not_detected', 'Não detectado', '#ef4444'),
+        ('blocked', t['col_blocked'], '#10b981'),
+        ('partial_block', t['col_partial_block'], '#eab308'),
+        ('detected', t['col_detected'], '#3b82f6'),
+        ('partial_detect', t['col_partial_detect'], '#f97316'),
+        ('not_detected', t['col_not_detected'], '#ef4444'),
     ]
 
     n_rows = len(tool_heatmap_rows)
@@ -941,13 +973,13 @@ def _generate_tool_efficacy_image(tool_heatmap_rows):
 
     # Header
     ax.fill_between([0, fig_w], 0, header_h, color='#1f2937', zorder=0)
-    ax.text(col_tool_x, header_h / 2, 'Ferramenta',
+    ax.text(col_tool_x, header_h / 2, t['col_tool'],
             fontsize=8, color='white', fontweight='bold', va='center')
     for i, (_, label, _) in enumerate(status_cols):
         ax.text(col_starts[i] + col_w / 2, header_h / 2, label,
                 fontsize=7, color='white', fontweight='bold',
                 va='center', ha='center')
-    ax.text(col_score_x + 0.4, header_h / 2, 'Score',
+    ax.text(col_score_x + 0.4, header_h / 2, t['col_score'],
             fontsize=8, color='white', fontweight='bold',
             va='center', ha='center')
 
@@ -994,8 +1026,7 @@ def _generate_tool_efficacy_image(tool_heatmap_rows):
     ax.plot([0, fig_w], [y_bottom, y_bottom], color='#e5e7eb', lw=0.5)
 
     # Footer note
-    ax.text(0.15, y_bottom + 0.15,
-            'Score de 0 a 5 — Bloqueado=1.0 | Bloq. parcial=0.7 | Detectado=0.5 | Detect. parcial=0.3 | Não detectado=0',
+    ax.text(0.15, y_bottom + 0.15, t['tool_score_note'],
             fontsize=6, color='#9ca3af')
 
     plt.tight_layout(pad=0.1)
@@ -1006,10 +1037,10 @@ def _generate_tool_efficacy_image(tool_heatmap_rows):
     return base64.b64encode(buf.read()).decode('utf-8')
 
 
-def _generate_position_coverage_image(position_heatmap_rows):
+def _generate_position_coverage_image(position_heatmap_rows, lang=DEFAULT_LANGUAGE):
     """Generate the tactical position coverage heatmap table as a PNG image.
 
-    Columns: Posição tática | Crítico | Alto | Médio | Baixo | Info | Total | Score
+    Columns: Tactical position | Critical | High | Medium | Low | Info | Total | Score
     """
     import matplotlib
     matplotlib.use('Agg')
@@ -1019,12 +1050,14 @@ def _generate_position_coverage_image(position_heatmap_rows):
     if not position_heatmap_rows:
         return ''
 
+    t = report_i18n.get_pptx_strings(lang)
+
     risk_cols = [
-        ('critical', 'Crítico', '#9333ea'),
-        ('high', 'Alto', '#ef4444'),
-        ('medium', 'Médio', '#f97316'),
-        ('low', 'Baixo', '#eab308'),
-        ('info', 'Info', '#3b82f6'),
+        ('critical', t['col_critical'], '#9333ea'),
+        ('high', t['col_high'], '#ef4444'),
+        ('medium', t['col_medium'], '#f97316'),
+        ('low', t['col_low'], '#eab308'),
+        ('info', t['col_info'], '#3b82f6'),
     ]
 
     n_rows = len(position_heatmap_rows)
@@ -1049,16 +1082,16 @@ def _generate_position_coverage_image(position_heatmap_rows):
 
     # Header
     ax.fill_between([0, fig_w], 0, header_h, color='#1f2937', zorder=0)
-    ax.text(col_pos_x, header_h / 2, 'Posição tática',
+    ax.text(col_pos_x, header_h / 2, t['col_tactical_position'],
             fontsize=8, color='white', fontweight='bold', va='center')
     for i, (_, label, _) in enumerate(risk_cols):
         ax.text(col_starts[i] + col_w / 2, header_h / 2, label,
                 fontsize=7, color='white', fontweight='bold',
                 va='center', ha='center')
-    ax.text(col_total_x + col_w / 2, header_h / 2, 'Total',
+    ax.text(col_total_x + col_w / 2, header_h / 2, t['col_total'],
             fontsize=7, color='white', fontweight='bold',
             va='center', ha='center')
-    ax.text(col_score_x + 0.4, header_h / 2, 'Score',
+    ax.text(col_score_x + 0.4, header_h / 2, t['col_score'],
             fontsize=8, color='white', fontweight='bold',
             va='center', ha='center')
 
@@ -1111,8 +1144,7 @@ def _generate_position_coverage_image(position_heatmap_rows):
     ax.plot([0, fig_w], [y_bottom, y_bottom], color='#e5e7eb', lw=0.5)
 
     # Footer note
-    ax.text(0.15, y_bottom + 0.15,
-            'Cenários agrupados por posição tática. Score ponderado de 0 a 5 pela criticidade e status de detecção.',
+    ax.text(0.15, y_bottom + 0.15, t['position_score_note'],
             fontsize=6, color='#9ca3af')
 
     plt.tight_layout(pad=0.1)
@@ -1123,10 +1155,11 @@ def _generate_position_coverage_image(position_heatmap_rows):
     return base64.b64encode(buf.read()).decode('utf-8')
 
 
-def _generate_comparison_image(comparison_rows, tool_rate, siem_rate, gap_formatted):
-    """Generate the Ferramentas vs SIEM comparison table as a PNG image.
+def _generate_comparison_image(comparison_rows, tool_rate, siem_rate, gap_formatted,
+                               lang=DEFAULT_LANGUAGE):
+    """Generate the security tools vs SIEM comparison table as a PNG image.
 
-    Columns: Status | Ferramentas | SIEM
+    Columns: Status | Tools | SIEM
     Footer: rates and gap.
     """
     import matplotlib
@@ -1136,6 +1169,8 @@ def _generate_comparison_image(comparison_rows, tool_rate, siem_rate, gap_format
 
     if not comparison_rows:
         return ''
+
+    t = report_i18n.get_pptx_strings(lang)
 
     status_colors = {
         'blocked': '#10b981', 'partial_block': '#eab308',
@@ -1166,12 +1201,12 @@ def _generate_comparison_image(comparison_rows, tool_rate, siem_rate, gap_format
     # Header
     ax.fill_between([col_status_x, col_status_x + table_w], 0, header_h,
                     color='#1f2937', zorder=0)
-    ax.text(col_status_x + 0.2, header_h / 2, 'Status',
+    ax.text(col_status_x + 0.2, header_h / 2, t['col_status'],
             fontsize=9, color='white', fontweight='bold', va='center')
-    ax.text(col_tool_x + 0.6, header_h / 2, 'Ferramentas',
+    ax.text(col_tool_x + 0.6, header_h / 2, t['col_tools'],
             fontsize=9, color='white', fontweight='bold',
             ha='center', va='center')
-    ax.text(col_siem_x + 0.6, header_h / 2, 'SIEM',
+    ax.text(col_siem_x + 0.6, header_h / 2, t['col_siem'],
             fontsize=9, color='white', fontweight='bold',
             ha='center', va='center')
 
@@ -1213,11 +1248,11 @@ def _generate_comparison_image(comparison_rows, tool_rate, siem_rate, gap_format
     # Footer: rates + gap
     fy = y_bottom + 0.15
     ax.text(col_status_x + 0.2, fy + 0.15,
-            f'Taxa Ferramentas: {tool_rate}%    Taxa SIEM: {siem_rate}%',
+            t['comparison_rates'].format(tool_rate=tool_rate, siem_rate=siem_rate),
             fontsize=8, color='#6b7280')
     if gap_formatted:
         ax.text(col_status_x + 0.2, fy + 0.42,
-                f'Gap entre canais: {gap_formatted}pp',
+                t['comparison_gap'].format(gap=gap_formatted),
                 fontsize=8, color='#374151', fontweight='bold')
 
     plt.tight_layout(pad=0.1)
@@ -1673,9 +1708,15 @@ def generate_pptx_report(report):
     report.save()
 
     try:
+        # The report language is resolved from the company, the same source the
+        # PDF uses. It is needed before the data is collected so the template
+        # error message itself is translated.
+        lang = report_i18n.get_company_language(report.pentest.company)
+        t = report_i18n.get_pptx_strings(lang)
+
         template = report.pptx_template
         if not template or not template.parsed:
-            raise ValueError('Template PPTX não encontrado ou não foi processado.')
+            raise ValueError(t['error_template_not_parsed'])
 
         # Collect report data — white-label branding applies to the PDF only
         data = collect_report_data(report, white_label=False)
@@ -1685,13 +1726,14 @@ def generate_pptx_report(report):
         prs = Presentation(template.file)
         template.file.close()
 
-        # Set default language to pt-BR for all text
+        # Set the default language of all text to the report language
         from lxml import etree as _etree
         _A = 'http://schemas.openxmlformats.org/drawingml/2006/main'
+        pptx_lang = report_i18n.get_pptx_lang(lang)
         for defRPr in prs._element.iter(f'{{{_A}}}defRPr'):
-            defRPr.set('lang', 'pt-BR')
+            defRPr.set('lang', pptx_lang)
         for rpr in prs._element.iter(f'{{{_A}}}rPr'):
-            rpr.set('lang', 'pt-BR')
+            rpr.set('lang', pptx_lang)
 
         # Fix copyright year in all existing slides
         import re as _re
@@ -1897,8 +1939,8 @@ def generate_pptx_report(report):
 
         # --- Generate slides in order (with sections) ---
 
-        # Section: Introdução
-        sections.start_section('Introdução')
+        # Section: Introduction
+        sections.start_section(t['section_introduction'])
         cover_data = {
             'pentest_name': data['pentest_name'],
             'company_name': data['company_name'],
@@ -1933,20 +1975,20 @@ def generate_pptx_report(report):
         # Summary / Overview (paginated)
         _add_paginated_text_slides(
             'summary', 'overview', data.get('overview_raw', ''),
-            title_value='Visão geral',
+            title_value=t['title_overview'],
         )
 
         # Scope (paginated)
         _add_paginated_text_slides(
             'scope', 'scope', data.get('scope_raw', ''),
-            title_value='Escopo',
+            title_value=t['title_scope'],
             extra_fields={'start_date': data['start_date'], 'end_date': data['end_date']},
         )
 
         # Methodology (paginated)
         _add_paginated_text_slides(
             'methodology', 'methodology', data.get('methodology_raw', ''),
-            title_value='Metodologia',
+            title_value=t['title_methodology'],
         )
 
         # Stakeholders
@@ -1964,11 +2006,11 @@ def generate_pptx_report(report):
                 'stakeholder_name': stakeholder_names,
                 'stakeholder_company': stakeholder_companies,
                 'stakeholder_contact': stakeholder_contacts,
-                'title': 'Partes interessadas',
+                'title': t['title_stakeholders'],
             })
 
-        # Section: Estatísticas
-        sections.start_section('Estatísticas')
+        # Section: Statistics
+        sections.start_section(t['section_statistics'])
 
         # Execution Stats
         findings_list = data['findings']
@@ -1982,19 +2024,23 @@ def generate_pptx_report(report):
                 1 for f in findings_list if f.get('status') == 'failure'
             )
 
-            # Detection: values that mean "not detected"
-            _no_det_vals = ('not_detected', '', None, 'Não detectado',
-                           'not_applicable', 'Não aplicável')
-            # Detected: only explicitly detected or partial_detect
-            _det_vals = ('detected', 'partial_detect',
-                         'Detectado', 'Detectado parcial')
+            # Detected: only explicitly detected or partial_detect. The
+            # collector stores the translated label, so it is mapped back to
+            # the raw key before being compared.
+            _det_status_keys = _reverse_label_map(
+                report_i18n.get_labels(lang)['detection_status_labels']
+            )
+            _det_vals = ('detected', 'partial_detect')
 
             def _is_detected(f):
                 if not f.get('has_detection'):
                     return False
                 ds_tool = f.get('detection_status_tool', '')
                 ds_siem = f.get('detection_status_siem', '')
-                return ds_tool in _det_vals or ds_siem in _det_vals
+                return (
+                    _det_status_keys.get(ds_tool, ds_tool) in _det_vals
+                    or _det_status_keys.get(ds_siem, ds_siem) in _det_vals
+                )
 
             detected = sum(1 for f in findings_list if _is_detected(f))
             # No detection: no detection record OR both channels not detected
@@ -2013,10 +2059,10 @@ def generate_pptx_report(report):
                 'red_team_failure_pct': _pct(red_failure, total_scenarios),
                 'detected': str(detected),
                 'detected_pct': _pct(detected, total_scenarios),
-                'title': 'Resumo da execução',
+                'title': t['title_execution_summary'],
             })
 
-        # Detection times + chart (in Estatísticas section)
+        # Detection times + chart (in the statistics section)
         if data['has_detections'] and data.get('detection_data'):
             det = data['detection_data']
 
@@ -2028,15 +2074,15 @@ def generate_pptx_report(report):
                 'mttc_tool_formatted': det.get('mttc_tool_formatted', ''),
                 'mttc_siem_formatted': det.get('mttc_siem_formatted', ''),
                 'mttr_formatted': det.get('mttr_formatted', ''),
-                'title': 'Tempos de detecção',
+                'title': t['title_detection_times'],
             })
 
             _add_component_slide('detection_chart', {
                 'chart_image': det.get('donuts_b64', ''),
-                'title': 'Detecção Consolidada',
+                'title': t['title_detection_consolidated'],
             })
 
-            # Comparison table (Ferramentas vs SIEM)
+            # Comparison table (security tools vs SIEM)
             comp_rows = det.get('comparison_rows', [])
             if comp_rows:
                 comp_b64 = _generate_comparison_image(
@@ -2044,15 +2090,16 @@ def generate_pptx_report(report):
                     det.get('tool_rate', '0'),
                     det.get('siem_rate', '0'),
                     det.get('gap_formatted', ''),
+                    lang=lang,
                 )
                 if comp_b64:
                     _add_component_slide('detection_comparison', {
                         'comparison_image': comp_b64,
-                        'title': 'Comparativo ferramentas vs SIEM',
+                        'title': t['title_detection_comparison'],
                     })
 
-        # Section: Achados
-        sections.start_section('Achados')
+        # Section: Findings
+        sections.start_section(t['section_findings'])
 
         if data['has_detections'] and data.get('detection_data'):
             det = data['detection_data']
@@ -2062,33 +2109,33 @@ def generate_pptx_report(report):
                 'mttr_formatted': det.get('mttr_formatted', ''),
                 'simulation_efficiency': det.get('simulation_efficiency', ''),
                 'fully_handled': det.get('fully_handled', 0),
-                'title': 'Resumo de detecção',
+                'title': t['title_detection_summary'],
             })
 
             # Tool efficacy heatmap
             heatmap_rows = det.get('tool_heatmap_rows', [])
             if heatmap_rows:
-                efficacy_b64 = _generate_tool_efficacy_image(heatmap_rows)
+                efficacy_b64 = _generate_tool_efficacy_image(heatmap_rows, lang=lang)
                 if efficacy_b64:
                     _add_component_slide('detection_tool_efficacy', {
                         'tool_efficacy_image': efficacy_b64,
-                        'title': 'Eficácia por ferramenta de detecção',
+                        'title': t['title_tool_efficacy'],
                     })
 
             # Position coverage heatmap
             pos_rows = det.get('position_heatmap_rows', [])
             if pos_rows:
-                pos_b64 = _generate_position_coverage_image(pos_rows)
+                pos_b64 = _generate_position_coverage_image(pos_rows, lang=lang)
                 if pos_b64:
                     _add_component_slide('detection_position_coverage', {
                         'position_coverage_image': pos_b64,
-                        'title': 'Cobertura por posição tática',
+                        'title': t['title_position_coverage'],
                     })
 
         # Severity Chart (after detection consolidated)
         _add_component_slide('severity_chart', {
             'chart_image': data['severity_chart_b64'],
-            'title': 'Distribuição de severidade',
+            'title': t['title_severity_chart'],
         })
 
         # Findings list table (paginated, after severity chart)
@@ -2106,20 +2153,20 @@ def generate_pptx_report(report):
                     break
 
             fl_images = _generate_findings_list_images(
-                data['findings'], fl_w_px, fl_h_px,
+                data['findings'], fl_w_px, fl_h_px, lang=lang,
             )
             total_fl = len(fl_images)
             for fl_idx, fl_b64 in enumerate(fl_images):
-                title = 'Listagem dos Achados'
+                title = t['title_findings_list']
                 if total_fl > 1:
-                    title = f'Listagem dos achados ({fl_idx + 1}/{total_fl})'
+                    title = f'{title} ({fl_idx + 1}/{total_fl})'
                 _add_component_slide('findings_list', {
                     'findings_list_image': fl_b64,
                     'title': title,
                 })
 
         # Section: Timeline
-        sections.start_section('Timeline')
+        sections.start_section(t['section_timeline'])
 
         # Timeline
         timeline_cm = mappings_by_type.get('timeline')
@@ -2139,26 +2186,28 @@ def generate_pptx_report(report):
                     break
 
             _add_component_slide('timeline_cover', {
-                'title': 'Timeline',
+                'title': t['title_timeline'],
             })
 
             has_blue = data.get('has_detections', False)
             timeline_images = _generate_timeline_images(
-                data['findings'], has_blue, img_w_px, img_h_px,
+                data['findings'], has_blue, img_w_px, img_h_px, lang=lang,
             )
             total_tl = len(timeline_images)
             for tl_idx, tl_b64 in enumerate(timeline_images):
                 _add_component_slide('timeline', {
                     'timeline_image': tl_b64,
-                    'title': f'Timeline {tl_idx + 1} de {total_tl}',
+                    'title': t['title_timeline_page'].format(
+                        index=tl_idx + 1, total=total_tl,
+                    ),
                 })
 
         # Section: Storytelling
-        sections.start_section('Storytelling')
+        sections.start_section(t['section_storytelling'])
 
         # Findings Cover
         _add_component_slide('findings_cover', {
-            'title': 'Achados',
+            'title': t['title_findings'],
         })
 
         # Attack Chain (after findings cover)
@@ -2167,7 +2216,7 @@ def generate_pptx_report(report):
             logger.warning('Attack chain chart is empty — skipping slide')
         _add_component_slide('attack_chain', {
             'chart_image': attack_chain_b64,
-            'title': 'Cadeia de ataque',
+            'title': t['title_attack_chain'],
         })
 
         # Get finding header image placeholder width
@@ -2186,7 +2235,7 @@ def generate_pptx_report(report):
         for finding in data['findings']:
             # Generate finding header image on-the-fly
             finding['finding_header_image'] = _generate_finding_header_image(
-                finding, ph_width_emu=fh_ph_width,
+                finding, ph_width_emu=fh_ph_width, lang=lang,
             )
             _add_component_slide('finding', finding)
 
@@ -2196,13 +2245,15 @@ def generate_pptx_report(report):
                     'caveat_description': finding.get('caveat_description', ''),
                     'finding_name': finding.get('name', ''),
                     'finding_status': finding.get('status_display', ''),
-                    'title': 'Ressalva',
+                    'title': t['title_caveat'],
                 })
 
             for ev in finding.get('evidences', []):
                 ev_base = {
                     'evidence_name': ev.get('name', ''),
-                    'figure_number': f'Figura {ev.get("figure_num", "")}',
+                    'figure_number': t['figure'].format(
+                        number=ev.get('figure_num', ''),
+                    ),
                     'finding_name': finding.get('name', ''),
                     'finding_status': finding.get('status_display', ''),
                 }
@@ -2228,16 +2279,16 @@ def generate_pptx_report(report):
                     'recommendation': finding.get('recommendation', ''),
                     'finding_name': finding.get('name', ''),
                     'finding_status': finding.get('status_display', ''),
-                    'title': 'Recomendações',
+                    'title': t['title_recommendations'],
                 })
 
-        # Section: Reteste
-        sections.start_section('Reteste')
+        # Section: Retest
+        sections.start_section(t['section_retest'])
 
         # Retest Cover + Retest
         if data['has_retest']:
             _add_component_slide('retest_cover', {
-                'title': 'Reteste',
+                'title': t['title_retest'],
             })
 
         if data['has_retest']:
@@ -2249,7 +2300,7 @@ def generate_pptx_report(report):
                 'not_fixed': rs.get('not_fixed', 0),
                 'not_reproducible': rs.get('not_reproducible', 0),
                 'pending': rs.get('pending', 0),
-                'title': 'Resumo do Reteste',
+                'title': t['title_retest_summary'],
             })
 
             for finding in data['findings']:
@@ -2259,27 +2310,29 @@ def generate_pptx_report(report):
                         'risk_display': finding['risk_display'],
                         'retest_status_display': finding.get('retest_status_display', ''),
                         'retest_observations': finding.get('retest_observations', ''),
-                        'title': f'Reteste: {finding["name"]}',
+                        'title': t['title_retest_finding'].format(
+                            name=finding['name'],
+                        ),
                     })
 
-        # Section: Considerações
-        sections.start_section('Considerações')
+        # Section: Considerations
+        sections.start_section(t['section_considerations'])
 
         # Observations (paginated)
         _add_paginated_text_slides(
             'observations', 'observations', data.get('observations_raw', ''),
-            title_value='Observações de melhorias',
+            title_value=t['title_observations'],
         )
 
         # Final Considerations (paginated)
         _add_paginated_text_slides(
             'final_considerations', 'final_considerations',
             data.get('final_considerations_raw', ''),
-            title_value='Considerações finais',
+            title_value=t['title_final_considerations'],
         )
 
-        # Section: Encerramento
-        sections.start_section('Encerramento')
+        # Section: Closing
+        sections.start_section(t['section_closing'])
 
         # End slide
         _add_component_slide('end', cover_data)

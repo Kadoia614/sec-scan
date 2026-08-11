@@ -28,6 +28,12 @@ HTML_LANG = {
     'en': 'en',
 }
 
+# `lang` attribute stamped on the DrawingML runs of a generated PPTX
+PPTX_LANG = {
+    'pt-br': 'pt-BR',
+    'en': 'en-US',
+}
+
 
 def normalize_language(value):
     """Return a supported language code for any input (falls back to default)."""
@@ -248,11 +254,27 @@ def format_full_datetime(dt, lang=None):
     return f'{format_full_date(dt, lang)} {dt.strftime("%H:%M")}'
 
 
+def short_datetime_format(lang=None):
+    """`strftime`/`strptime` pattern used by `format_short_datetime`."""
+    if normalize_language(lang) == 'en':
+        return '%m/%d/%Y %H:%M'
+    return '%d/%m/%Y %H:%M'
+
+
 def format_short_datetime(dt, lang=None):
     """`22/03/2026 14:30` / `03/22/2026 14:30`."""
-    if normalize_language(lang) == 'en':
-        return dt.strftime('%m/%d/%Y %H:%M')
-    return dt.strftime('%d/%m/%Y %H:%M')
+    return dt.strftime(short_datetime_format(lang))
+
+
+def parse_short_datetime(value, lang=None):
+    """Parse back a `format_short_datetime` string. `None` when it does not match."""
+    if not value:
+        return None
+    try:
+        from datetime import datetime as _dt
+        return _dt.strptime(value, short_datetime_format(lang))
+    except (TypeError, ValueError):
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -878,6 +900,248 @@ def get_strings(lang=None, **fmt):
 def get_html_lang(lang=None):
     """Value for the `<html lang="...">` attribute."""
     return HTML_LANG[normalize_language(lang)]
+
+
+def get_pptx_lang(lang=None):
+    """Value for the `lang` attribute of the DrawingML runs of a PPTX."""
+    return PPTX_LANG[normalize_language(lang)]
+
+
+# ---------------------------------------------------------------------------
+# PPTX strings (section names, slide titles and the text drawn into the
+# matplotlib images the PPTX generator builds)
+# ---------------------------------------------------------------------------
+
+_PPTX_STRINGS = {
+    'pt-br': {
+        # Errors
+        'error_template_not_parsed': 'Template PPTX não encontrado ou não foi processado.',
+
+        # Section names (the PowerPoint section panel)
+        'section_introduction': 'Introdução',
+        'section_statistics': 'Estatísticas',
+        'section_findings': 'Achados',
+        'section_timeline': 'Timeline',
+        'section_storytelling': 'Storytelling',
+        'section_retest': 'Reteste',
+        'section_considerations': 'Considerações',
+        'section_closing': 'Encerramento',
+
+        # Slide titles
+        'title_overview': 'Visão geral',
+        'title_scope': 'Escopo',
+        'title_methodology': 'Metodologia',
+        'title_stakeholders': 'Partes interessadas',
+        'title_execution_summary': 'Resumo da execução',
+        'title_detection_times': 'Tempos de detecção',
+        'title_detection_consolidated': 'Detecção consolidada',
+        'title_detection_comparison': 'Comparativo ferramentas vs SIEM',
+        'title_detection_summary': 'Resumo de detecção',
+        'title_tool_efficacy': 'Eficácia por ferramenta de detecção',
+        'title_position_coverage': 'Cobertura por posição tática',
+        'title_severity_chart': 'Distribuição de severidade',
+        'title_findings_list': 'Listagem dos achados',
+        'title_timeline': 'Timeline',
+        'title_timeline_page': 'Timeline {index} de {total}',
+        'title_findings': 'Achados',
+        'title_attack_chain': 'Cadeia de ataque',
+        'title_caveat': 'Ressalva',
+        'title_recommendations': 'Recomendações',
+        'title_retest': 'Reteste',
+        'title_retest_summary': 'Resumo do reteste',
+        'title_retest_finding': 'Reteste: {name}',
+        'title_observations': 'Observações de melhorias',
+        'title_final_considerations': 'Considerações finais',
+        'figure': 'Figura {number}',
+
+        # Findings list table
+        'col_id': 'ID',
+        'col_vulnerability': 'Vulnerabilidade',
+        'col_severity': 'Severidade',
+        'col_status': 'Status',
+
+        # Finding header table
+        'row_severity': 'Severidade',
+        'row_affected_resources': 'Recursos Afetados',
+        'row_tactical_position': 'Posição Tática',
+        'row_status': 'Status',
+        'row_execution_period': 'Período de Execução',
+        'row_retest_status': 'Status do Reteste',
+        'row_tool_status': 'Status Ferramenta',
+        'row_tool_used': 'Ferramenta Utilizada',
+        'row_tool_detected_at': 'Detecção Ferramenta em',
+        'row_tool_contained_at': 'Contenção Ferramenta em',
+        'row_siem_status': 'Status SIEM',
+        'row_siem_detected_at': 'Detecção SIEM em',
+        'row_siem_contained_at': 'Contenção SIEM em',
+        'row_detected_by': 'Detectado por',
+        'row_response_status': 'Status da Resposta',
+        'row_responded_by': 'Respondido por',
+        'row_response_started_at': 'Resposta iniciada em',
+        'row_response_completed_at': 'Resposta concluída em',
+
+        # Timeline cards
+        'timeline_step': 'PASSO {number}',
+        'timeline_detection': 'DETECÇÃO',
+        'timeline_no_detection': 'Sem registro de detecção',
+        'timeline_tool': 'Ferramenta',
+        'timeline_siem': 'SIEM',
+        'timeline_detected_abbr': 'Det',
+        'timeline_contained_abbr': 'Cont',
+        'timeline_response_abbr': 'Resp',
+
+        # Tool efficacy table
+        'col_tool': 'Ferramenta',
+        'col_blocked': 'Bloqueado',
+        'col_partial_block': 'Bloq. parcial',
+        'col_detected': 'Detectado',
+        'col_partial_detect': 'Detect. parcial',
+        'col_not_detected': 'Não detectado',
+        'col_score': 'Score',
+        'tool_score_note': (
+            'Score de 0 a 5 — Bloqueado=1.0 | Bloq. parcial=0.7 | Detectado=0.5 | '
+            'Detect. parcial=0.3 | Não detectado=0'
+        ),
+
+        # Position coverage table
+        'col_tactical_position': 'Posição tática',
+        'col_critical': 'Crítico',
+        'col_high': 'Alto',
+        'col_medium': 'Médio',
+        'col_low': 'Baixo',
+        'col_info': 'Info',
+        'col_total': 'Total',
+        'position_score_note': (
+            'Cenários agrupados por posição tática. Score ponderado de 0 a 5 pela '
+            'criticidade e status de detecção.'
+        ),
+
+        # Tools vs SIEM comparison table
+        'col_tools': 'Ferramentas',
+        'col_siem': 'SIEM',
+        'comparison_rates': 'Taxa Ferramentas: {tool_rate}%    Taxa SIEM: {siem_rate}%',
+        'comparison_gap': 'Gap entre canais: {gap}pp',
+    },
+
+    'en': {
+        # Errors
+        'error_template_not_parsed': 'PPTX template not found or not processed yet.',
+
+        # Section names (the PowerPoint section panel)
+        'section_introduction': 'Introduction',
+        'section_statistics': 'Statistics',
+        'section_findings': 'Findings',
+        'section_timeline': 'Timeline',
+        'section_storytelling': 'Storytelling',
+        'section_retest': 'Retest',
+        'section_considerations': 'Considerations',
+        'section_closing': 'Closing',
+
+        # Slide titles
+        'title_overview': 'Overview',
+        'title_scope': 'Scope',
+        'title_methodology': 'Methodology',
+        'title_stakeholders': 'Stakeholders',
+        'title_execution_summary': 'Execution summary',
+        'title_detection_times': 'Detection times',
+        'title_detection_consolidated': 'Consolidated detection',
+        'title_detection_comparison': 'Security tools vs SIEM comparison',
+        'title_detection_summary': 'Detection summary',
+        'title_tool_efficacy': 'Efficacy per detection tool',
+        'title_position_coverage': 'Coverage per tactical position',
+        'title_severity_chart': 'Severity distribution',
+        'title_findings_list': 'Findings list',
+        'title_timeline': 'Timeline',
+        'title_timeline_page': 'Timeline {index} of {total}',
+        'title_findings': 'Findings',
+        'title_attack_chain': 'Attack chain',
+        'title_caveat': 'Remarks',
+        'title_recommendations': 'Recommendations',
+        'title_retest': 'Retest',
+        'title_retest_summary': 'Retest summary',
+        'title_retest_finding': 'Retest: {name}',
+        'title_observations': 'Improvement observations',
+        'title_final_considerations': 'Final considerations',
+        'figure': 'Figure {number}',
+
+        # Findings list table
+        'col_id': 'ID',
+        'col_vulnerability': 'Vulnerability',
+        'col_severity': 'Severity',
+        'col_status': 'Status',
+
+        # Finding header table
+        'row_severity': 'Severity',
+        'row_affected_resources': 'Affected Resources',
+        'row_tactical_position': 'Tactical Position',
+        'row_status': 'Status',
+        'row_execution_period': 'Execution Period',
+        'row_retest_status': 'Retest Status',
+        'row_tool_status': 'Tool Status',
+        'row_tool_used': 'Tool Used',
+        'row_tool_detected_at': 'Tool Detection at',
+        'row_tool_contained_at': 'Tool Containment at',
+        'row_siem_status': 'SIEM Status',
+        'row_siem_detected_at': 'SIEM Detection at',
+        'row_siem_contained_at': 'SIEM Containment at',
+        'row_detected_by': 'Detected by',
+        'row_response_status': 'Response Status',
+        'row_responded_by': 'Responded by',
+        'row_response_started_at': 'Response started at',
+        'row_response_completed_at': 'Response completed at',
+
+        # Timeline cards
+        'timeline_step': 'STEP {number}',
+        'timeline_detection': 'DETECTION',
+        'timeline_no_detection': 'No detection recorded',
+        'timeline_tool': 'Tool',
+        'timeline_siem': 'SIEM',
+        'timeline_detected_abbr': 'Det',
+        'timeline_contained_abbr': 'Cont',
+        'timeline_response_abbr': 'Resp',
+
+        # Tool efficacy table
+        'col_tool': 'Tool',
+        'col_blocked': 'Blocked',
+        'col_partial_block': 'Partial block',
+        'col_detected': 'Detected',
+        'col_partial_detect': 'Partial detect',
+        'col_not_detected': 'Not detected',
+        'col_score': 'Score',
+        'tool_score_note': (
+            'Score from 0 to 5 — Blocked=1.0 | Partial block=0.7 | Detected=0.5 | '
+            'Partial detect=0.3 | Not detected=0'
+        ),
+
+        # Position coverage table
+        'col_tactical_position': 'Tactical position',
+        'col_critical': 'Critical',
+        'col_high': 'High',
+        'col_medium': 'Medium',
+        'col_low': 'Low',
+        'col_info': 'Info',
+        'col_total': 'Total',
+        'position_score_note': (
+            'Scenarios grouped by tactical position. Score weighted from 0 to 5 by '
+            'criticality and detection status.'
+        ),
+
+        # Tools vs SIEM comparison table
+        'col_tools': 'Security tools',
+        'col_siem': 'SIEM',
+        'comparison_rates': 'Tools rate: {tool_rate}%    SIEM rate: {siem_rate}%',
+        'comparison_gap': 'Channel gap: {gap}pp',
+    },
+}
+
+
+def get_pptx_strings(lang=None):
+    """Return the PPTX string map for a language.
+
+    Entries containing `{placeholders}` (`title_timeline_page`, `figure`, ...)
+    are formatted by the caller, which knows the per-slide values.
+    """
+    return dict(_PPTX_STRINGS[normalize_language(lang)])
 
 
 # ---------------------------------------------------------------------------
