@@ -29,7 +29,18 @@ logger = logging.getLogger(__name__)
 
 # Brand assets a picture is compared against. These live next to the HTML
 # report templates and are the same files the PDF cover uses.
-REFERENCE_LOGOS = ('logo_strata_2.png', 's_logo.png', 'stratasec_light.png')
+#
+# `stratasec-light-mode` / `stratasec-dark-mode` are the current pair, carrying
+# the tagline: light-mode is the dark-ink version for light backgrounds, and
+# dark-mode the white-ink one for dark backgrounds. The remaining files are
+# earlier marks, kept so templates that still embed them are recognised.
+REFERENCE_LOGOS = (
+    'stratasec-light-mode.png',
+    'stratasec-dark-mode.png',
+    'logo_strata_2.png',
+    's_logo.png',
+    'stratasec_light.png',
+)
 
 # Fraction of the perceptual-hash bits that must agree.
 DEFAULT_THRESHOLD = 0.90
