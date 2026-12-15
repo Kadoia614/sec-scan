@@ -8,6 +8,10 @@ import {
   Loader2,
   CheckCircle2,
   AlertTriangle,
+  XCircle,
+  Clock,
+  Trash2,
+  RefreshCw,
 } from "lucide-react";
 import { Card, CardContent } from "components/ui/card";
 import { Button } from "components/ui/button";
@@ -40,6 +44,42 @@ function SectionRow({ section, checked, onToggle }) {
   );
 }
 
+const fmtBytes = (n) => {
+  if (!n) return "—";
+  const u = ["B", "KB", "MB", "GB", "TB"];
+  let i = 0;
+  let v = n;
+  while (v >= 1024 && i < u.length - 1) {
+    v /= 1024;
+    i += 1;
+  }
+  return `${v.toFixed(i === 0 ? 0 : 1)} ${u[i]}`;
+};
+
+const fmtDate = (s) => {
+  try {
+    return new Date(s).toLocaleString("pt-BR");
+  } catch {
+    return s;
+  }
+};
+
+function StatusBadge({ status }) {
+  const map = {
+    pending: { icon: Clock, text: "Na fila", cls: "text-muted-foreground" },
+    running: { icon: Loader2, text: "Gerando", cls: "text-sky-600 dark:text-sky-400", spin: true },
+    completed: { icon: CheckCircle2, text: "Concluído", cls: "text-emerald-600 dark:text-emerald-400" },
+    failed: { icon: XCircle, text: "Falhou", cls: "text-red-600 dark:text-red-400" },
+  };
+  const s = map[status] || map.pending;
+  const Icon = s.icon;
+  return (
+    <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${s.cls}`}>
+      <Icon className={`h-3.5 w-3.5 ${s.spin ? "animate-spin" : ""}`} /> {s.text}
+    </span>
+  );
+}
+
 export default function Backup() {
   const { user } = useAuth();
   const [sections, setSections] = useState([]);
@@ -49,12 +89,16 @@ export default function Backup() {
     return m;
   }, [sections]);
 
-  // Export state
+  // Export
   const [exportSel, setExportSel] = useState(() => new Set());
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
 
-  // Import state
+  // Archives
+  const [archives, setArchives] = useState([]);
+  const [deleting, setDeleting] = useState(null); // archive pending delete-confirm
+
+  // Import
   const [importFile, setImportFile] = useState(null);
   const [planning, setPlanning] = useState(false);
   const [plan, setPlan] = useState(null);
@@ -71,16 +115,34 @@ export default function Backup() {
       setSections(list);
       setExportSel(new Set(list.map((s) => s.key)));
     } catch {
-      // ignore
+      /* ignore */
+    }
+  }, []);
+
+  const fetchArchives = useCallback(async () => {
+    try {
+      const res = await api.get("/api/backup/archives/");
+      setArchives(res.data?.archives || []);
+    } catch {
+      /* ignore */
     }
   }, []);
 
   useEffect(() => {
-    if (user?.is_admin) fetchSections();
-  }, [fetchSections, user]);
+    if (user?.is_admin) {
+      fetchSections();
+      fetchArchives();
+    }
+  }, [fetchSections, fetchArchives, user]);
 
-  // Aggregate the plan report per section. (Declared before any early return
-  // so hooks run in a stable order.)
+  // Poll while a backup is being generated.
+  const hasActive = archives.some((a) => a.status === "pending" || a.status === "running");
+  useEffect(() => {
+    if (!user?.is_admin || !hasActive) return undefined;
+    const t = setInterval(fetchArchives, 3000);
+    return () => clearInterval(t);
+  }, [hasActive, fetchArchives, user]);
+
   const sectionTotals = useMemo(() => {
     if (!plan?.report) return [];
     const by = {};
@@ -100,30 +162,46 @@ export default function Backup() {
     setFn(next);
   };
 
-  const handleExport = async () => {
+  const handleStartExport = async () => {
     setExporting(true);
     setExportError("");
     try {
-      const res = await api.post(
-        "/api/backup/export/",
-        { sections: [...exportSel] },
-        { responseType: "blob" },
-      );
-      const cd = res.headers["content-disposition"] || "";
-      const m = /filename="?([^"]+)"?/.exec(cd);
-      const fname = m ? m[1] : "secmatrix-backup.tar.gz";
-      const url = URL.createObjectURL(new Blob([res.data], { type: "application/gzip" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = fname;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-    } catch (e) {
-      setExportError("Falha ao gerar o backup.");
+      await api.post("/api/backup/export/", { sections: [...exportSel] });
+      await fetchArchives();
+    } catch {
+      setExportError("Falha ao iniciar o backup.");
     } finally {
       setExporting(false);
+    }
+  };
+
+  const handleDownload = async (a) => {
+    try {
+      const res = await api.get(`/api/backup/archives/${a.id}/download/`, {
+        responseType: "blob",
+      });
+      const url = URL.createObjectURL(new Blob([res.data], { type: "application/gzip" }));
+      const el = document.createElement("a");
+      el.href = url;
+      el.download = a.filename || `${a.id}.tar.gz`;
+      document.body.appendChild(el);
+      el.click();
+      el.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const handleDelete = async () => {
+    const a = deleting;
+    setDeleting(null);
+    if (!a) return;
+    try {
+      await api.delete(`/api/backup/archives/${a.id}/`);
+      await fetchArchives();
+    } catch {
+      /* ignore */
     }
   };
 
@@ -135,8 +213,7 @@ export default function Backup() {
   };
 
   const handleFile = (e) => {
-    const f = e.target.files?.[0] || null;
-    setImportFile(f);
+    setImportFile(e.target.files?.[0] || null);
     resetImport();
   };
 
@@ -172,9 +249,7 @@ export default function Backup() {
       });
       setApplySummary(res.data);
     } catch (e) {
-      setImportError(
-        e?.response?.data?.detail || "Falha ao aplicar o backup.",
-      );
+      setImportError(e?.response?.data?.detail || "Falha ao aplicar o backup.");
     } finally {
       setApplying(false);
     }
@@ -199,10 +274,11 @@ export default function Backup() {
         <CardContent className="p-5">
           <div className="flex items-center gap-2 mb-1">
             <Download className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-semibold">Exportar</h2>
+            <h2 className="text-lg font-semibold">Gerar backup</h2>
           </div>
           <p className="text-sm text-muted-foreground mb-4">
-            Selecione o que incluir no backup.
+            Selecione o que incluir. O backup é gerado em segundo plano e fica
+            disponível na lista abaixo.
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
             {sections.map((s) => (
@@ -214,17 +290,15 @@ export default function Backup() {
               />
             ))}
           </div>
-          {exportError && (
-            <p className="text-sm text-red-500 mt-3">{exportError}</p>
-          )}
+          {exportError && <p className="text-sm text-red-500 mt-3">{exportError}</p>}
           <div className="flex items-center gap-3 mt-4">
-            <Button onClick={handleExport} disabled={exporting || exportSel.size === 0}>
+            <Button onClick={handleStartExport} disabled={exporting || exportSel.size === 0}>
               {exporting ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
               ) : (
                 <Download className="h-4 w-4 mr-2" />
               )}
-              Exportar backup
+              Gerar backup
             </Button>
             <button
               type="button"
@@ -240,6 +314,91 @@ export default function Backup() {
               {exportSel.size === sections.length ? "Limpar seleção" : "Selecionar tudo"}
             </button>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* ARCHIVES */}
+      <Card className="mb-6">
+        <CardContent className="p-5">
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <h2 className="text-lg font-semibold">Backups gerados</h2>
+            <button
+              type="button"
+              onClick={fetchArchives}
+              className="text-muted-foreground hover:text-foreground"
+              title="Atualizar"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </button>
+          </div>
+          {archives.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nenhum backup gerado ainda.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-muted-foreground border-b border-border">
+                    <th className="py-2 pr-4 font-medium">Data</th>
+                    <th className="py-2 pr-4 font-medium">Status</th>
+                    <th className="py-2 pr-4 font-medium">Versão</th>
+                    <th className="py-2 pr-4 font-medium">Tamanho</th>
+                    <th className="py-2 pr-4 font-medium text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {archives.map((a) => (
+                    <tr key={a.id} className="border-b border-border/60">
+                      <td className="py-2 pr-4 whitespace-nowrap">
+                        {fmtDate(a.created)}
+                        {a.includes_secrets && (
+                          <ShieldAlert
+                            className="inline h-3.5 w-3.5 ml-1 text-amber-500 align-text-top"
+                            title="Inclui segredos (.env)"
+                          />
+                        )}
+                        {a.status === "failed" && a.error && (
+                          <div className="text-xs text-red-500 mt-0.5 max-w-xs truncate" title={a.error}>
+                            {a.error}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-2 pr-4">
+                        <StatusBadge status={a.status} />
+                      </td>
+                      <td className="py-2 pr-4 whitespace-nowrap text-muted-foreground">
+                        {a.system_version || "—"}
+                      </td>
+                      <td className="py-2 pr-4 whitespace-nowrap tabular-nums">
+                        {a.status === "completed" ? fmtBytes(a.size_bytes) : "—"}
+                      </td>
+                      <td className="py-2 pr-0">
+                        <div className="flex items-center justify-end gap-1">
+                          {a.status === "completed" && (
+                            <button
+                              type="button"
+                              onClick={() => handleDownload(a)}
+                              className="p-1.5 rounded hover:bg-muted text-foreground"
+                              title="Baixar"
+                            >
+                              <Download className="h-4 w-4" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setDeleting(a)}
+                            className="p-1.5 rounded hover:bg-muted text-red-500"
+                            title="Excluir"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </CardContent>
       </Card>
 
@@ -262,24 +421,26 @@ export default function Backup() {
               onChange={handleFile}
               className="block text-sm text-muted-foreground file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-muted file:text-foreground hover:file:bg-muted/70 cursor-pointer"
             />
-            <Button
-              variant="outline"
-              onClick={handlePlan}
-              disabled={!importFile || planning}
-            >
-              {planning ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : null}
+            <Button variant="outline" onClick={handlePlan} disabled={!importFile || planning}>
+              {planning ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
               Analisar
             </Button>
           </div>
 
-          {importError && (
-            <p className="text-sm text-red-500 mt-3">{importError}</p>
-          )}
+          {importError && <p className="text-sm text-red-500 mt-3">{importError}</p>}
 
           {plan && (
             <div className="mt-5 border-t border-border pt-5">
+              {plan.manifest?.system_version && (
+                <p className="text-xs text-muted-foreground mb-2">
+                  Backup gerado pela versão{" "}
+                  <strong>{plan.manifest.system_version}</strong>
+                  {plan.manifest.created_at
+                    ? ` em ${fmtDate(plan.manifest.created_at)}`
+                    : ""}
+                  .
+                </p>
+              )}
               {(plan.warnings || []).map((w, i) => (
                 <p key={i} className="text-sm text-amber-600 dark:text-amber-400 mb-2 flex items-start gap-2">
                   <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" /> {w}
@@ -365,7 +526,7 @@ export default function Backup() {
         </CardContent>
       </Card>
 
-      {/* Confirmation modal (our own, never a native dialog) */}
+      {/* Restore confirmation modal (our own, never native) */}
       {showConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
           <div className="bg-card rounded-2xl shadow-xl w-full max-w-md mx-4 animate-fade-in border border-border">
@@ -390,6 +551,32 @@ export default function Backup() {
                 </Button>
                 <Button variant="destructive" onClick={handleApply}>
                   Restaurar
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete archive confirmation modal */}
+      {deleting && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-card rounded-2xl shadow-xl w-full max-w-sm mx-4 animate-fade-in border border-border">
+            <div className="p-6 text-center">
+              <div className="mx-auto w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-4">
+                <Trash2 className="h-5 w-5 text-red-600 dark:text-red-400" />
+              </div>
+              <h2 className="text-lg font-semibold mb-2">Excluir backup?</h2>
+              <p className="text-sm text-muted-foreground mb-5">
+                O arquivo <strong>{deleting.filename}</strong> será removido
+                permanentemente.
+              </p>
+              <div className="flex justify-center gap-3">
+                <Button variant="outline" onClick={() => setDeleting(null)}>
+                  Cancelar
+                </Button>
+                <Button variant="destructive" onClick={handleDelete}>
+                  Excluir
                 </Button>
               </div>
             </div>

@@ -169,6 +169,7 @@ def export_bundle(sections, out_path):
     media_root = settings.MEDIA_ROOT
     manifest = {
         "format_version": spec.FORMAT_VERSION,
+        "system_version": getattr(settings, "VERSION", ""),
         "created_at": _now_iso(),
         "sections": list(sections),
         "models": {},
@@ -292,6 +293,11 @@ def plan_import(bundle_path, sections):
     chosen = [s for s in sections if s in available]
     models_to_do = selected_models(chosen)
     warnings = []
+    if manifest.get("format_version", 1) > spec.FORMAT_VERSION:
+        warnings.append(
+            "Este backup foi gerado por uma versão mais recente do sistema "
+            f"(formato v{manifest.get('format_version')} > v{spec.FORMAT_VERSION}). "
+            "A restauração pode ser incompleta.")
     for s in sections:
         if s not in available:
             warnings.append(f"Seção '{s}' não está presente neste backup e será ignorada.")

@@ -79,6 +79,7 @@ from secmatrix.views.report_theme import (
 from secmatrix.views.backup import (
     BackupSectionsView, BackupExportView,
     BackupImportPlanView, BackupImportApplyView,
+    BackupArchiveListView, BackupArchiveDownloadView, BackupArchiveDeleteView,
 )
 from secmatrix.views.pptx_template import (
     PptxTemplateListCreateView, PptxTemplateDetailView,
@@ -157,6 +158,9 @@ urlpatterns = [
     # Backup / Restore (admin)
     path('api/backup/sections/', BackupSectionsView.as_view(), name='backup-sections'),
     path('api/backup/export/', BackupExportView.as_view(), name='backup-export'),
+    path('api/backup/archives/', BackupArchiveListView.as_view(), name='backup-archive-list'),
+    path('api/backup/archives/<uuid:pk>/download/', BackupArchiveDownloadView.as_view(), name='backup-archive-download'),
+    path('api/backup/archives/<uuid:pk>/', BackupArchiveDeleteView.as_view(), name='backup-archive-delete'),
     path('api/backup/import/plan/', BackupImportPlanView.as_view(), name='backup-import-plan'),
     path('api/backup/import/apply/', BackupImportApplyView.as_view(), name='backup-import-apply'),
     path('api/report-themes/<uuid:pk>/', ReportThemeDetailView.as_view(), name='report-theme-detail'),

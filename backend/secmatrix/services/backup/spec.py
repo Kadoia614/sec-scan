@@ -98,8 +98,9 @@ MASTER_ORDER = [
     "PptxPlaceholderMapping",
 ]
 
-# Transient/derived data that is never exported (regenerated or ephemeral).
-EXCLUDED_MODELS = {"PentestStats", "PentestHistory", "DownloadToken"}
+# Transient/derived/operational data that is never exported (regenerated,
+# ephemeral, or itself a backup artifact).
+EXCLUDED_MODELS = {"PentestStats", "PentestHistory", "DownloadToken", "BackupArchive"}
 
 # model name -> section key
 SECTION_OF = {m: s["key"] for s in SECTIONS for m in s["models"]}

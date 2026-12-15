@@ -10,10 +10,12 @@ See services/backup/ and repo CLAUDE.md.
 
 import logging
 import os
+import threading
 import time
 import uuid
 
 from django.conf import settings
+from django.db import close_old_connections
 from django.http import FileResponse
 from django.utils import timezone
 
@@ -26,6 +28,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 
 from secmatrix.decorators import require_scope
+from secmatrix.models import BackupArchive
 from secmatrix.services import backup
 from secmatrix.services.backup import spec
 
@@ -75,34 +78,123 @@ class BackupSectionsView(APIView):
         ]})
 
 
+def _archive_dict(a):
+    m = a.manifest or {}
+    return {
+        "id": str(a.id),
+        "status": a.status,
+        "sections": a.sections,
+        "filename": a.filename,
+        "size_bytes": a.size_bytes,
+        "created": a.created,
+        "created_by": a.created_by.email if a.created_by else None,
+        "error": a.error,
+        "system_version": m.get("system_version", ""),
+        "includes_secrets": bool(m.get("includes_secrets")),
+    }
+
+
+def _run_backup_async(archive_id):
+    """Generate the bundle in a background thread, updating the archive row."""
+    close_old_connections()
+    try:
+        archive = BackupArchive.objects.get(pk=archive_id)
+        archive.status = "running"
+        archive.save(update_fields=["status", "updated"])
+        manifest = backup.export_bundle(archive.sections, archive.file_path())
+        archive.manifest = manifest
+        archive.size_bytes = os.path.getsize(archive.file_path())
+        archive.status = "completed"
+        archive.save(update_fields=["manifest", "size_bytes", "status", "updated"])
+    except Exception as e:
+        logger.exception("Falha ao gerar backup em background")
+        try:
+            archive = BackupArchive.objects.get(pk=archive_id)
+            archive.status = "failed"
+            archive.error = str(e)[:2000]
+            archive.save(update_fields=["status", "error", "updated"])
+        except Exception:
+            pass
+    finally:
+        close_old_connections()
+
+
 class BackupExportView(APIView):
-    """Build and stream a .tar.gz backup of the selected sections. Admin only."""
+    """Start a background backup of the selected sections. Admin only."""
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(summary="Exportar backup (.tar.gz)")
+    @extend_schema(summary="Iniciar geração de backup (em background)")
     @require_scope(required_scope="admin")
     def post(self, request):
-        _sweep_tmp()
         sections = _clean_sections(request.data.get("sections"))
         if not sections:
             return Response({"detail": "Selecione ao menos uma seção."},
                             status=status.HTTP_400_BAD_REQUEST)
         stamp = timezone.localtime().strftime("%Y%m%d-%H%M%S")
-        fname = f"secmatrix-backup-{stamp}.tar.gz"
-        out_path = os.path.join(_tmp_dir(), f"export-{uuid.uuid4().hex}.tar.gz")
+        archive = BackupArchive.objects.create(
+            created_by=request.user,
+            sections=sections,
+            status="pending",
+            filename=f"secmatrix-backup-{stamp}.tar.gz",
+        )
+        threading.Thread(
+            target=_run_backup_async, args=(archive.id,), daemon=True,
+        ).start()
+        return Response(_archive_dict(archive), status=status.HTTP_201_CREATED)
+
+
+class BackupArchiveListView(APIView):
+    """List generated backups, most recent first. Admin only."""
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(summary="Listar backups gerados")
+    @require_scope(required_scope="admin")
+    def get(self, request):
+        qs = BackupArchive.objects.filter(enabled=True).select_related("created_by")[:100]
+        return Response({"archives": [_archive_dict(a) for a in qs]})
+
+
+class BackupArchiveDownloadView(APIView):
+    """Download a completed backup bundle. Admin only."""
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(summary="Baixar backup gerado")
+    @require_scope(required_scope="admin")
+    def get(self, request, pk):
         try:
-            backup.export_bundle(sections, out_path)
-        except Exception:
-            logger.exception("Falha ao gerar backup")
-            if os.path.exists(out_path):
-                os.remove(out_path)
-            return Response({"detail": "Falha ao gerar o backup."},
-                            status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-        resp = FileResponse(open(out_path, "rb"), as_attachment=True, filename=fname,
+            a = BackupArchive.objects.get(pk=pk, enabled=True)
+        except BackupArchive.DoesNotExist:
+            return Response({"detail": "Backup não encontrado."},
+                            status=status.HTTP_404_NOT_FOUND)
+        if a.status != "completed" or not os.path.isfile(a.file_path()):
+            return Response({"detail": "Backup indisponível."},
+                            status=status.HTTP_409_CONFLICT)
+        return FileResponse(open(a.file_path(), "rb"), as_attachment=True,
+                            filename=a.filename or f"{a.id}.tar.gz",
                             content_type="application/gzip")
-        # Delete the temp file once the response is fully streamed.
-        _delete_after_close(resp, out_path)
-        return resp
+
+
+class BackupArchiveDeleteView(APIView):
+    """Delete a generated backup (file + record). Admin only."""
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(summary="Excluir backup gerado")
+    @require_scope(required_scope="admin")
+    def delete(self, request, pk):
+        try:
+            a = BackupArchive.objects.get(pk=pk, enabled=True)
+        except BackupArchive.DoesNotExist:
+            return Response({"detail": "Backup não encontrado."},
+                            status=status.HTTP_404_NOT_FOUND)
+        try:
+            p = a.file_path()
+            if os.path.isfile(p):
+                os.remove(p)
+        except OSError:
+            pass
+        a.enabled = False
+        a.save(update_fields=["enabled", "updated"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class BackupImportPlanView(APIView):
@@ -171,22 +263,3 @@ class BackupImportApplyView(APIView):
             except OSError:
                 pass
         return Response(summary)
-
-
-def _delete_after_close(response, path):
-    """Delete ``path`` when the FileResponse's underlying file is closed."""
-    f = response.file_to_stream
-    if f is None:
-        return
-    original_close = f.close
-
-    def _close():
-        try:
-            original_close()
-        finally:
-            try:
-                os.remove(path)
-            except OSError:
-                pass
-
-    f.close = _close
