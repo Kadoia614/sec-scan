@@ -129,6 +129,15 @@ const NEW_IMAGE = {
 // Fields that make up a portable theme (everything but server-managed keys).
 const THEME_KEYS = Object.keys(EMPTY_THEME);
 
+// Left-panel editing tabs that group the theme sections.
+const THEME_TABS = [
+  { id: "design", label: "Design e Cores" },
+  { id: "header_footer", label: "Cabeçalho e Rodapé" },
+  { id: "cover", label: "Capa" },
+  { id: "severity", label: "Tabela de Severidade" },
+  { id: "methodology", label: "Metodologia" },
+];
+
 /* ---------- small field components ---------- */
 
 function ColorRow({ label, value, onChange }) {
@@ -194,6 +203,7 @@ export default function ReportThemeForm() {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [activeThemeTab, setActiveThemeTab] = useState("design");
   const [previewHtml, setPreviewHtml] = useState("");
   const [previewing, setPreviewing] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
@@ -431,6 +441,26 @@ export default function ReportThemeForm() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* ---- controls ---- */}
         <div className="space-y-3">
+          {/* Editing tabs */}
+          <div className="flex flex-wrap gap-1 border-b border-border pb-2">
+            {THEME_TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveThemeTab(t.id)}
+                className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
+                  activeThemeTab === t.id
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {activeThemeTab === "design" && (
+          <>
           <Section icon={FileText} title="Geral">
             <div className="space-y-2">
               <Label className="text-sm">Nome do tema</Label>
@@ -512,6 +542,11 @@ export default function ReportThemeForm() {
             </div>
           </Section>
 
+          </>
+          )}
+
+          {activeThemeTab === "header_footer" && (
+          <>
           <Section icon={PanelTop} title="Cabeçalho">
             <ToggleRow
               label="Exibir cabeçalho"
@@ -563,6 +598,11 @@ export default function ReportThemeForm() {
             />
           </Section>
 
+          </>
+          )}
+
+          {activeThemeTab === "cover" && (
+          <>
           <Section icon={ImageIcon} title="Capa">
             <ColorRow
               label="Fundo da capa"
@@ -708,6 +748,11 @@ export default function ReportThemeForm() {
             </div>
           </Section>
 
+          </>
+          )}
+
+          {activeThemeTab === "severity" && (
+          <>
           <Section icon={Table2} title="Tabela de classificação por severidade">
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
@@ -803,6 +848,11 @@ export default function ReportThemeForm() {
             )}
           </Section>
 
+          </>
+          )}
+
+          {activeThemeTab === "cover" && (
+          <>
           <Section icon={ImagePlus} title="Imagens da capa">
             <ToggleRow
               label="Ocultar arte padrão da capa"
@@ -1002,6 +1052,16 @@ export default function ReportThemeForm() {
               <ImagePlus className="w-4 h-4" /> Adicionar imagem
             </Button>
           </Section>
+          </>
+          )}
+
+          {activeThemeTab === "methodology" && (
+            <Section icon={FileText} title="Metodologia">
+              <p className="text-sm text-muted-foreground">
+                Em breve.
+              </p>
+            </Section>
+          )}
         </div>
 
         {/* ---- preview ---- */}
