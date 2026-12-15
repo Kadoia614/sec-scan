@@ -68,6 +68,15 @@ minted from a Personal Access Token) on every backup view, plus the existing
 `@require_scope('admin')`. Do not expose any backup capability as an MCP tool,
 and keep `DenyPatToken` on any new backup endpoint.
 
+### 5. Every screen must fill 100% of the available canvas
+
+Pages span the full width (and height) of the content area — no narrow centered
+column, no stray `max-w-*` capping the page wrapper. The page root follows the
+house pattern (`<div className="animate-fade-in">…`, like Backup/ChatGPT
+settings), letting content use the whole canvas. Constrain width only *inside* a
+page for a specific element when there's a deliberate reason (e.g. a login card),
+never on the page container itself.
+
 ## Versioning
 
 The root `VERSION` file (numeric `MAJOR.MINOR.PATCH`, rolls each field at 999)

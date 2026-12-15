@@ -73,7 +73,7 @@ export default function McpDocs() {
   const clientId = user?.user_id || "<seu-user-id>";
 
   return (
-    <div className="animate-fade-in max-w-4xl">
+    <div className="animate-fade-in">
       <div className="mb-6">
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2">
           <Plug className="h-6 w-6" /> MCP Docs
