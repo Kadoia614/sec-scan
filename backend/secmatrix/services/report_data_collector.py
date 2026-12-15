@@ -104,6 +104,7 @@ def _build_theme_context(theme, strings, company_name, consultant_company):
         'cover_logo_position': theme.cover_logo_position,
         'cover_hide_default_art': theme.cover_hide_default_art,
         'cover_images': theme.rendered_cover_images(),
+        'cover_content_top_mm': theme.cover_content_top_offset_mm(),
     }
 
 

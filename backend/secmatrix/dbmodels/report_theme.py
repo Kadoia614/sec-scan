@@ -1,3 +1,6 @@
+import base64
+import struct
+
 from django.db import models
 
 from secmatrix.dbmodels.base import Base
@@ -11,6 +14,40 @@ DEFAULT_RISK_COLORS = {
     'low': '#28a745',
     'info': '#17a2b8',
 }
+
+
+def _data_uri_px_size(data_uri):
+    """Return the intrinsic (width, height) in pixels of a PNG/JPEG data URI.
+
+    Used to work out how tall a cover logo renders when only its width is
+    pinned (height left to scale). Returns ``None`` when the size cannot be
+    read, so callers fall back to an estimate.
+    """
+    try:
+        raw = base64.b64decode((data_uri or '').split(',', 1)[1])
+    except (IndexError, ValueError, TypeError):
+        return None
+    # PNG: IHDR width/height are the 8 bytes after the 16-byte header.
+    if raw[:8] == b'\x89PNG\r\n\x1a\n' and len(raw) >= 24:
+        w, h = struct.unpack('>II', raw[16:24])
+        return (w, h) if w and h else None
+    # JPEG: scan the segment markers for a Start-Of-Frame (SOFn).
+    if raw[:2] == b'\xff\xd8':
+        i, n = 2, len(raw)
+        while i + 9 < n:
+            if raw[i] != 0xFF:
+                i += 1
+                continue
+            marker = raw[i + 1]
+            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                h, w = struct.unpack('>HH', raw[i + 5:i + 9])
+                return (w, h) if w and h else None
+            if marker in (0xD8, 0xD9) or 0xD0 <= marker <= 0xD7:
+                i += 2
+                continue
+            seg = struct.unpack('>H', raw[i + 2:i + 4])[0]
+            i += 2 + seg
+    return None
 
 
 class ReportTheme(Base):
@@ -231,6 +268,47 @@ class ReportTheme(Base):
         # Backgrounds first so anchored images render above them.
         out.sort(key=lambda i: (not i['is_background'],))
         return out
+
+    def cover_content_top_offset_mm(self):
+        """How far down the cover title block must start to clear a top logo.
+
+        The title column lives in the top-left of the cover, so a cover image
+        anchored ``top_left`` or ``top_center`` would otherwise render on top of
+        it. Here we measure the lowest edge of any such image (its vertical
+        offset plus its rendered height) and add a gap, giving the template a
+        padding-top that pushes the title below the logo. Images pinned to the
+        right half never overlap the title column, so they are ignored. Returns
+        0 when nothing collides (the template then keeps its default padding).
+        """
+        GAP_MM = 8.0
+        clearance = 0.0
+        for img in (self.images or []):
+            if not isinstance(img, dict):
+                continue
+            data = img.get('data') or ''
+            if not data.startswith('data:image/') or img.get('enabled') is False:
+                continue
+            if img.get('mode', 'anchored') == 'background':
+                continue
+            anchor = img.get('anchor', 'bottom_right')
+            if anchor not in ('top_left', 'top_center'):
+                continue
+
+            def _mm(key):
+                try:
+                    return float(img.get(key, 0) or 0)
+                except (TypeError, ValueError):
+                    return 0.0
+
+            oy, w, h = _mm('offset_y_mm'), _mm('width_mm'), _mm('height_mm')
+            if h <= 0:
+                # Height scales from the pinned width via the intrinsic aspect;
+                # fall back to a wordmark-ish ratio when the size is unreadable.
+                px = _data_uri_px_size(data)
+                ratio = (px[1] / px[0]) if px and px[0] else 0.35
+                h = (w * ratio) if w > 0 else 18.0
+            clearance = max(clearance, oy + h + GAP_MM)
+        return round(clearance, 1)
 
     @classmethod
     def get_default(cls):
