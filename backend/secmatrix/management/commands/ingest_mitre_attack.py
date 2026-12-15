@@ -75,7 +75,9 @@ ICS_TACTIC_ORDER = {
     'impact': 12,
 }
 
-# Portuguese translations for the Enterprise ATT&CK tactics
+# Portuguese translations for the 15 Enterprise ATT&CK tactics (ATT&CK v20).
+# v19 split the former "Defense Evasion" (TA0005) into "Stealth" (TA0005,
+# keeps the ID) and "Defense Impairment" (TA0112, new).
 TACTIC_TRANSLATIONS = {
     'Reconnaissance': 'Reconhecimento',
     'Resource Development': 'Desenvolvimento de Recursos',
@@ -83,7 +85,8 @@ TACTIC_TRANSLATIONS = {
     'Execution': 'Execucao',
     'Persistence': 'Persistencia',
     'Privilege Escalation': 'Escalacao de Privilegios',
-    'Defense Evasion': 'Evasao de Defesas',
+    'Stealth': 'Furtividade',
+    'Defense Impairment': 'Degradacao de Defesas',
     'Credential Access': 'Acesso a Credenciais',
     'Discovery': 'Descoberta',
     'Lateral Movement': 'Movimentacao Lateral',
@@ -91,9 +94,11 @@ TACTIC_TRANSLATIONS = {
     'Command and Control': 'Comando e Controle',
     'Exfiltration': 'Exfiltracao',
     'Impact': 'Impacto',
+    # Legacy name kept so pre-v20 bundles still translate.
+    'Defense Evasion': 'Evasao de Defesas',
 }
 
-# Tactic ordering (kill chain order)
+# Tactic ordering (kill chain / matrix column order, ATT&CK v20).
 TACTIC_ORDER = {
     'reconnaissance': 1,
     'resource-development': 2,
@@ -101,14 +106,17 @@ TACTIC_ORDER = {
     'execution': 4,
     'persistence': 5,
     'privilege-escalation': 6,
+    'stealth': 7,
+    'defense-impairment': 8,
+    'credential-access': 9,
+    'discovery': 10,
+    'lateral-movement': 11,
+    'collection': 12,
+    'command-and-control': 13,
+    'exfiltration': 14,
+    'impact': 15,
+    # Legacy shortname kept so pre-v20 bundles still order correctly.
     'defense-evasion': 7,
-    'credential-access': 8,
-    'discovery': 9,
-    'lateral-movement': 10,
-    'collection': 11,
-    'command-and-control': 12,
-    'exfiltration': 13,
-    'impact': 14,
 }
 
 
