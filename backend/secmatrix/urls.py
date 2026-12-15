@@ -76,6 +76,10 @@ from secmatrix.views.ui_settings import UiSettingsView, BrandingUploadView
 from secmatrix.views.report_theme import (
     ReportThemeListCreateView, ReportThemeDetailView, ReportThemePreviewView,
 )
+from secmatrix.views.backup import (
+    BackupSectionsView, BackupExportView,
+    BackupImportPlanView, BackupImportApplyView,
+)
 from secmatrix.views.pptx_template import (
     PptxTemplateListCreateView, PptxTemplateDetailView,
     PptxTemplateReparseView, PptxTemplateActiveView, PptxTemplateUploadFileView,
@@ -149,6 +153,12 @@ urlpatterns = [
     # Report themes (PDF appearance)
     path('api/report-themes/', ReportThemeListCreateView.as_view(), name='report-theme-list'),
     path('api/report-themes/preview/', ReportThemePreviewView.as_view(), name='report-theme-preview'),
+
+    # Backup / Restore (admin)
+    path('api/backup/sections/', BackupSectionsView.as_view(), name='backup-sections'),
+    path('api/backup/export/', BackupExportView.as_view(), name='backup-export'),
+    path('api/backup/import/plan/', BackupImportPlanView.as_view(), name='backup-import-plan'),
+    path('api/backup/import/apply/', BackupImportApplyView.as_view(), name='backup-import-apply'),
     path('api/report-themes/<uuid:pk>/', ReportThemeDetailView.as_view(), name='report-theme-detail'),
 
     # Password Policy

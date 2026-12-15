@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { Navigate, Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import {
-  LayoutDashboard,
   Shield,
   Building2,
   ClipboardList,
@@ -15,6 +14,7 @@ import {
   Palette,
   FileCode2,
   FileSliders,
+  Database,
   Moon,
   Sun,
   ChevronLeft,
@@ -90,6 +90,7 @@ const menuStructure = [
       { id: "pptx-templates", path: "/admin/pptx-templates", label: "Templates PPTX", icon: FileSliders },
       { id: "report-themes", path: "/admin/report-themes", label: "Temas de Relatório", icon: Palette },
       { id: "chatgpt", path: "/admin/chatgpt", label: "ChatGPT", icon: Bot },
+      { id: "backup", path: "/admin/backup", label: "Backup", icon: Database },
       { id: "settings", path: "/admin/settings", label: "Configurações", icon: Settings },
     ],
   },

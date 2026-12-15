@@ -34,6 +34,7 @@ import PptxTemplates from "pages/admin/PptxTemplates";
 import PptxTemplateDetail from "pages/admin/PptxTemplateDetail";
 import PptxLayoutMapping from "pages/admin/PptxLayoutMapping";
 import ReportThemes from "pages/admin/ReportThemes";
+import Backup from "pages/admin/Backup";
 import ReportThemeForm from "pages/admin/ReportThemeForm";
 import ApiDocs from "pages/admin/ApiDocs";
 import Profile from "pages/Profile";
@@ -110,6 +111,7 @@ function App() {
               <Route path="/admin/report-themes/new" element={<ReportThemeForm />} />
               <Route path="/admin/report-themes/:id/edit" element={<ReportThemeForm />} />
               <Route path="/admin/chatgpt" element={<ChatGPTSettingsPage />} />
+              <Route path="/admin/backup" element={<Backup />} />
               <Route path="/admin/settings" element={<AdminSettings />} />
               <Route path="/admin/api-docs" element={<ApiDocs />} />
               <Route path="/profile" element={<Profile />} />

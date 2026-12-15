@@ -28,7 +28,7 @@ services:
       - "proxy.local:host-gateway"
     volumes:
       - ./secmatrix_data:/app/data
-      - ./.env:/app/.env:ro
+      - ./.env:/app/.env
     env_file:
       - .env
     environment:
