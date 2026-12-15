@@ -21,11 +21,18 @@ backup/restore engine in the same change that introduces it.** A feature is not
 "done" until its data is included in export, re-created on import, and its
 cross-references are remapped on import (see the engine's conflict/remap rules).
 
-When you add or change persistent data, update, in the same PR:
-- the export (so the data lands in the backup bundle),
-- the import (so it is restored, with same-item detection → update on conflict),
-- the natural-key / id-remap handling if it references frameworks or other
-  rows whose DB ids differ between source and destination installs.
+The engine lives in `backend/secmatrix/services/backup/`. It is
+introspection-driven, so for a **new model** you usually only register it in
+`spec.py`: add it to a section's `models` list (keeping `MASTER_ORDER` in
+dependency order), and — if it is reference data ingested per-install — give it
+a `NAT_LOOKUP` natural key. Fields, FKs, M2Ms and file fields are picked up
+automatically. Verify an export→import round-trip (see the engine's tests).
+
+When you add or change persistent data, in the same PR make sure:
+- it is exported (lands in the backup bundle),
+- it is restored (with same-item detection → update on conflict),
+- its natural-key / id-remap handling is correct if it references frameworks or
+  other rows whose DB ids differ between source and destination installs.
 
 Reference-data links (MITRE `mitre_id`, OWASP `(framework slug, owasp_id)` /
 `(owasp_item, test_id)`, Framework/PentestType `slug`) are matched by their
