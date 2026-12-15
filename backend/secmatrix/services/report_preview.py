@@ -4,7 +4,8 @@ a real pentest. Used by the theme editor's live preview (HTML and sample PDF).
 from secmatrix.services import report_i18n
 from secmatrix.services.report_data_collector import _build_theme_context
 from secmatrix.services.report_generator import (
-    RISK_DISPLAY, STATUS_COLORS, _generate_severity_chart, _md_to_html,
+    RISK_DISPLAY, STATUS_COLORS, _generate_severity_chart,
+    _md_to_html, _md_to_html_numbered,
 )
 
 
@@ -103,11 +104,15 @@ def build_preview_context(theme):
         severity_chart_b64 = ''
 
     # Methodology: show the theme's per-framework content live so authors can
-    # see it rendered. Use the first framework entry that has content.
+    # see it rendered. Use the first framework entry that has content; number
+    # its headings as 3.3 subitems just like the real report.
     methodology_preview = '<p>Metodologia de exemplo baseada em OWASP e PTES.</p>'
+    methodology_subitem_count = 0
     for value in (theme.methodology_by_framework or {}).values():
         if value and value.strip():
-            methodology_preview = _md_to_html(value)
+            methodology_preview, methodology_subitem_count = _md_to_html_numbered(
+                value, '3.3',
+            )
             break
 
     return {
@@ -139,6 +144,7 @@ def build_preview_context(theme):
         'overview': '<p>Este é um relatório de exemplo gerado para pré-visualizar o tema.</p>',
         'scope': '<p>Aplicação web de exemplo e seus serviços de apoio.</p>',
         'methodology': methodology_preview,
+        'methodology_subitem_count': methodology_subitem_count,
         'observations': '',
         'final_considerations': '<p>Considerações finais de exemplo.</p>',
         'overview_raw': '', 'scope_raw': '', 'methodology_raw': '',

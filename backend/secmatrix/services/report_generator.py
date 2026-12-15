@@ -2,6 +2,7 @@ import base64
 import io
 import logging
 import os
+import re
 from collections import Counter
 from datetime import datetime
 
@@ -169,6 +170,51 @@ def _md_to_html(text):
         text,
         extensions=['tables', 'fenced_code', 'nl2br', 'sane_lists'],
     )
+
+
+def _number_and_color_headings(html, prefix):
+    """Turn headings in rendered body HTML into numbered subitems of `prefix`.
+
+    A level-2 heading (``##``) becomes ``prefix.1``, ``prefix.2``, ... ; a
+    level-3 heading (``###``) nests as ``prefix.1.1`` and so on. Each heading
+    is tagged ``report-subitem`` so the template paints it in the theme accent
+    color (like the section heading it sits under). Returns
+    ``(html, top_level_count)`` where the count is the number of level-2
+    headings, so a caller can continue the numbering after the body.
+    """
+    counters = []
+    top_level = 0
+
+    def repl(match):
+        nonlocal top_level
+        level = int(match.group(1))          # 1..6 (h-tag number)
+        attrs = match.group(2) or ''
+        inner = match.group(3)
+        depth = max(level - 1, 1)            # h2 -> depth 1, h3 -> depth 2
+        while len(counters) < depth:
+            counters.append(0)
+        del counters[depth:]                 # drop deeper counters
+        counters[depth - 1] += 1
+        if depth == 1:
+            top_level += 1
+        number = prefix + '.' + '.'.join(str(c) for c in counters[:depth])
+        if 'class="' in attrs:
+            attrs = re.sub(r'class="([^"]*)"', r'class="\1 report-subitem"', attrs)
+        else:
+            attrs = attrs + ' class="report-subitem"'
+        return f'<h{level}{attrs}>{number}. {inner}</h{level}>'
+
+    html = re.sub(r'<h([1-6])([^>]*)>(.*?)</h\1>', repl, html, flags=re.DOTALL)
+    return html, top_level
+
+
+def _md_to_html_numbered(text, prefix):
+    """Like _md_to_html but numbers/colors headings as subitems of `prefix`.
+    Returns (html, top_level_count)."""
+    html = _md_to_html(text)
+    if not html:
+        return '', 0
+    return _number_and_color_headings(html, prefix)
 
 
 def _generate_severity_chart(risk_counts, lang=DEFAULT_LANGUAGE, risk_palette=None):

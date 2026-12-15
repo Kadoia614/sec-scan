@@ -26,7 +26,7 @@ from secmatrix.views.pentest import FRAMEWORK_PRIORITY
 from secmatrix.services.report_generator import (
     RISK_ORDER, RISK_DISPLAY, RISK_COLORS,
     STATUS_COLORS, RETEST_STATUS_COLORS,
-    _md_to_html, _load_image_b64, _get_evidence_data,
+    _md_to_html, _md_to_html_numbered, _load_image_b64, _get_evidence_data,
     _build_finding_data, _build_framework_sections,
     _generate_severity_chart, _generate_attack_chain_chart,
     _generate_schedule_gantt,
@@ -531,14 +531,19 @@ def collect_report_data(report, white_label=True, theme=None):
     # Methodology section body: the pentest's own text wins; otherwise fall back
     # to the theme's default content for the pentest's framework (by priority,
     # Markdown/HTML); otherwise the template uses the built-in default string.
-    methodology_body = _md_to_html(report.methodology)
-    if not methodology_body and pentest_frameworks:
+    # Headings (## / ###) are numbered as subitems of 3.3 (3.3.1, 3.3.1.1, ...)
+    # and painted in the theme accent color.
+    methodology_raw = report.methodology
+    if not (methodology_raw and methodology_raw.strip()) and pentest_frameworks:
         theme_methodology_map = theme.methodology_by_framework or {}
         for fw in pentest_frameworks:
             txt = theme_methodology_map.get(fw.slug)
             if txt and txt.strip():
-                methodology_body = _md_to_html(txt)
+                methodology_raw = txt
                 break
+    methodology_body, methodology_subitem_count = _md_to_html_numbered(
+        methodology_raw, '3.3',
+    )
 
     methodology_applied_intro = ''
     if applied_methodology_key:
@@ -578,6 +583,7 @@ def collect_report_data(report, white_label=True, theme=None):
         'schedule_gantt_b64': schedule_gantt_b64,
         'has_schedule': bool(schedule_items),
         'methodology': methodology_body,
+        'methodology_subitem_count': methodology_subitem_count,
         'applied_methodology_key': applied_methodology_key,
         'applied_methodology_label': applied_methodology_label,
         'methodology_applied_intro': methodology_applied_intro,
