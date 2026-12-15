@@ -45,10 +45,14 @@ def wstg_url(test_id):
     )
 
 
-# ── OWASP Web Top 10 2021 → WSTG mappings ───────────────────────
+# ── OWASP Web Top 10 2025 → WSTG mappings ───────────────────────
+# Each 2021 category's tests follow it to its 2025 successor. Two moves
+# reflect the 2025 restructuring: SSRF tests go to A01 (SSRF folded into
+# Broken Access Control) and error-handling tests go to A10 (the new
+# Mishandling of Exceptional Conditions category).
 
 OWASP_WEB_TESTS = {
-    'A01:2021': [
+    'A01:2025': [
         {'test_id': 'WSTG-ATHZ-01', 'order': 1,
          'name': 'Testing Directory Traversal',
          'name_pt': 'Travessia de Diretorios'},
@@ -61,56 +65,14 @@ OWASP_WEB_TESTS = {
         {'test_id': 'WSTG-ATHZ-04', 'order': 4,
          'name': 'Testing for Insecure Direct Object References',
          'name_pt': 'Referencia Direta Insegura a Objetos (IDOR)'},
-    ],
-    'A02:2021': [
-        {'test_id': 'WSTG-CRYP-01', 'order': 1,
-         'name': 'Testing for Weak Transport Layer Security',
-         'name_pt': 'Seguranca Fraca na Camada de Transporte'},
-        {'test_id': 'WSTG-CRYP-02', 'order': 2,
-         'name': 'Testing for Padding Oracle',
-         'name_pt': 'Oraculo de Preenchimento'},
-        {'test_id': 'WSTG-CRYP-03', 'order': 3,
-         'name': 'Testing for Sensitive Information Sent via Unencrypted Channels',
-         'name_pt': 'Informacoes Sensiveis em Canais Nao Criptografados'},
-        {'test_id': 'WSTG-CRYP-04', 'order': 4,
-         'name': 'Testing for Weak Encryption',
-         'name_pt': 'Criptografia Fraca'},
-    ],
-    'A03:2021': [
-        {'test_id': 'WSTG-INPV-05', 'order': 1,
-         'name': 'Testing for SQL Injection',
-         'name_pt': 'Injecao de SQL'},
-        {'test_id': 'WSTG-INPV-06', 'order': 2,
-         'name': 'Testing for LDAP Injection',
-         'name_pt': 'Injecao de LDAP'},
-        {'test_id': 'WSTG-INPV-07', 'order': 3,
-         'name': 'Testing for XML Injection',
-         'name_pt': 'Injecao de XML'},
-        {'test_id': 'WSTG-INPV-12', 'order': 4,
-         'name': 'Testing for Command Injection',
-         'name_pt': 'Injecao de Comando'},
-        {'test_id': 'WSTG-INPV-17', 'order': 5,
-         'name': 'Testing for Server-Side Template Injection',
-         'name_pt': 'Injecao de Template Server-Side (SSTI)'},
-        {'test_id': 'WSTG-INPV-18', 'order': 6,
+        {'test_id': 'WSTG-INPV-18', 'order': 5,
          'name': 'Testing for Server-Side Request Forgery',
-         'name_pt': 'Server-Side Request Forgery (SSRF) em Injecao'},
+         'name_pt': 'Server-Side Request Forgery (SSRF)'},
+        {'test_id': 'WSTG-INPV-19', 'order': 6,
+         'name': 'Testing for Server-Side Request Forgery',
+         'name_pt': 'Server-Side Request Forgery (SSRF)'},
     ],
-    'A04:2021': [
-        {'test_id': 'WSTG-BUSL-01', 'order': 1,
-         'name': 'Testing for Business Logic Data Validation',
-         'name_pt': 'Validacao de Dados na Logica de Negocio'},
-        {'test_id': 'WSTG-BUSL-02', 'order': 2,
-         'name': 'Testing for Ability to Forge Requests',
-         'name_pt': 'Capacidade de Forjar Requisicoes'},
-        {'test_id': 'WSTG-BUSL-05', 'order': 3,
-         'name': 'Testing for Number of Times a Function Can Be Used',
-         'name_pt': 'Limites de Uso de Funcoes'},
-        {'test_id': 'WSTG-BUSL-07', 'order': 4,
-         'name': 'Testing for Defenses Against Application Misuse',
-         'name_pt': 'Defesas Contra Uso Indevido da Aplicacao'},
-    ],
-    'A05:2021': [
+    'A02:2025': [
         {'test_id': 'WSTG-CONF-01', 'order': 1,
          'name': 'Testing for Network Infrastructure Configuration',
          'name_pt': 'Configuracao de Infraestrutura de Rede'},
@@ -139,7 +101,7 @@ OWASP_WEB_TESTS = {
          'name': 'Testing for Cloud Storage',
          'name_pt': 'Armazenamento em Nuvem'},
     ],
-    'A06:2021': [
+    'A03:2025': [
         {'test_id': 'WSTG-INFO-08', 'order': 1,
          'name': 'Testing for Fingerprint Web Application Framework',
          'name_pt': 'Fingerprint do Framework da Aplicacao Web'},
@@ -147,7 +109,52 @@ OWASP_WEB_TESTS = {
          'name': 'Testing for Fingerprint Web Application',
          'name_pt': 'Fingerprint da Aplicacao Web'},
     ],
-    'A07:2021': [
+    'A04:2025': [
+        {'test_id': 'WSTG-CRYP-01', 'order': 1,
+         'name': 'Testing for Weak Transport Layer Security',
+         'name_pt': 'Seguranca Fraca na Camada de Transporte'},
+        {'test_id': 'WSTG-CRYP-02', 'order': 2,
+         'name': 'Testing for Padding Oracle',
+         'name_pt': 'Oraculo de Preenchimento'},
+        {'test_id': 'WSTG-CRYP-03', 'order': 3,
+         'name': 'Testing for Sensitive Information Sent via Unencrypted Channels',
+         'name_pt': 'Informacoes Sensiveis em Canais Nao Criptografados'},
+        {'test_id': 'WSTG-CRYP-04', 'order': 4,
+         'name': 'Testing for Weak Encryption',
+         'name_pt': 'Criptografia Fraca'},
+    ],
+    'A05:2025': [
+        {'test_id': 'WSTG-INPV-05', 'order': 1,
+         'name': 'Testing for SQL Injection',
+         'name_pt': 'Injecao de SQL'},
+        {'test_id': 'WSTG-INPV-06', 'order': 2,
+         'name': 'Testing for LDAP Injection',
+         'name_pt': 'Injecao de LDAP'},
+        {'test_id': 'WSTG-INPV-07', 'order': 3,
+         'name': 'Testing for XML Injection',
+         'name_pt': 'Injecao de XML'},
+        {'test_id': 'WSTG-INPV-12', 'order': 4,
+         'name': 'Testing for Command Injection',
+         'name_pt': 'Injecao de Comando'},
+        {'test_id': 'WSTG-INPV-17', 'order': 5,
+         'name': 'Testing for Server-Side Template Injection',
+         'name_pt': 'Injecao de Template Server-Side (SSTI)'},
+    ],
+    'A06:2025': [
+        {'test_id': 'WSTG-BUSL-01', 'order': 1,
+         'name': 'Testing for Business Logic Data Validation',
+         'name_pt': 'Validacao de Dados na Logica de Negocio'},
+        {'test_id': 'WSTG-BUSL-02', 'order': 2,
+         'name': 'Testing for Ability to Forge Requests',
+         'name_pt': 'Capacidade de Forjar Requisicoes'},
+        {'test_id': 'WSTG-BUSL-05', 'order': 3,
+         'name': 'Testing for Number of Times a Function Can Be Used',
+         'name_pt': 'Limites de Uso de Funcoes'},
+        {'test_id': 'WSTG-BUSL-07', 'order': 4,
+         'name': 'Testing for Defenses Against Application Misuse',
+         'name_pt': 'Defesas Contra Uso Indevido da Aplicacao'},
+    ],
+    'A07:2025': [
         {'test_id': 'WSTG-ATHN-01', 'order': 1,
          'name': 'Testing for Credentials Transported over an Encrypted Channel',
          'name_pt': 'Credenciais Transportadas por Canal Criptografado'},
@@ -188,7 +195,7 @@ OWASP_WEB_TESTS = {
          'name': 'Testing for Cross Site Request Forgery',
          'name_pt': 'Cross-Site Request Forgery (CSRF)'},
     ],
-    'A08:2021': [
+    'A08:2025': [
         {'test_id': 'WSTG-INPV-10', 'order': 1,
          'name': 'Testing for HTTP Incoming Requests',
          'name_pt': 'Requisicoes HTTP de Entrada'},
@@ -196,18 +203,15 @@ OWASP_WEB_TESTS = {
          'name': 'Testing for HTTP Splitting Smuggling',
          'name_pt': 'HTTP Splitting/Smuggling'},
     ],
-    'A09:2021': [
+    # A09:2025 (Security Logging and Alerting Failures) has no dedicated
+    # WSTG tests in this dataset; the error-handling tests moved to A10.
+    'A10:2025': [
         {'test_id': 'WSTG-ERRH-01', 'order': 1,
          'name': 'Testing for Improper Error Handling',
          'name_pt': 'Tratamento Inadequado de Erros'},
         {'test_id': 'WSTG-ERRH-02', 'order': 2,
          'name': 'Testing for Stack Traces',
          'name_pt': 'Rastreamento de Pilha (Stack Traces)'},
-    ],
-    'A10:2021': [
-        {'test_id': 'WSTG-INPV-19', 'order': 1,
-         'name': 'Testing for Server-Side Request Forgery',
-         'name_pt': 'Server-Side Request Forgery (SSRF)'},
     ],
 }
 

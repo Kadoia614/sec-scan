@@ -24,27 +24,36 @@ OWASP_WEB_FRAMEWORK = {
     'name': 'OWASP Top 10',
     'slug': 'owasp_web',
     'framework_type': 'owasp_web',
-    'version': '2021',
+    'version': '2025',
     'description': (
         'O OWASP Top 10 e um documento de conscientizacao padrao para '
         'desenvolvedores e seguranca de aplicacoes web. Representa um amplo '
         'consenso sobre os riscos de seguranca mais criticos para aplicacoes web.'
     ),
-    'url': 'https://owasp.org/Top10/',
+    'url': 'https://top10.owasp.org/2025/',
 }
+
+# OWASP Top 10 for Web 2025 (eighth edition). Order follows the official
+# 2025 matrix; SSRF (A10:2021) was folded into Broken Access Control and
+# the former Vulnerable & Outdated Components (A06:2021) expanded into
+# Software Supply Chain Failures. Two categories are new for 2025:
+# Software Supply Chain Failures and Mishandling of Exceptional Conditions.
+_WEB_BASE_2025 = 'https://top10.owasp.org/2025/'
 
 OWASP_WEB_ITEMS = [
     {
-        'owasp_id': 'A01:2021',
+        'owasp_id': 'A01:2025',
         'order': 1,
         'name': 'Broken Access Control',
         'name_pt': 'Controle de Acesso Quebrado',
-        'url': 'https://owasp.org/Top10/A01_2021-Broken_Access_Control/',
+        'url': _WEB_BASE_2025 + 'A01_2025-Broken_Access_Control/',
         'description': (
             'Access control enforces policy such that users cannot act outside of their '
             'intended permissions. Failures typically lead to unauthorized information disclosure, '
             'modification, or destruction of all data or performing a business function outside '
-            'the user\'s limits.'
+            'the user\'s limits. In the 2025 edition, Server-Side Request Forgery (SSRF) was '
+            'rolled into this category, since coercing the server into issuing crafted requests '
+            'is itself a failure to enforce access boundaries.'
         ),
         'description_pt': (
             'O controle de acesso aplica politicas para que os usuarios nao possam agir fora de '
@@ -56,15 +65,72 @@ OWASP_WEB_ITEMS = [
             'de API. Tambem inclui permitir a visualizacao ou edicao da conta de outra pessoa '
             'fornecendo seu identificador unico, acessar APIs sem controles de acesso para POST, '
             'PUT e DELETE, elevacao de privilegios e manipulacao de metadados como tokens JWT, '
-            'cookies ou campos ocultos.'
+            'cookies ou campos ocultos. Na edicao de 2025, a Falsificacao de Requisicao do Lado do '
+            'Servidor (SSRF) foi incorporada a esta categoria, pois forcar o servidor a emitir '
+            'requisicoes manipuladas e em si uma falha em aplicar limites de acesso.'
         ),
     },
     {
-        'owasp_id': 'A02:2021',
+        'owasp_id': 'A02:2025',
         'order': 2,
+        'name': 'Security Misconfiguration',
+        'name_pt': 'Configuracao Incorreta de Seguranca',
+        'url': _WEB_BASE_2025 + 'A02_2025-Security_Misconfiguration/',
+        'description': (
+            'The application might be vulnerable if it is missing appropriate security hardening, '
+            'has improperly configured permissions, has unnecessary features enabled, uses default '
+            'accounts, or has overly informative error handling. In 2025 this category climbed '
+            'from fifth to second place as applications grow more configurable across cloud and '
+            'on-premises stacks.'
+        ),
+        'description_pt': (
+            'A aplicacao pode ser vulneravel se estiver sem o endurecimento de seguranca apropriado '
+            'em qualquer parte da pilha de aplicacao, se tiver permissoes configuradas incorretamente '
+            'em servicos de nuvem, se tiver recursos desnecessarios habilitados ou instalados, se '
+            'contas padrao e suas senhas ainda estiverem habilitadas e inalteradas, se o tratamento '
+            'de erros revelar rastreamentos de pilha ou outras mensagens de erro excessivamente '
+            'informativas, ou se as configuracoes de seguranca nos servidores de aplicacao, '
+            'frameworks e bibliotecas nao estiverem definidas para valores seguros. Em 2025 esta '
+            'categoria subiu da quinta para a segunda posicao, a medida que as aplicacoes se tornam '
+            'mais configuraveis em ambientes de nuvem e on-premises.'
+        ),
+    },
+    {
+        'owasp_id': 'A03:2025',
+        'order': 3,
+        'name': 'Software Supply Chain Failures',
+        'name_pt': 'Falhas na Cadeia de Suprimentos de Software',
+        'url': _WEB_BASE_2025 + 'A03_2025-Software_Supply_Chain_Failures/',
+        'description': (
+            'Software supply chain failures are breakdowns or compromises in the process of '
+            'building, distributing, and updating software, often caused by vulnerabilities or '
+            'malicious changes in third-party code, tools, or dependencies the system relies on. '
+            'This expands the former Vulnerable and Outdated Components category to cover the wider '
+            'ecosystem: unmanaged direct and transitive dependencies, unsupported or out-of-date '
+            'software, weak change management over the supply chain, and CI/CD pipelines that are '
+            'less protected than the systems they deploy. Because components typically run with the '
+            'application\'s own privileges, a flaw or malicious change in any one of them can have '
+            'serious impact, as seen in the SolarWinds compromise and the npm Shai-Hulud worm.'
+        ),
+        'description_pt': (
+            'Falhas na cadeia de suprimentos de software sao rupturas ou comprometimentos no '
+            'processo de construcao, distribuicao e atualizacao de software, frequentemente causadas '
+            'por vulnerabilidades ou alteracoes maliciosas em codigo, ferramentas ou dependencias '
+            'de terceiros dos quais o sistema depende. Esta categoria expande a antiga Componentes '
+            'Vulneraveis e Desatualizados para abranger todo o ecossistema: dependencias diretas e '
+            'transitivas sem controle de versao, software sem suporte ou desatualizado, gestao de '
+            'mudancas fraca sobre a cadeia de suprimentos e pipelines de CI/CD menos protegidos do '
+            'que os sistemas que implantam. Como os componentes normalmente executam com os mesmos '
+            'privilegios da aplicacao, uma falha ou alteracao maliciosa em qualquer um deles pode '
+            'ter impacto grave, como visto no comprometimento da SolarWinds e no worm Shai-Hulud do npm.'
+        ),
+    },
+    {
+        'owasp_id': 'A04:2025',
+        'order': 4,
         'name': 'Cryptographic Failures',
         'name_pt': 'Falhas Criptograficas',
-        'url': 'https://owasp.org/Top10/A02_2021-Cryptographic_Failures/',
+        'url': _WEB_BASE_2025 + 'A04_2025-Cryptographic_Failures/',
         'description': (
             'Failures related to cryptography which often lead to sensitive data exposure or '
             'system compromise. This includes use of weak or deprecated cryptographic algorithms, '
@@ -81,11 +147,11 @@ OWASP_WEB_ITEMS = [
         ),
     },
     {
-        'owasp_id': 'A03:2021',
-        'order': 3,
+        'owasp_id': 'A05:2025',
+        'order': 5,
         'name': 'Injection',
         'name_pt': 'Injecao',
-        'url': 'https://owasp.org/Top10/A03_2021-Injection/',
+        'url': _WEB_BASE_2025 + 'A05_2025-Injection/',
         'description': (
             'An application is vulnerable to injection when user-supplied data is not validated, '
             'filtered, or sanitized. This includes SQL, NoSQL, OS command, ORM, LDAP, and '
@@ -103,11 +169,11 @@ OWASP_WEB_ITEMS = [
         ),
     },
     {
-        'owasp_id': 'A04:2021',
-        'order': 4,
+        'owasp_id': 'A06:2025',
+        'order': 6,
         'name': 'Insecure Design',
         'name_pt': 'Design Inseguro',
-        'url': 'https://owasp.org/Top10/A04_2021-Insecure_Design/',
+        'url': _WEB_BASE_2025 + 'A06_2025-Insecure_Design/',
         'description': (
             'Insecure design is a broad category representing different weaknesses, expressed '
             'as missing or ineffective control design. It is differentiated from implementation '
@@ -124,56 +190,16 @@ OWASP_WEB_ITEMS = [
         ),
     },
     {
-        'owasp_id': 'A05:2021',
-        'order': 5,
-        'name': 'Security Misconfiguration',
-        'name_pt': 'Configuracao Incorreta de Seguranca',
-        'url': 'https://owasp.org/Top10/A05_2021-Security_Misconfiguration/',
-        'description': (
-            'The application might be vulnerable if it is missing appropriate security hardening, '
-            'has improperly configured permissions, has unnecessary features enabled, uses default '
-            'accounts, or has overly informative error handling.'
-        ),
-        'description_pt': (
-            'A aplicacao pode ser vulneravel se estiver sem o endurecimento de seguranca apropriado '
-            'em qualquer parte da pilha de aplicacao, se tiver permissoes configuradas incorretamente '
-            'em servicos de nuvem, se tiver recursos desnecessarios habilitados ou instalados, se '
-            'contas padrao e suas senhas ainda estiverem habilitadas e inalteradas, se o tratamento '
-            'de erros revelar rastreamentos de pilha ou outras mensagens de erro excessivamente '
-            'informativas, ou se as configuracoes de seguranca nos servidores de aplicacao, '
-            'frameworks e bibliotecas nao estiverem definidas para valores seguros.'
-        ),
-    },
-    {
-        'owasp_id': 'A06:2021',
-        'order': 6,
-        'name': 'Vulnerable and Outdated Components',
-        'name_pt': 'Componentes Vulneraveis e Desatualizados',
-        'url': 'https://owasp.org/Top10/A06_2021-Vulnerable_and_Outdated_Components/',
-        'description': (
-            'Components such as libraries, frameworks, and other software modules run with the '
-            'same privileges as the application. If a vulnerable component is exploited, it can '
-            'cause serious data loss or server takeover.'
-        ),
-        'description_pt': (
-            'Voce provavelmente esta vulneravel se nao conhece as versoes de todos os componentes '
-            'que utiliza (tanto do lado do cliente quanto do servidor), se o software esta '
-            'vulneravel, sem suporte ou desatualizado, se nao faz varredura de vulnerabilidades '
-            'regularmente e nao se inscreve em boletins de seguranca relacionados aos componentes '
-            'que utiliza, se nao corrige ou atualiza a plataforma, frameworks e dependencias '
-            'subjacentes de maneira oportuna e baseada em risco.'
-        ),
-    },
-    {
-        'owasp_id': 'A07:2021',
+        'owasp_id': 'A07:2025',
         'order': 7,
-        'name': 'Identification and Authentication Failures',
-        'name_pt': 'Falhas de Identificacao e Autenticacao',
-        'url': 'https://owasp.org/Top10/A07_2021-Identification_and_Authentication_Failures/',
+        'name': 'Authentication Failures',
+        'name_pt': 'Falhas de Autenticacao',
+        'url': _WEB_BASE_2025 + 'A07_2025-Authentication_Failures/',
         'description': (
             'Confirmation of the user\'s identity, authentication, and session management is '
             'critical to protect against authentication-related attacks. Weaknesses include '
-            'allowing brute force attacks, weak passwords, and improper session handling.'
+            'allowing brute force attacks, weak passwords, and improper session handling. '
+            'Formerly named Identification and Authentication Failures.'
         ),
         'description_pt': (
             'A confirmacao da identidade do usuario, autenticacao e gerenciamento de sessao e '
@@ -182,15 +208,16 @@ OWASP_WEB_ITEMS = [
             'ou forca bruta, se permitir senhas fracas ou bem conhecidas, se usar processos fracos '
             'de recuperacao de credenciais e esqueci minha senha, se usar armazenamento de senhas '
             'em texto claro, criptografadas ou com hash fraco, se nao tiver autenticacao multifator '
-            'ou se expor identificadores de sessao na URL.'
+            'ou se expor identificadores de sessao na URL. Anteriormente chamada de Falhas de '
+            'Identificacao e Autenticacao.'
         ),
     },
     {
-        'owasp_id': 'A08:2021',
+        'owasp_id': 'A08:2025',
         'order': 8,
-        'name': 'Software and Data Integrity Failures',
-        'name_pt': 'Falhas de Integridade de Software e Dados',
-        'url': 'https://owasp.org/Top10/A08_2021-Software_and_Data_Integrity_Failures/',
+        'name': 'Software or Data Integrity Failures',
+        'name_pt': 'Falhas de Integridade de Software ou Dados',
+        'url': _WEB_BASE_2025 + 'A08_2025-Software_or_Data_Integrity_Failures/',
         'description': (
             'Software and data integrity failures relate to code and infrastructure that does not '
             'protect against integrity violations. This includes insecure deserialization, use of '
@@ -207,44 +234,55 @@ OWASP_WEB_ITEMS = [
         ),
     },
     {
-        'owasp_id': 'A09:2021',
+        'owasp_id': 'A09:2025',
         'order': 9,
-        'name': 'Security Logging and Monitoring Failures',
-        'name_pt': 'Falhas de Registro e Monitoramento de Seguranca',
-        'url': 'https://owasp.org/Top10/A09_2021-Security_Logging_and_Monitoring_Failures/',
+        'name': 'Security Logging and Alerting Failures',
+        'name_pt': 'Falhas de Registro e Alerta de Seguranca',
+        'url': _WEB_BASE_2025 + 'A09_2025-Security_Logging_and_Alerting_Failures/',
         'description': (
-            'Without logging and monitoring, breaches cannot be detected. Insufficient logging, '
-            'detection, monitoring, and active response occurs any time auditable events are not '
-            'logged or logs are not monitored for suspicious activity.'
+            'Without logging and alerting, breaches cannot be detected and responded to. '
+            'Insufficient logging, detection, and alerting occurs any time auditable events are '
+            'not logged or logs are not monitored for suspicious activity. The 2025 name change '
+            'emphasizes alerting: logs are only useful when they trigger a timely response.'
         ),
         'description_pt': (
-            'Sem registro e monitoramento, violacoes nao podem ser detectadas. Registro '
-            'insuficiente, deteccao, monitoramento e resposta ativa ocorrem sempre que eventos '
-            'auditaveis nao sao registrados, como logins, logins falhos e transacoes de alto '
-            'valor. Avisos e erros geram mensagens de log inexistentes, inadequadas ou pouco '
-            'claras. Logs de aplicacoes e APIs nao sao monitorados quanto a atividades suspeitas '
-            'e os logs sao armazenados apenas localmente. Limiares de alerta e processos de '
-            'escalonamento de resposta nao estao em vigor ou nao sao eficazes.'
+            'Sem registro e alerta, violacoes nao podem ser detectadas nem respondidas. Registro '
+            'insuficiente, deteccao e alerta ocorrem sempre que eventos auditaveis nao sao '
+            'registrados, como logins, logins falhos e transacoes de alto valor. Avisos e erros '
+            'geram mensagens de log inexistentes, inadequadas ou pouco claras. Logs de aplicacoes '
+            'e APIs nao sao monitorados quanto a atividades suspeitas e os logs sao armazenados '
+            'apenas localmente. Limiares de alerta e processos de escalonamento de resposta nao '
+            'estao em vigor ou nao sao eficazes. A mudanca de nome em 2025 enfatiza o alerta: os '
+            'logs so sao uteis quando disparam uma resposta oportuna.'
         ),
     },
     {
-        'owasp_id': 'A10:2021',
+        'owasp_id': 'A10:2025',
         'order': 10,
-        'name': 'Server-Side Request Forgery (SSRF)',
-        'name_pt': 'Falsificacao de Requisicao do Lado do Servidor (SSRF)',
-        'url': 'https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/',
+        'name': 'Mishandling of Exceptional Conditions',
+        'name_pt': 'Tratamento Inadequado de Condicoes Excepcionais',
+        'url': _WEB_BASE_2025 + 'A10_2025-Mishandling_of_Exceptional_Conditions/',
         'description': (
-            'SSRF flaws occur whenever a web application fetches a remote resource without '
-            'validating the user-supplied URL. It allows an attacker to coerce the application '
-            'to send a crafted request to an unexpected destination.'
+            'This new 2025 category covers failures to prevent, detect, and respond to unusual or '
+            'unpredictable situations, which can lead to crashes, unexpected behavior, and '
+            'sometimes exploitable vulnerabilities. Common causes include missing or incomplete '
+            'input validation, handling errors too late at a high level instead of at the point of '
+            'failure, unexpected environmental states such as memory, privilege, or network issues, '
+            'and unhandled exceptions that leave the system in an unknown state. Typical impacts '
+            'include logic errors, overflows, race conditions, fraudulent transactions, and failing '
+            'open on security checks, affecting confidentiality, availability, and integrity.'
         ),
         'description_pt': (
-            'Falhas de SSRF ocorrem sempre que uma aplicacao web busca um recurso remoto sem '
-            'validar a URL fornecida pelo usuario. Isso permite que um atacante force a aplicacao '
-            'a enviar uma requisicao manipulada para um destino inesperado, mesmo quando protegida '
-            'por um firewall, VPN ou outro tipo de lista de controle de acesso de rede. A '
-            'incidencia e gravidade do SSRF estao aumentando devido a servicos em nuvem e a '
-            'complexidade crescente das arquiteturas modernas.'
+            'Esta nova categoria de 2025 abrange falhas em prevenir, detectar e responder a '
+            'situacoes incomuns ou imprevisiveis, que podem levar a travamentos, comportamento '
+            'inesperado e, as vezes, vulnerabilidades exploraveis. Causas comuns incluem validacao '
+            'de entrada ausente ou incompleta, tratamento de erros tardio em alto nivel em vez de '
+            'no ponto da falha, estados de ambiente inesperados como problemas de memoria, '
+            'privilegio ou rede, e excecoes nao tratadas que deixam o sistema em um estado '
+            'desconhecido. Os impactos tipicos incluem erros de logica, estouros (overflows), '
+            'condicoes de corrida, transacoes fraudulentas e falhar de forma permissiva em '
+            'verificacoes de seguranca, afetando a confidencialidade, a disponibilidade e a '
+            'integridade.'
         ),
     },
 ]
