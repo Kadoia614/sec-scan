@@ -336,6 +336,18 @@ def _generate_schedule_gantt(schedule_items, lang=DEFAULT_LANGUAGE):
         wk += _dt.timedelta(days=7)
         band += 1
 
+    # Faint daily gridlines so the day-level granularity is easy to read.
+    gday = dmin - _dt.timedelta(days=pad)
+    gend = dmax + _dt.timedelta(days=pad)
+    while gday <= gend:
+        gt = mdates.date2num(gday)
+        if x0 <= gt <= x1:
+            # Monday (week start) a touch stronger than mid-week days.
+            is_week_start = gday.weekday() == 0
+            ax.axvline(gt, color='#dcdce0' if is_week_start else '#ededf0',
+                       linewidth=0.6 if is_week_start else 0.4, zorder=1)
+        gday += _dt.timedelta(days=1)
+
     # Phase bars (first item on top).
     for i, it in enumerate(phases):
         y = top_y - 1 - i + (1 - bar_h) / 2
@@ -391,6 +403,8 @@ def _generate_schedule_gantt(schedule_items, lang=DEFAULT_LANGUAGE):
     ax.tick_params(axis='x', length=0, pad=4)
 
     # Month labels centered over their visible span, above the week numbers.
+    # Localized to the report language instead of matplotlib's English %B.
+    month_names = get_labels(lang)['months']
     month_top = top_y + 0.92
     mcur = _dt.date(dmin.year, dmin.month, 1)
     end_pad = dmax + _dt.timedelta(days=pad)
@@ -402,7 +416,7 @@ def _generate_schedule_gantt(schedule_items, lang=DEFAULT_LANGUAGE):
         seg0 = max(mdates.date2num(mcur), x0)
         seg1 = min(mdates.date2num(nxt), x1)
         if seg1 > seg0:
-            ax.text((seg0 + seg1) / 2, month_top, mcur.strftime('%B'),
+            ax.text((seg0 + seg1) / 2, month_top, month_names[mcur.month].capitalize(),
                     ha='center', va='center', fontsize=10.5, fontweight='bold',
                     color='#1a1a1a')
         mcur = nxt
