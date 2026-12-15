@@ -549,7 +549,7 @@ def collect_report_data(report, white_label=True, theme=None):
     if applied_methodology_key:
         try:
             methodology_applied_intro = strings['methodology_applied_intro'].format(
-                applied=applied_methodology_label
+                applied=f'<strong>{applied_methodology_label}</strong>'
             )
         except (KeyError, IndexError, ValueError):
             methodology_applied_intro = strings.get('methodology_applied_intro', '')

@@ -121,7 +121,9 @@ def build_preview_context(theme):
     _applied_label = 'Gray Box'
     _applied_intro = strings.get('methodology_applied_intro', '')
     try:
-        _applied_intro = _applied_intro.format(applied=_applied_label)
+        _applied_intro = _applied_intro.format(
+            applied=f'<strong>{_applied_label}</strong>'
+        )
     except (KeyError, IndexError, ValueError):
         pass
 
