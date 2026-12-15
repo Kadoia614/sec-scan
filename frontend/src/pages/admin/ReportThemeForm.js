@@ -16,6 +16,7 @@ import {
   Upload,
   FileDown,
   RefreshCw,
+  Table2,
 } from "lucide-react";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { Button } from "components/ui/button";
@@ -87,6 +88,13 @@ export const EMPTY_THEME = {
   cover_header_rule_mm: 48,
   cover_header_rule_color: "#cccccc",
   cover_content_top_override_mm: 0,
+  severity_table_intro: "",
+  severity_table_bordered: true,
+  severity_table_show_header: true,
+  severity_table_color_mode: "background",
+  severity_table_orientation: "horizontal",
+  severity_table_show_range: false,
+  severity_table_ranges: {},
   images: [],
 };
 
@@ -698,6 +706,101 @@ export default function ReportThemeForm() {
                 </div>
               )}
             </div>
+          </Section>
+
+          <Section icon={Table2} title="Tabela de classificação por severidade">
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">
+                Texto antes da tabela (opcional; use Enter para quebrar linhas)
+              </Label>
+              <textarea
+                value={form.severity_table_intro}
+                onChange={(e) => update("severity_table_intro", e.target.value)}
+                rows={3}
+                className="w-full rounded-md border border-border bg-transparent px-2 py-1.5 text-sm"
+              />
+            </div>
+
+            <ToggleRow
+              label="Com borda"
+              checked={form.severity_table_bordered}
+              onChange={(v) => update("severity_table_bordered", v)}
+            />
+            <ToggleRow
+              label="Mostrar título das colunas"
+              checked={form.severity_table_show_header}
+              onChange={(v) => update("severity_table_show_header", v)}
+            />
+            <ToggleRow
+              label="Mostrar range numérico (ex.: 9.0 – 10)"
+              checked={form.severity_table_show_range}
+              onChange={(v) => update("severity_table_show_range", v)}
+            />
+
+            <div className="space-y-1 pt-1">
+              <Label className="text-xs text-muted-foreground">
+                Aplicação da cor da severidade
+              </Label>
+              <select
+                value={form.severity_table_color_mode}
+                onChange={(e) =>
+                  update("severity_table_color_mode", e.target.value)
+                }
+                className="w-full h-9 rounded-md border border-border bg-transparent px-2 text-sm"
+              >
+                <option value="background">Cor no fundo da célula</option>
+                <option value="text">Cor no texto</option>
+              </select>
+            </div>
+
+            <div className="space-y-1 pt-1">
+              <Label className="text-xs text-muted-foreground">
+                Orientação do texto da severidade
+              </Label>
+              <select
+                value={form.severity_table_orientation}
+                onChange={(e) =>
+                  update("severity_table_orientation", e.target.value)
+                }
+                className="w-full h-9 rounded-md border border-border bg-transparent px-2 text-sm"
+              >
+                <option value="horizontal">Horizontal</option>
+                <option value="vertical">Vertical</option>
+              </select>
+            </div>
+
+            {form.severity_table_show_range && (
+              <div className="space-y-1 pt-2">
+                <Label className="text-xs text-muted-foreground">
+                  Ranges numéricos (vazio = padrão CVSS)
+                </Label>
+                {[
+                  ["critical", "Crítica"],
+                  ["high", "Alta"],
+                  ["medium", "Média"],
+                  ["low", "Baixa"],
+                  ["info", "Informacional"],
+                ].map(([key, label]) => (
+                  <div
+                    key={key}
+                    className="flex items-center justify-between gap-3 py-0.5"
+                  >
+                    <span className="text-sm text-muted-foreground">{label}</span>
+                    <Input
+                      value={(form.severity_table_ranges || {})[key] || ""}
+                      onChange={(e) =>
+                        update("severity_table_ranges", {
+                          ...(form.severity_table_ranges || {}),
+                          [key]: e.target.value,
+                        })
+                      }
+                      placeholder="padrão"
+                      className="w-32 h-8"
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
           </Section>
 
           <Section icon={ImagePlus} title="Imagens da capa">

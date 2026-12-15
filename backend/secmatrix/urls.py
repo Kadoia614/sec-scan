@@ -62,6 +62,10 @@ from secmatrix.views.detection import (
     DetectionEvidenceListCreateView, DetectionEvidenceDetailView,
     DetectionMetricsView,
 )
+from secmatrix.views.scope import (
+    ScopeListCreateView, ScopeDetailView,
+    ScheduleListCreateView, ScheduleDetailView,
+)
 from secmatrix.views.requirement import (
     RequirementListCreateView, RequirementDetailView,
     RequirementFulfillView,
@@ -204,6 +208,14 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/requirements/', RequirementListCreateView.as_view(), name='requirement-list'),
     path('api/pentests/<uuid:pk>/requirements/<uuid:requirement_pk>/', RequirementDetailView.as_view(), name='requirement-detail'),
     path('api/pentests/<uuid:pk>/requirements/<uuid:requirement_pk>/fulfill/', RequirementFulfillView.as_view(), name='requirement-fulfill'),
+
+    # Pentest Scope (Escopo)
+    path('api/pentests/<uuid:pk>/scopes/', ScopeListCreateView.as_view(), name='scope-list'),
+    path('api/pentests/<uuid:pk>/scopes/<uuid:scope_pk>/', ScopeDetailView.as_view(), name='scope-detail'),
+
+    # Pentest Schedule (Cronograma)
+    path('api/pentests/<uuid:pk>/schedule/', ScheduleListCreateView.as_view(), name='schedule-list'),
+    path('api/pentests/<uuid:pk>/schedule/<uuid:item_pk>/', ScheduleDetailView.as_view(), name='schedule-detail'),
 
     # Detection Tools (global settings)
     path('api/detection-tools/', DetectionToolListView.as_view(), name='detection-tool-list'),

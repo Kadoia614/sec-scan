@@ -151,6 +151,10 @@ class ReportThemeSerializer(serializers.ModelSerializer):
             'cover_show_date', 'cover_date_override',
             'cover_header_rule', 'cover_header_rule_mm', 'cover_header_rule_color',
             'cover_content_top_override_mm',
+            'severity_table_intro', 'severity_table_bordered',
+            'severity_table_show_header', 'severity_table_color_mode',
+            'severity_table_orientation', 'severity_table_show_range',
+            'severity_table_ranges',
             'images',
             'extra', 'created', 'updated',
         ]
@@ -190,6 +194,21 @@ class ReportThemeSerializer(serializers.ModelSerializer):
                     raise serializers.ValidationError(
                         {'risk_colors': f'Cor inválida para "{key}": {color}.'}
                     )
+        mode = attrs.get('severity_table_color_mode')
+        if mode is not None and mode not in ('background', 'text'):
+            raise serializers.ValidationError(
+                {'severity_table_color_mode': 'Use "background" ou "text".'}
+            )
+        orient = attrs.get('severity_table_orientation')
+        if orient is not None and orient not in ('horizontal', 'vertical'):
+            raise serializers.ValidationError(
+                {'severity_table_orientation': 'Use "horizontal" ou "vertical".'}
+            )
+        ranges = attrs.get('severity_table_ranges')
+        if ranges is not None and not isinstance(ranges, dict):
+            raise serializers.ValidationError(
+                {'severity_table_ranges': 'Deve ser um objeto {severidade: texto}.'}
+            )
         return attrs
 
     def validate_font_size_base(self, value):

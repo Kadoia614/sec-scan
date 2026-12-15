@@ -29,6 +29,7 @@ from secmatrix.services.report_generator import (
     _md_to_html, _load_image_b64, _get_evidence_data,
     _build_finding_data, _build_framework_sections,
     _generate_severity_chart, _generate_attack_chain_chart,
+    _generate_schedule_gantt,
     _compute_blue_team_data, _get_pentest_type_display,
 )
 from secmatrix.services import report_i18n
@@ -69,6 +70,27 @@ def _build_theme_context(theme, strings, company_name, consultant_company,
         # These strings land inside a CSS `content: "..."` declaration; a stray
         # double quote or backslash would break the rule, so neutralise them.
         return text.replace('\\', '').replace('"', '“')
+
+    # Built-in CVSS v3.x numeric ranges, keyed by severity css class. Overridden
+    # per-theme via ``severity_table_ranges``.
+    _DEFAULT_SEVERITY_RANGES = {
+        'critical': '9.0 – 10',
+        'high': '7.0 – 8.9',
+        'medium': '4.0 – 6.9',
+        'low': '0.1 – 3.9',
+        'info': '0.0',
+    }
+    range_overrides = theme.severity_table_ranges or {}
+    severity_rows = []
+    for row in strings.get('severity_rows', []) or []:
+        css = row.get('css', '')
+        severity_rows.append({
+            'label': row.get('label', ''),
+            'css': css,
+            'description': row.get('description', ''),
+            'range': (range_overrides.get(css)
+                      or _DEFAULT_SEVERITY_RANGES.get(css, '')),
+        })
 
     header_default = f"{strings.get('page_header_prefix', '')} {company_name}".strip()
     footer_default = (
@@ -114,6 +136,14 @@ def _build_theme_context(theme, strings, company_name, consultant_company,
         'cover_header_rule_color': theme.cover_header_rule_color,
         'cover_images': theme.rendered_cover_images(),
         'cover_content_top_mm': theme.cover_content_top_offset_mm(),
+        # Severity classification table
+        'severity_table_intro': (theme.severity_table_intro or '').strip(),
+        'severity_table_bordered': theme.severity_table_bordered,
+        'severity_table_show_header': theme.severity_table_show_header,
+        'severity_table_color_mode': theme.severity_table_color_mode,
+        'severity_table_orientation': theme.severity_table_orientation,
+        'severity_table_show_range': theme.severity_table_show_range,
+        'severity_rows': severity_rows,
     }
 
 
@@ -331,6 +361,19 @@ def collect_report_data(report, white_label=True, theme=None):
         activities, pentest.name, lang, risk_palette=theme_risk_palette,
     )
 
+    # Scope (Escopo) table and schedule (Cronograma) Gantt — pentest content
+    # shown right after the "Contexto e Escopo" section.
+    scopes = list(pentest.scopes.filter(enabled=True).order_by('display_order', 'name'))
+    scope_rows = [
+        {'name': s.name, 'description': _md_to_html(s.description)}
+        for s in scopes
+    ]
+    schedule_items = list(
+        pentest.schedule_items.filter(enabled=True)
+        .order_by('display_order', 'start_date', 'name')
+    )
+    schedule_gantt_b64 = _generate_schedule_gantt(schedule_items, lang)
+
     # Blue team data (only if blue team enabled)
     detection_data = None
     if pentest.blue_team_enabled:
@@ -502,6 +545,9 @@ def collect_report_data(report, white_label=True, theme=None):
         'activities': list(activities),
         'overview': _md_to_html(report.overview),
         'scope': _md_to_html(report.scope),
+        'scope_rows': scope_rows,
+        'schedule_gantt_b64': schedule_gantt_b64,
+        'has_schedule': bool(schedule_items),
         'methodology': _md_to_html(report.methodology),
         'observations': _md_to_html(report.observations),
         'final_considerations': _md_to_html(report.final_considerations),

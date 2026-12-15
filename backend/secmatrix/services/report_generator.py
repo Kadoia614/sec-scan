@@ -217,6 +217,165 @@ def _generate_severity_chart(risk_counts, lang=DEFAULT_LANGUAGE, risk_palette=No
     return base64.b64encode(buf.read()).decode('utf-8')
 
 
+# Pastel fills (and matching darker borders) cycled across schedule phase bars.
+_GANTT_PHASE_COLORS = [
+    ('#f5b7b1', '#c0392b'),  # red
+    ('#abebc6', '#1e8449'),  # green
+    ('#aed6f1', '#2471a3'),  # blue
+    ('#d2b4de', '#6c3483'),  # purple
+    ('#fad7a0', '#b9770e'),  # orange
+    ('#f9e79f', '#9a7d0a'),  # yellow
+    ('#d5d8dc', '#566573'),  # gray
+    ('#a3e4d7', '#117a65'),  # teal
+]
+
+# Strong colors cycled across milestone (dashed) lines and their badges.
+_GANTT_MILESTONE_COLORS = ['#8b0000', '#1a1a1a', '#8b4513', '#283747', '#7b241c']
+
+
+def _generate_schedule_gantt(schedule_items, lang=DEFAULT_LANGUAGE):
+    """Render a pentest schedule (Cronograma) as a Gantt chart, returning a
+    base64 PNG, or '' when there is nothing to draw.
+
+    Each item with a distinct end date is a phase (a rounded horizontal bar);
+    an item with no end date, or end == start, is a milestone (a dashed vertical
+    line with a diamond marker, a label, and a day badge on the axis).
+    """
+    import datetime as _dt
+    import matplotlib.dates as mdates
+    from matplotlib.patches import FancyBboxPatch
+
+    if not schedule_items:
+        return ''
+
+    def _is_ms(it):
+        end = getattr(it, 'end_date', None)
+        start = getattr(it, 'start_date', None)
+        return end is None or end == start
+
+    phases, milestones = [], []
+    for it in schedule_items:
+        (milestones if _is_ms(it) else phases).append(it)
+
+    # Overall date span (pad a couple of days so bars/lines are not on the edge).
+    all_dates = []
+    for it in schedule_items:
+        if it.start_date:
+            all_dates.append(it.start_date)
+        if getattr(it, 'end_date', None):
+            all_dates.append(it.end_date)
+    if not all_dates:
+        return ''
+    dmin, dmax = min(all_dates), max(all_dates)
+    span_days = max((dmax - dmin).days, 1)
+    pad = max(2, round(span_days * 0.04))
+    x0 = mdates.date2num(dmin - _dt.timedelta(days=pad))
+    x1 = mdates.date2num(dmax + _dt.timedelta(days=pad))
+
+    n_rows = max(len(phases), 1)
+    fig_h = 1.7 + 0.52 * n_rows
+    fig, ax = plt.subplots(figsize=(13, fig_h))
+
+    bar_h = 0.62
+    top_y = n_rows  # top-most phase row sits here; axis/labels go above it
+    # Faint alternating weekly background bands.
+    wk = dmin - _dt.timedelta(days=dmin.weekday())
+    band = 0
+    while wk <= dmax + _dt.timedelta(days=pad):
+        wstart = mdates.date2num(wk)
+        wend = mdates.date2num(wk + _dt.timedelta(days=7))
+        if band % 2 == 0:
+            ax.axvspan(max(wstart, x0), min(wend, x1), ymin=0, ymax=1,
+                       color='#f4f4f5', zorder=0)
+        wk += _dt.timedelta(days=7)
+        band += 1
+
+    # Phase bars (first item on top).
+    for i, it in enumerate(phases):
+        y = top_y - 1 - i + (1 - bar_h) / 2
+        xs = mdates.date2num(it.start_date)
+        xe = mdates.date2num(it.end_date or it.start_date)
+        if xe <= xs:
+            xe = xs + 0.8
+        fill, edge = _GANTT_PHASE_COLORS[i % len(_GANTT_PHASE_COLORS)]
+        patch = FancyBboxPatch(
+            (xs, y), xe - xs, bar_h,
+            boxstyle='round,pad=0,rounding_size=0.12',
+            linewidth=1.2, edgecolor=edge, facecolor=fill,
+            mutation_aspect=0.6, zorder=3,
+        )
+        ax.add_patch(patch)
+        ax.text(xs + (x1 - x0) * 0.004, y + bar_h / 2, it.name,
+                ha='left', va='center', fontsize=9, color='#1a1a1a', zorder=4)
+
+    # Milestones: full-height dashed verticals with diamond, label and badge.
+    for j, it in enumerate(milestones):
+        color = _GANTT_MILESTONE_COLORS[j % len(_GANTT_MILESTONE_COLORS)]
+        xm = mdates.date2num(it.start_date)
+        ax.plot([xm, xm], [0, top_y + 0.55], linestyle=(0, (5, 4)),
+                color=color, linewidth=1.3, zorder=5)
+        # Diamond + label near the top of the plotting area. A milestone close
+        # to the right edge gets its label on the left so it is not clipped.
+        ax.plot([xm], [top_y + 0.1], marker='D', markersize=7,
+                color=color, zorder=6)
+        near_right = (xm - x0) > (x1 - x0) * 0.78
+        lab_ha = 'right' if near_right else 'left'
+        lab_dx = -(x1 - x0) * 0.006 if near_right else (x1 - x0) * 0.006
+        ax.text(xm + lab_dx, top_y + 0.1, it.name,
+                ha=lab_ha, va='center', fontsize=9, fontweight='bold',
+                color=color, zorder=6)
+        # Circular day badge sitting on the axis line.
+        ax.plot([xm], [top_y + 0.62], marker='o', markersize=16,
+                color=color, zorder=7)
+        ax.text(xm, top_y + 0.62, str(it.start_date.day),
+                ha='center', va='center', fontsize=8, fontweight='bold',
+                color='#ffffff', zorder=8)
+
+    # X axis: weekly day-number ticks + month labels above.
+    week_ticks, week_labels = [], []
+    wk = dmin - _dt.timedelta(days=dmin.weekday())
+    while wk <= dmax + _dt.timedelta(days=pad):
+        t = mdates.date2num(wk)
+        if x0 <= t <= x1:
+            week_ticks.append(t)
+            week_labels.append(str(wk.day))
+        wk += _dt.timedelta(days=7)
+    ax.set_xticks(week_ticks)
+    ax.set_xticklabels(week_labels, fontsize=8, color='#555')
+    ax.tick_params(axis='x', length=0, pad=4)
+
+    # Month labels centered over their visible span, above the week numbers.
+    month_top = top_y + 0.92
+    mcur = _dt.date(dmin.year, dmin.month, 1)
+    end_pad = dmax + _dt.timedelta(days=pad)
+    while mcur <= end_pad:
+        if mcur.month == 12:
+            nxt = _dt.date(mcur.year + 1, 1, 1)
+        else:
+            nxt = _dt.date(mcur.year, mcur.month + 1, 1)
+        seg0 = max(mdates.date2num(mcur), x0)
+        seg1 = min(mdates.date2num(nxt), x1)
+        if seg1 > seg0:
+            ax.text((seg0 + seg1) / 2, month_top, mcur.strftime('%B'),
+                    ha='center', va='center', fontsize=10.5, fontweight='bold',
+                    color='#1a1a1a')
+        mcur = nxt
+
+    ax.set_xlim(x0, x1)
+    ax.set_ylim(0, top_y + 1.15)
+    ax.set_yticks([])
+    for sp in ('top', 'right', 'left'):
+        ax.spines[sp].set_visible(False)
+    ax.spines['bottom'].set_color('#d0d0d0')
+
+    plt.tight_layout()
+    buf = io.BytesIO()
+    fig.savefig(buf, format='png', dpi=150, bbox_inches='tight', transparent=True)
+    plt.close(fig)
+    buf.seek(0)
+    return base64.b64encode(buf.read()).decode('utf-8')
+
+
 DETECTION_STATUS_ORDER = [
     'blocked', 'partial_block', 'not_detected', 'detected',
     'partial_detect', 'not_applicable', 'not_integrated',

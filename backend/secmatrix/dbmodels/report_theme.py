@@ -170,6 +170,24 @@ class ReportTheme(Base):
     # 0 = auto (measured from a top logo); >0 pins it exactly, for banner covers.
     cover_content_top_override_mm = models.FloatField(default=0.0)
 
+    # --- Severity classification table ----------------------------------
+    # Free text rendered just above the severity table (optional intro).
+    severity_table_intro = models.TextField(blank=True, default='')
+    # Draw cell borders (True) or a borderless, separator-only layout (False).
+    severity_table_bordered = models.BooleanField(default=True)
+    # Show the "Severity | Description" column header row.
+    severity_table_show_header = models.BooleanField(default=True)
+    # How the severity colour is applied: fill the cell background, or colour
+    # the label text only (leaving the cell background plain).
+    severity_table_color_mode = models.CharField(max_length=20, default='background')  # background|text
+    # Orientation of the severity label: normal horizontal, or rotated vertical.
+    severity_table_orientation = models.CharField(max_length=20, default='horizontal')  # horizontal|vertical
+    # Show the numeric CVSS range (e.g. "9.0 - 10") beside/under each label.
+    severity_table_show_range = models.BooleanField(default=False)
+    # Per-severity numeric range overrides, keyed by css class
+    # (critical/high/medium/low/informational). Empty = built-in CVSS defaults.
+    severity_table_ranges = models.JSONField(default=dict, blank=True)
+
     # Images embedded in the theme itself, as data URIs, so they travel with the
     # theme on JSON export/import. Each item is a dict:
     #   {name, data ("data:image/...;base64,.."), mode ("anchored"|"background"),
