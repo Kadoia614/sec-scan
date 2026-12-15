@@ -98,6 +98,7 @@ export const EMPTY_THEME = {
   severity_table_ranges: {},
   methodology_by_framework: {},
   images: [],
+  extra: {},
 };
 
 const IMAGE_ANCHORS = [
