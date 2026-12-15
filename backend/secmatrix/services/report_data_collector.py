@@ -57,19 +57,39 @@ def _build_theme_context(theme, strings, company_name, consultant_company,
     leaves them blank, and the ``{company}`` / ``{consultant}`` placeholders are
     interpolated here so the template stays declarative.
     """
+    # Placeholders available in the header/footer text fields.
+    import re as _re
+    import html as _html
+    _year_match = _re.findall(r'\d{4}', report_date or '')
+    _placeholders = {
+        'company': company_name,
+        'consultant': consultant_company,
+        'year': _year_match[-1] if _year_match else str(datetime.now().year),
+        'date': report_date or '',
+    }
+
     def _interp(tmpl, default):
+        """Render a header/footer field to safe HTML (for a WeasyPrint running
+        element): interpolate {placeholders}, then support simple Markdown
+        (**bold** / *italic* / _italic_). Bold is tinted with the theme's
+        highlight colour. Everything else is HTML-escaped first, so names or
+        template text can never inject markup."""
         text = (tmpl or '').strip()
         if not text:
             text = default
         else:
             try:
-                text = text.format(company=company_name, consultant=consultant_company)
+                text = text.format(**_placeholders)
             except (KeyError, IndexError, ValueError):
                 # A malformed placeholder must never break report generation.
                 pass
-        # These strings land inside a CSS `content: "..."` declaration; a stray
-        # double quote or backslash would break the rule, so neutralise them.
-        return text.replace('\\', '').replace('"', '“')
+        text = _html.escape(text, quote=False)
+        # **bold** -> <strong> (highlight colour applied via CSS)
+        text = _re.sub(r'\*\*(.+?)\*\*', r'<strong>\1</strong>', text)
+        # *italic* or _italic_ -> <em>
+        text = _re.sub(r'(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)', r'<em>\1</em>', text)
+        text = _re.sub(r'_(.+?)_', r'<em>\1</em>', text)
+        return text
 
     # Built-in CVSS v3.x numeric ranges, keyed by severity css class. Overridden
     # per-theme via ``severity_table_ranges``.
