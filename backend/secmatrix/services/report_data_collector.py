@@ -102,6 +102,8 @@ def _build_theme_context(theme, strings, company_name, consultant_company):
         'cover_title_override': theme.cover_title_override,
         'cover_show_watermark': theme.cover_show_watermark,
         'cover_logo_position': theme.cover_logo_position,
+        'cover_hide_default_art': theme.cover_hide_default_art,
+        'cover_images': theme.rendered_cover_images(),
     }
 
 

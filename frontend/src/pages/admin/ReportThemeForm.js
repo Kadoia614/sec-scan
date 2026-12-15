@@ -10,6 +10,8 @@ import {
   PanelTop,
   PanelBottom,
   Image as ImageIcon,
+  ImagePlus,
+  Trash2,
   Download,
   Upload,
   FileDown,
@@ -76,6 +78,36 @@ export const EMPTY_THEME = {
   cover_title_override: "",
   cover_show_watermark: true,
   cover_logo_position: "bottom_right",
+  cover_hide_default_art: false,
+  images: [],
+};
+
+const IMAGE_ANCHORS = [
+  ["top_left", "Sup. esquerda"],
+  ["top_center", "Sup. centro"],
+  ["top_right", "Sup. direita"],
+  ["middle_left", "Meio esquerda"],
+  ["middle_center", "Centro"],
+  ["middle_right", "Meio direita"],
+  ["bottom_left", "Inf. esquerda"],
+  ["bottom_center", "Inf. centro"],
+  ["bottom_right", "Inf. direita"],
+];
+
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+
+const NEW_IMAGE = {
+  name: "",
+  data: "",
+  mode: "anchored",
+  anchor: "bottom_right",
+  offset_x_mm: 15,
+  offset_y_mm: 15,
+  width_mm: 40,
+  height_mm: 0,
+  opacity: 100,
+  z_index: 2,
+  enabled: true,
 };
 
 // Fields that make up a portable theme (everything but server-managed keys).
@@ -151,6 +183,7 @@ export default function ReportThemeForm() {
   const [pdfLoading, setPdfLoading] = useState(false);
   const debounceRef = useRef(null);
   const fileInputRef = useRef(null);
+  const imageInputRef = useRef(null);
 
   useEffect(() => {
     if (!isEditing) return;
@@ -167,6 +200,39 @@ export default function ReportThemeForm() {
   };
   const updateRisk = (key, value) =>
     setForm((f) => ({ ...f, risk_colors: { ...f.risk_colors, [key]: value } }));
+
+  /* ---------- cover images ---------- */
+  const addImage = (file) => {
+    if (!file) return;
+    if (file.size > MAX_IMAGE_BYTES) {
+      setErr("A imagem deve ter no máximo 4 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setForm((f) => ({
+        ...f,
+        images: [
+          ...(f.images || []),
+          { ...NEW_IMAGE, name: file.name, data: reader.result },
+        ],
+      }));
+      setMsg("");
+    };
+    reader.readAsDataURL(file);
+  };
+  const updateImage = (idx, key, value) =>
+    setForm((f) => ({
+      ...f,
+      images: (f.images || []).map((im, i) =>
+        i === idx ? { ...im, [key]: value } : im
+      ),
+    }));
+  const removeImage = (idx) =>
+    setForm((f) => ({
+      ...f,
+      images: (f.images || []).filter((_, i) => i !== idx),
+    }));
 
   /* ---------- live HTML preview (debounced) ---------- */
   useEffect(() => {
@@ -539,6 +605,167 @@ export default function ReportThemeForm() {
               checked={form.cover_show_watermark}
               onChange={(v) => update("cover_show_watermark", v)}
             />
+          </Section>
+
+          <Section icon={ImagePlus} title="Imagens da capa">
+            <ToggleRow
+              label="Ocultar arte padrão da capa"
+              checked={form.cover_hide_default_art}
+              onChange={(v) => update("cover_hide_default_art", v)}
+            />
+            <p className="text-xs text-muted-foreground pb-1">
+              Imagens ficam embutidas no tema (viajam no export/import JSON).
+              Use “fundo” para preencher a capa inteira, ou “ancorado” para
+              posicionar (logo, marca d'água) por canto, deslocamento e tamanho.
+            </p>
+
+            {(form.images || []).map((im, idx) => (
+              <div
+                key={idx}
+                className="rounded-md border border-border p-2 mb-2 space-y-2"
+              >
+                <div className="flex items-start gap-2">
+                  <img
+                    src={im.data}
+                    alt=""
+                    className="w-14 h-14 object-contain rounded border border-border bg-muted/40 shrink-0"
+                  />
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <Input
+                      value={im.name || ""}
+                      onChange={(e) => updateImage(idx, "name", e.target.value)}
+                      placeholder="Nome da imagem"
+                      className="h-8"
+                    />
+                    <div className="flex items-center gap-2">
+                      <select
+                        value={im.mode}
+                        onChange={(e) => updateImage(idx, "mode", e.target.value)}
+                        className="h-8 rounded-md border border-border bg-transparent px-2 text-xs flex-1"
+                      >
+                        <option value="anchored">Ancorado</option>
+                        <option value="background">Fundo (capa inteira)</option>
+                      </select>
+                      <label className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <input
+                          type="checkbox"
+                          checked={im.enabled !== false}
+                          onChange={(e) =>
+                            updateImage(idx, "enabled", e.target.checked)
+                          }
+                          className="h-3.5 w-3.5"
+                        />
+                        Ativa
+                      </label>
+                      <button
+                        onClick={() => removeImage(idx)}
+                        className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-900/20 text-muted-foreground hover:text-red-600"
+                        title="Remover"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {im.mode !== "background" && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-xs text-muted-foreground col-span-2">
+                      Âncora
+                      <select
+                        value={im.anchor}
+                        onChange={(e) => updateImage(idx, "anchor", e.target.value)}
+                        className="mt-0.5 w-full h-8 rounded-md border border-border bg-transparent px-2 text-xs"
+                      >
+                        {IMAGE_ANCHORS.map(([v, l]) => (
+                          <option key={v} value={v}>
+                            {l}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="text-xs text-muted-foreground">
+                      Desloc. X (mm)
+                      <Input
+                        type="number"
+                        value={im.offset_x_mm}
+                        onChange={(e) =>
+                          updateImage(idx, "offset_x_mm", parseFloat(e.target.value) || 0)
+                        }
+                        className="h-8 mt-0.5"
+                      />
+                    </label>
+                    <label className="text-xs text-muted-foreground">
+                      Desloc. Y (mm)
+                      <Input
+                        type="number"
+                        value={im.offset_y_mm}
+                        onChange={(e) =>
+                          updateImage(idx, "offset_y_mm", parseFloat(e.target.value) || 0)
+                        }
+                        className="h-8 mt-0.5"
+                      />
+                    </label>
+                    <label className="text-xs text-muted-foreground">
+                      Largura (mm, 0=auto)
+                      <Input
+                        type="number"
+                        value={im.width_mm}
+                        onChange={(e) =>
+                          updateImage(idx, "width_mm", parseFloat(e.target.value) || 0)
+                        }
+                        className="h-8 mt-0.5"
+                      />
+                    </label>
+                    <label className="text-xs text-muted-foreground">
+                      Altura (mm, 0=auto)
+                      <Input
+                        type="number"
+                        value={im.height_mm}
+                        onChange={(e) =>
+                          updateImage(idx, "height_mm", parseFloat(e.target.value) || 0)
+                        }
+                        className="h-8 mt-0.5"
+                      />
+                    </label>
+                  </div>
+                )}
+
+                <label className="block text-xs text-muted-foreground">
+                  Opacidade: {im.opacity}%
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={im.opacity}
+                    onChange={(e) =>
+                      updateImage(idx, "opacity", parseInt(e.target.value, 10))
+                    }
+                    className="w-full mt-0.5"
+                  />
+                </label>
+              </div>
+            ))}
+
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) addImage(file);
+                e.target.value = "";
+              }}
+              className="hidden"
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => imageInputRef.current?.click()}
+              className="gap-2 w-full"
+            >
+              <ImagePlus className="w-4 h-4" /> Adicionar imagem
+            </Button>
           </Section>
         </div>
 

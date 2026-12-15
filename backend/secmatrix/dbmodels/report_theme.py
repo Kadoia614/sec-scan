@@ -37,6 +37,13 @@ class ReportTheme(Base):
         ('top_right', 'Superior direita'),
     ]
 
+    # Anchors for theme images placed on the cover.
+    IMAGE_ANCHORS = {
+        'top_left', 'top_center', 'top_right',
+        'middle_left', 'middle_center', 'middle_right',
+        'bottom_left', 'bottom_center', 'bottom_right',
+    }
+
     name = models.CharField(max_length=120, default='Tema', help_text='Nome do tema na biblioteca.')
     is_default = models.BooleanField(
         default=False,
@@ -103,6 +110,18 @@ class ReportTheme(Base):
     cover_logo_position = models.CharField(
         max_length=20, choices=LOGO_POSITION_CHOICES, default='bottom_right',
     )
+    cover_hide_default_art = models.BooleanField(
+        default=False,
+        help_text='Oculta a arte padrão da capa (escudo, marca d\'água e logo) '
+                  'para que apenas as imagens do tema apareçam.',
+    )
+
+    # Images embedded in the theme itself, as data URIs, so they travel with the
+    # theme on JSON export/import. Each item is a dict:
+    #   {name, data ("data:image/...;base64,.."), mode ("anchored"|"background"),
+    #    anchor, offset_x_mm, offset_y_mm, width_mm, height_mm, opacity, z_index,
+    #    enabled}
+    images = models.JSONField(default=list, blank=True)
 
     # Escape hatch for future theme knobs without a migration.
     extra = models.JSONField(default=dict, blank=True)
@@ -129,6 +148,89 @@ class ReportTheme(Base):
         if isinstance(self.risk_colors, dict):
             merged.update({k: v for k, v in self.risk_colors.items() if v})
         return merged
+
+    def rendered_cover_images(self):
+        """Return the enabled cover images with a computed CSS `style` string.
+
+        The raw `images` list stores placement as data (anchor, offsets in mm,
+        size, opacity); here that becomes an inline style the template can drop
+        straight onto an <img>. Background images are emitted first (lowest
+        z-index) so anchored images sit on top of them.
+        """
+        out = []
+        for img in (self.images or []):
+            if not isinstance(img, dict):
+                continue
+            data = img.get('data') or ''
+            if not data.startswith('data:image/') or img.get('enabled') is False:
+                continue
+
+            mode = img.get('mode', 'anchored')
+            opacity = img.get('opacity', 100)
+            try:
+                opacity = max(0, min(100, float(opacity)))
+            except (TypeError, ValueError):
+                opacity = 100
+            z = img.get('z_index', 1)
+            try:
+                z = int(z)
+            except (TypeError, ValueError):
+                z = 1
+
+            def _mm(key):
+                try:
+                    return float(img.get(key, 0) or 0)
+                except (TypeError, ValueError):
+                    return 0.0
+
+            parts = ['position:absolute', f'opacity:{opacity / 100:.2f}',
+                     f'z-index:{z}']
+
+            if mode == 'background':
+                parts += ['top:0', 'left:0', 'width:210mm', 'height:297mm',
+                          'object-fit:cover']
+            else:
+                anchor = img.get('anchor', 'bottom_right')
+                if anchor not in self.IMAGE_ANCHORS:
+                    anchor = 'bottom_right'
+                ox, oy = _mm('offset_x_mm'), _mm('offset_y_mm')
+                w, h = _mm('width_mm'), _mm('height_mm')
+
+                vert, horiz = anchor.split('_')
+                transforms = []
+
+                if vert == 'top':
+                    parts.append(f'top:{oy}mm')
+                elif vert == 'bottom':
+                    parts.append(f'bottom:{oy}mm')
+                else:  # middle
+                    parts.append('top:50%')
+                    transforms.append('translateY(-50%)')
+
+                if horiz == 'left':
+                    parts.append(f'left:{ox}mm')
+                elif horiz == 'right':
+                    parts.append(f'right:{ox}mm')
+                else:  # center
+                    parts.append('left:50%')
+                    transforms.append('translateX(-50%)')
+
+                if transforms:
+                    parts.append(f'transform:{" ".join(transforms)}')
+                if w > 0:
+                    parts.append(f'width:{w}mm')
+                if h > 0:
+                    parts.append(f'height:{h}mm')
+
+            out.append({
+                'data': data,
+                'style': ';'.join(parts) + ';',
+                'is_background': mode == 'background',
+            })
+
+        # Backgrounds first so anchored images render above them.
+        out.sort(key=lambda i: (not i['is_background'],))
+        return out
 
     @classmethod
     def get_default(cls):

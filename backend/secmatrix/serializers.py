@@ -146,10 +146,14 @@ class ReportThemeSerializer(serializers.ModelSerializer):
             'header_enabled', 'header_text', 'header_color', 'header_show_rule',
             'footer_enabled', 'footer_left_text', 'footer_show_page_numbers',
             'cover_layout', 'cover_title_override', 'cover_show_watermark',
-            'cover_logo_position',
+            'cover_logo_position', 'cover_hide_default_art', 'images',
             'extra', 'created', 'updated',
         ]
         read_only_fields = ['id', 'created', 'updated']
+
+    # One embedded image may be large (a cover background); cap each and the set.
+    _MAX_IMAGE_BYTES = 4 * 1024 * 1024
+    _MAX_IMAGES = 12
 
     # Fields that hold a single CSS color and must look like one.
     _COLOR_FIELDS = (
@@ -186,6 +190,35 @@ class ReportThemeSerializer(serializers.ModelSerializer):
     def validate_font_size_base(self, value):
         if not (6 <= value <= 16):
             raise serializers.ValidationError('O tamanho base deve estar entre 6 e 16 pt.')
+        return value
+
+    def validate_images(self, value):
+        if value in (None, ''):
+            return []
+        if not isinstance(value, list):
+            raise serializers.ValidationError('Deve ser uma lista de imagens.')
+        if len(value) > self._MAX_IMAGES:
+            raise serializers.ValidationError(
+                f'No máximo {self._MAX_IMAGES} imagens por tema.'
+            )
+        for i, img in enumerate(value):
+            if not isinstance(img, dict):
+                raise serializers.ValidationError(f'Imagem #{i + 1} inválida.')
+            data = img.get('data') or ''
+            if not isinstance(data, str) or not data.startswith('data:image/'):
+                raise serializers.ValidationError(
+                    f'Imagem #{i + 1}: use um data URI de imagem (data:image/...).'
+                )
+            # Rough byte size of the base64 payload.
+            b64 = data.split(',', 1)[-1]
+            if len(b64) * 3 / 4 > self._MAX_IMAGE_BYTES:
+                raise serializers.ValidationError(
+                    f'Imagem #{i + 1} excede {self._MAX_IMAGE_BYTES // (1024 * 1024)} MB.'
+                )
+            if img.get('mode') not in (None, '', 'anchored', 'background'):
+                raise serializers.ValidationError(
+                    f'Imagem #{i + 1}: modo inválido.'
+                )
         return value
 
 
