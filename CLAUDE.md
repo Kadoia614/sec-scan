@@ -1,0 +1,40 @@
+# Matrix / secmatrix — Project Guide
+
+Pentest management platform. Django + DRF backend (`backend/`, project package
+`stratasec`, single app `secmatrix`, models under `secmatrix/dbmodels/`), React
+(CRA) frontend (`frontend/`), WeasyPrint for PDF reports, python-pptx for PPTX,
+Postgres in prod (sqlite in dev), Docker Compose. Data lives in `secmatrix_data/`
+(mounted at `/app/data`): `media/` uploads, `.env` app secrets, `postgres_db/`.
+
+## MANDATORY PROJECT RULES
+
+These are hard rules. They apply to every change, no exceptions. If a change
+cannot follow one of them, stop and raise it with the user rather than working
+around it.
+
+### 1. Everything must be covered by the Backup / Restore engine
+
+The system has a full backup/restore engine (Admin → Backup). **Any new
+persistent data — a new model, a new field, a new uploaded-file location, a new
+DB-stored setting, a new framework/reference link — MUST be wired into the
+backup/restore engine in the same change that introduces it.** A feature is not
+"done" until its data is included in export, re-created on import, and its
+cross-references are remapped on import (see the engine's conflict/remap rules).
+
+When you add or change persistent data, update, in the same PR:
+- the export (so the data lands in the backup bundle),
+- the import (so it is restored, with same-item detection → update on conflict),
+- the natural-key / id-remap handling if it references frameworks or other
+  rows whose DB ids differ between source and destination installs.
+
+Reference-data links (MITRE `mitre_id`, OWASP `(framework slug, owasp_id)` /
+`(owasp_item, test_id)`, Framework/PentestType `slug`) are matched by their
+stable natural key across installs, never by raw DB id.
+
+### 2. Never use native browser modals — always our custom ones
+
+**Do not use `window.confirm`, `window.alert`, `window.prompt`, or any native
+browser dialog, ever.** Every confirmation, warning, or prompt must use our own
+in-app modal components (the `fixed inset-0 … bg-black/40` overlay pattern used
+across the app, e.g. the delete/close-confirm modals). This keeps dialogs on-
+brand, themeable, and consistent. New confirmations follow the same pattern.
