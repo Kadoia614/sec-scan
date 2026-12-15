@@ -4,7 +4,7 @@ a real pentest. Used by the theme editor's live preview (HTML and sample PDF).
 from secmatrix.services import report_i18n
 from secmatrix.services.report_data_collector import _build_theme_context
 from secmatrix.services.report_generator import (
-    RISK_DISPLAY, STATUS_COLORS, _generate_severity_chart,
+    RISK_DISPLAY, STATUS_COLORS, _generate_severity_chart, _md_to_html,
 )
 
 
@@ -102,6 +102,29 @@ def build_preview_context(theme):
     except Exception:
         severity_chart_b64 = ''
 
+    # Methodology: show the theme's per-type content live so authors can see it
+    # rendered. Prefer gray box, then black, then white; fall back to a sample.
+    _meth_order = [
+        ('gray_box', 'Gray Box', theme.methodology_gray_box),
+        ('black_box', 'Black Box', theme.methodology_black_box),
+        ('white_box', 'White Box', theme.methodology_white_box),
+    ]
+    meth_key = meth_label = ''
+    methodology_preview = '<p>Metodologia de exemplo baseada em OWASP e PTES.</p>'
+    for key, label, value in _meth_order:
+        if value and value.strip():
+            meth_key, meth_label = key, label
+            methodology_preview = _md_to_html(value)
+            break
+    methodology_applied_intro = ''
+    if meth_key:
+        try:
+            methodology_applied_intro = strings['methodology_applied_intro'].format(
+                applied=meth_label,
+            )
+        except (KeyError, IndexError, ValueError):
+            methodology_applied_intro = strings.get('methodology_applied_intro', '')
+
     return {
         't': strings,
         'theme': theme_ctx,
@@ -130,7 +153,10 @@ def build_preview_context(theme):
         'activities': [],
         'overview': '<p>Este é um relatório de exemplo gerado para pré-visualizar o tema.</p>',
         'scope': '<p>Aplicação web de exemplo e seus serviços de apoio.</p>',
-        'methodology': '<p>Metodologia de exemplo baseada em OWASP e PTES.</p>',
+        'methodology': methodology_preview,
+        'applied_methodology_key': meth_key,
+        'applied_methodology_label': meth_label,
+        'methodology_applied_intro': methodology_applied_intro,
         'observations': '',
         'final_considerations': '<p>Considerações finais de exemplo.</p>',
         'overview_raw': '', 'scope_raw': '', 'methodology_raw': '',

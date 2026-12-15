@@ -527,6 +527,19 @@ def collect_report_data(report, white_label=True, theme=None):
     }
     applied_methodology_key = pentest.methodology_type or ''
     applied_methodology_label = _methodology_labels.get(applied_methodology_key, '')
+
+    # Methodology section body: the pentest's own text wins; otherwise fall back
+    # to the theme's default content for the selected methodology (Markdown/HTML);
+    # otherwise the template uses the built-in default_methodology string.
+    methodology_body = _md_to_html(report.methodology)
+    if not methodology_body and applied_methodology_key:
+        _theme_methodology = {
+            'black_box': theme.methodology_black_box,
+            'gray_box': theme.methodology_gray_box,
+            'white_box': theme.methodology_white_box,
+        }.get(applied_methodology_key, '')
+        methodology_body = _md_to_html(_theme_methodology)
+
     methodology_applied_intro = ''
     if applied_methodology_key:
         try:
@@ -564,7 +577,7 @@ def collect_report_data(report, white_label=True, theme=None):
         'scope_rows': scope_rows,
         'schedule_gantt_b64': schedule_gantt_b64,
         'has_schedule': bool(schedule_items),
-        'methodology': _md_to_html(report.methodology),
+        'methodology': methodology_body,
         'applied_methodology_key': applied_methodology_key,
         'applied_methodology_label': applied_methodology_label,
         'methodology_applied_intro': methodology_applied_intro,

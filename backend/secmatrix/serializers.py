@@ -155,6 +155,7 @@ class ReportThemeSerializer(serializers.ModelSerializer):
             'severity_table_show_header', 'severity_table_color_mode',
             'severity_table_orientation', 'severity_table_show_range',
             'severity_table_ranges',
+            'methodology_black_box', 'methodology_gray_box', 'methodology_white_box',
             'images',
             'extra', 'created', 'updated',
         ]

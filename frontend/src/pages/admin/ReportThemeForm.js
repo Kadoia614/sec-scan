@@ -17,6 +17,7 @@ import {
   FileDown,
   RefreshCw,
   Table2,
+  ChevronDown,
 } from "lucide-react";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { Button } from "components/ui/button";
@@ -95,6 +96,9 @@ export const EMPTY_THEME = {
   severity_table_orientation: "horizontal",
   severity_table_show_range: false,
   severity_table_ranges: {},
+  methodology_black_box: "",
+  methodology_gray_box: "",
+  methodology_white_box: "",
   images: [],
 };
 
@@ -138,7 +142,60 @@ const THEME_TABS = [
   { id: "methodology", label: "Metodologia" },
 ];
 
+// Methodology default-text fields, one per testing methodology.
+const METHODOLOGY_FIELDS = [
+  { key: "methodology_black_box", label: "Black Box" },
+  { key: "methodology_gray_box", label: "Gray Box" },
+  { key: "methodology_white_box", label: "White Box" },
+];
+
 /* ---------- small field components ---------- */
+
+// A collapsible textarea row (Markdown/HTML) matching the report-content
+// accordion style, used for the per-methodology default text.
+function MethodologyField({ label, value, onChange, defaultOpen }) {
+  const [open, setOpen] = useState(!!defaultOpen);
+  const filled = !!(value && value.trim());
+  return (
+    <div className="rounded-md border border-border">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-center justify-between px-3 py-2 text-sm font-medium"
+      >
+        <span className="flex items-center gap-2">
+          {label}
+          {filled && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />}
+        </span>
+        <ChevronDown
+          className={`w-4 h-4 transition-transform ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+      {open && (
+        <div className="px-3 pb-3 space-y-1">
+          <textarea
+            value={value || ""}
+            onChange={(e) => onChange(e.target.value)}
+            rows={14}
+            spellCheck={false}
+            placeholder={
+              "Texto padrão da metodologia (Markdown e/ou HTML)...\n\n" +
+              "## 2.1 Abordagem\nTexto...\n\n" +
+              "<table style=\"width:100%\">...</table>\n\n" +
+              "<img src=\"https://.../kill-chain.png\" style=\"width:100%\">"
+            }
+            className="w-full rounded-md border border-border bg-transparent px-2 py-1.5 text-sm font-mono"
+          />
+          <p className="text-xs text-muted-foreground">
+            Suporta Markdown e HTML. Use HTML para subitens, imagens
+            (&lt;img src="https://..." /&gt; ou data URI) e tabelas com layout
+            personalizado. Veja o resultado na pré-visualização ao lado.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function ColorRow({ label, value, onChange }) {
   const safe = HEX.test(value) ? value.slice(0, 7) : "#000000";
@@ -1056,10 +1113,25 @@ export default function ReportThemeForm() {
           )}
 
           {activeThemeTab === "methodology" && (
-            <Section icon={FileText} title="Metodologia">
-              <p className="text-sm text-muted-foreground">
-                Em breve.
+            <Section icon={FileText} title="Metodologia por tipo de teste">
+              <p className="text-xs text-muted-foreground">
+                Defina o texto padrão da seção "Metodologia" do relatório para
+                cada metodologia de teste. Ele é usado quando o teste seleciona
+                a metodologia correspondente e não possui um texto de
+                metodologia próprio (aba Conteúdo do teste). A pré-visualização
+                ao lado mostra o conteúdo da primeira metodologia preenchida.
               </p>
+              <div className="space-y-2">
+                {METHODOLOGY_FIELDS.map((m, i) => (
+                  <MethodologyField
+                    key={m.key}
+                    label={m.label}
+                    value={form[m.key]}
+                    onChange={(v) => update(m.key, v)}
+                    defaultOpen={i === 0}
+                  />
+                ))}
+              </div>
             </Section>
           )}
         </div>
