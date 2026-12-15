@@ -174,7 +174,7 @@ def collect_report_data(report, white_label=True, theme=None):
     # Resolve branding once, up front: the custom name and the custom logo
     # travel together, so a logo that cannot be read falls the whole report
     # back to the default branding instead of mixing the two.
-    default_consultant_name = getattr(settings, 'CONSULTANT_COMPANY_NAME', 'StrataSec')
+    default_consultant_name = getattr(settings, 'CONSULTANT_COMPANY_NAME', 'Matrix')
     white_label_logo_b64 = ''
     if white_label and company.white_label_enabled and company.report_logo:
         white_label_logo_b64 = _load_company_logo_b64(company)

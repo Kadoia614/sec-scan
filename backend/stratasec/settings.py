@@ -108,6 +108,13 @@ for key, val in (_env or {}).items():
     _RAW_KEYS = {"SECRET_KEY", "MAILGUN_TOKEN"}
     globals()[key] = val if key in _RAW_KEYS else _smart_cast(val)
 
+# Default consultancy name printed on generated reports (cover, footer,
+# stakeholders). Sourced from COMPANY_NAME (OS env wins over .env); overridden
+# per company by the white-label company name.
+CONSULTANT_COMPANY_NAME = (
+    os.environ.get('COMPANY_NAME') or _env.get('COMPANY_NAME') or 'Matrix'
+)
+
 # Email backend — resolved after .env so MAILGUN_TOKEN is available
 if MAILGUN_TOKEN:
     EMAIL_BACKEND = 'secmatrix.mailgun_backend.MailgunBackend'
