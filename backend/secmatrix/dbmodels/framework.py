@@ -6,6 +6,7 @@ from secmatrix.dbmodels.base import Base
 class Framework(Base):
     TYPE_CHOICES = [
         ('mitre_attack', 'MITRE ATT&CK'),
+        ('mitre_ics', 'MITRE ATT&CK for ICS'),
         ('owasp_web', 'OWASP Web'),
         ('owasp_api', 'OWASP API'),
         ('owasp_mobile', 'OWASP Mobile'),

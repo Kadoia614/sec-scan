@@ -4,7 +4,16 @@ from secmatrix.dbmodels.base import Base
 
 
 class MitreTactic(Base):
+    DOMAIN_CHOICES = [
+        ('enterprise', 'Enterprise'),
+        ('ics', 'ICS'),
+        ('mobile', 'Mobile'),
+    ]
+
     mitre_id = models.CharField(max_length=20, unique=True, db_index=True)
+    domain = models.CharField(
+        max_length=20, choices=DOMAIN_CHOICES, default='enterprise', db_index=True,
+    )
     stix_id = models.CharField(max_length=100, blank=True, default='')
     name = models.CharField(max_length=200)
     name_pt = models.CharField(max_length=200, blank=True, default='')

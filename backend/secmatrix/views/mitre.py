@@ -17,12 +17,29 @@ from secmatrix.mitre_serializers import (
     MitreSoftwareListSerializer, MitreSoftwareDetailSerializer,
 )
 
+_VALID_DOMAINS = {'enterprise', 'ics', 'mobile'}
+
+
+def _domain_filter(request):
+    """Resolve a MITRE domain filter from the ?domain= query param.
+
+    Returns a Q filter. Default (no param) is Enterprise so screens written
+    before other domains existed keep showing only Enterprise. Pass
+    ?domain=ics for ICS, or ?domain=all for every domain.
+    """
+    domain = (request.query_params.get('domain') or 'enterprise').lower()
+    if domain == 'all':
+        return Q()
+    if domain not in _VALID_DOMAINS:
+        domain = 'enterprise'
+    return Q(domain=domain)
+
 
 class MitreTacticListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        tactics = MitreTactic.objects.filter(enabled=True)
+        tactics = MitreTactic.objects.filter(_domain_filter(request), enabled=True)
         serializer = MitreTacticListSerializer(tactics, many=True)
         return Response(serializer.data)
 
@@ -47,6 +64,7 @@ class MitreTechniqueListView(APIView):
 
     def get(self, request):
         qs = MitreTechnique.objects.filter(
+            _domain_filter(request),
             enabled=True, deprecated=False, revoked=False,
         ).prefetch_related('tactics')
 
@@ -183,12 +201,13 @@ class MitreSearchView(APIView):
             )
 
         base_filter = Q(enabled=True)
+        dom = _domain_filter(request)
         text_q = Q(name__icontains=q) | Q(name_pt__icontains=q) | Q(mitre_id__icontains=q)
 
         techniques = MitreTechnique.objects.filter(
-            base_filter & text_q & Q(deprecated=False, revoked=False),
+            base_filter & dom & text_q & Q(deprecated=False, revoked=False),
         )[:20]
-        tactics = MitreTactic.objects.filter(base_filter & text_q)[:10]
+        tactics = MitreTactic.objects.filter(base_filter & dom & text_q)[:10]
         mitigations = MitreMitigation.objects.filter(base_filter & text_q)[:10]
 
         group_q = Q(name__icontains=q) | Q(mitre_id__icontains=q) | Q(aliases__contains=[q])
@@ -210,7 +229,7 @@ class MitreStatsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        base = Q(enabled=True)
+        base = Q(enabled=True) & _domain_filter(request)
         return Response({
             'tactics': MitreTactic.objects.filter(base).count(),
             'techniques': MitreTechnique.objects.filter(base & Q(is_subtechnique=False, deprecated=False, revoked=False)).count(),

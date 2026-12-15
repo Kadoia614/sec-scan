@@ -21,12 +21,61 @@ from secmatrix.models import (
 
 logger = logging.getLogger(__name__)
 
-MITRE_ATTACK_URL = (
-    'https://raw.githubusercontent.com/mitre/cti/master/'
-    'enterprise-attack/enterprise-attack.json'
+# The maintained STIX 2.1 source (per-domain). master always holds the latest
+# released version (Enterprise is v20+ here; the old mitre/cti repo is frozen).
+_STIX_BASE = (
+    'https://raw.githubusercontent.com/mitre-attack/attack-stix-data/master/'
 )
 
-# Portuguese translations for the 14 Enterprise ATT&CK tactics
+# Per-domain: STIX bundle URL and the kill_chain_name used on its techniques.
+DOMAIN_SOURCES = {
+    'enterprise': {
+        'url': _STIX_BASE + 'enterprise-attack/enterprise-attack.json',
+        'kill_chain': 'mitre-attack',
+    },
+    'ics': {
+        'url': _STIX_BASE + 'ics-attack/ics-attack.json',
+        'kill_chain': 'mitre-ics-attack',
+    },
+    'mobile': {
+        'url': _STIX_BASE + 'mobile-attack/mobile-attack.json',
+        'kill_chain': 'mitre-mobile-attack',
+    },
+}
+
+# Portuguese translations for the 12 ATT&CK for ICS tactics (keyed by name).
+ICS_TACTIC_TRANSLATIONS = {
+    'Initial Access': 'Acesso Inicial',
+    'Execution': 'Execucao',
+    'Persistence': 'Persistencia',
+    'Privilege Escalation': 'Escalacao de Privilegios',
+    'Evasion': 'Evasao',
+    'Discovery': 'Descoberta',
+    'Lateral Movement': 'Movimentacao Lateral',
+    'Collection': 'Coleta',
+    'Command and Control': 'Comando e Controle',
+    'Inhibit Response Function': 'Inibir Funcao de Resposta',
+    'Impair Process Control': 'Comprometer Controle de Processo',
+    'Impact': 'Impacto',
+}
+
+# ICS kill-chain tactic ordering (by x_mitre_shortname).
+ICS_TACTIC_ORDER = {
+    'initial-access': 1,
+    'execution': 2,
+    'persistence': 3,
+    'privilege-escalation': 4,
+    'evasion': 5,
+    'discovery': 6,
+    'lateral-movement': 7,
+    'collection': 8,
+    'command-and-control': 9,
+    'inhibit-response-function': 10,
+    'impair-process-control': 11,
+    'impact': 12,
+}
+
+# Portuguese translations for the Enterprise ATT&CK tactics
 TACTIC_TRANSLATIONS = {
     'Reconnaissance': 'Reconhecimento',
     'Resource Development': 'Desenvolvimento de Recursos',
@@ -93,19 +142,38 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument(
+            '--domain',
+            type=str,
+            default='enterprise',
+            choices=sorted(DOMAIN_SOURCES.keys()),
+            help='Dominio ATT&CK a ingerir: enterprise (padrao), ics ou mobile',
+        )
+        parser.add_argument(
             '--file',
             type=str,
-            help='Caminho para o arquivo enterprise-attack.json local (opcional)',
+            help='Caminho para o arquivo STIX local (opcional)',
+        )
+        parser.add_argument(
+            '--url',
+            type=str,
+            help='URL do bundle STIX (sobrepoe o padrao do dominio)',
         )
         parser.add_argument(
             '--clear',
             action='store_true',
-            help='Limpar todos os dados MITRE existentes antes da ingestao',
+            help='Limpar taticas e tecnicas do dominio informado antes da ingestao',
         )
 
     def handle(self, *args, **options):
         file_path = options.get('file')
         clear = options.get('clear', False)
+        self.domain = options.get('domain', 'enterprise')
+        self.kill_chain = DOMAIN_SOURCES[self.domain]['kill_chain']
+        self.source_url = options.get('url') or DOMAIN_SOURCES[self.domain]['url']
+
+        self.stdout.write(self.style.MIGRATE_HEADING(
+            f'Dominio: {self.domain} (kill_chain: {self.kill_chain})'
+        ))
 
         if clear:
             self._clear_data()
@@ -127,15 +195,13 @@ class Command(BaseCommand):
         self._print_stats()
 
     def _clear_data(self):
-        self.stdout.write('Limpando dados MITRE existentes...')
-        MitreDataComponent.objects.all().delete()
-        MitreDataSource.objects.all().delete()
-        MitreGroup.objects.all().delete()
-        MitreSoftware.objects.all().delete()
-        MitreMitigation.objects.all().delete()
-        MitreTechnique.objects.all().delete()
-        MitreTactic.objects.all().delete()
-        self.stdout.write(self.style.SUCCESS('Dados limpos com sucesso.'))
+        """Clear only the current domain's tactics and techniques. Shared
+        objects (mitigations/groups/software/data sources) are re-upserted by
+        the ingest and are not domain-scoped, so they are left untouched."""
+        self.stdout.write(f'Limpando taticas e tecnicas do dominio "{self.domain}"...')
+        MitreTechnique.objects.filter(domain=self.domain).delete()
+        MitreTactic.objects.filter(domain=self.domain).delete()
+        self.stdout.write(self.style.SUCCESS('Dados do dominio limpos com sucesso.'))
 
     def _load_data(self, file_path=None):
         if file_path:
@@ -144,8 +210,8 @@ class Command(BaseCommand):
                 return json.load(f)
 
         self.stdout.write(f'Baixando dados do MITRE ATT&CK...')
-        self.stdout.write(f'URL: {MITRE_ATTACK_URL}')
-        with urlopen(MITRE_ATTACK_URL) as response:
+        self.stdout.write(f'URL: {self.source_url}')
+        with urlopen(self.source_url) as response:
             raw = response.read().decode('utf-8')
         self.stdout.write(self.style.SUCCESS('Download concluido.'))
         return json.loads(raw)
@@ -192,6 +258,10 @@ class Command(BaseCommand):
 
     def _ingest_tactics(self, index):
         self.stdout.write('Ingerindo taticas...')
+        if self.domain == 'ics':
+            translations, order_map = ICS_TACTIC_TRANSLATIONS, ICS_TACTIC_ORDER
+        else:
+            translations, order_map = TACTIC_TRANSLATIONS, TACTIC_ORDER
         count = 0
         for obj in index['tactics']:
             mitre_id = _get_mitre_id(obj)
@@ -204,13 +274,14 @@ class Command(BaseCommand):
             MitreTactic.objects.update_or_create(
                 mitre_id=mitre_id,
                 defaults={
+                    'domain': self.domain,
                     'stix_id': obj.get('id', ''),
                     'name': name,
-                    'name_pt': TACTIC_TRANSLATIONS.get(name, ''),
+                    'name_pt': translations.get(name, ''),
                     'short_name': short_name,
                     'description': _clean_description(obj.get('description', '')),
                     'url': _get_url(obj),
-                    'order': TACTIC_ORDER.get(short_name, 99),
+                    'order': order_map.get(short_name, 99),
                 },
             )
             count += 1
@@ -267,9 +338,10 @@ class Command(BaseCommand):
     def _ingest_techniques(self, index):
         self.stdout.write('Ingerindo tecnicas...')
 
-        # Build tactic shortname -> DB object mapping
+        # Build tactic shortname -> DB object mapping, scoped to this domain so
+        # a technique never links to a tactic from another ATT&CK domain.
         tactic_map = {}
-        for t in MitreTactic.objects.all():
+        for t in MitreTactic.objects.filter(domain=self.domain):
             tactic_map[t.short_name] = t
 
         # First pass: create all techniques (without parent relationships)
@@ -285,6 +357,7 @@ class Command(BaseCommand):
             technique, _ = MitreTechnique.objects.update_or_create(
                 mitre_id=mitre_id,
                 defaults={
+                    'domain': self.domain,
                     'stix_id': obj.get('id', ''),
                     'name': obj.get('name', ''),
                     'description': _clean_description(obj.get('description', '')),
@@ -297,10 +370,10 @@ class Command(BaseCommand):
                 },
             )
 
-            # Link tactics via kill_chain_phases
+            # Link tactics via kill_chain_phases (domain-specific kill chain)
             tactic_refs = []
             for phase in obj.get('kill_chain_phases', []):
-                if phase.get('kill_chain_name') == 'mitre-attack':
+                if phase.get('kill_chain_name') == self.kill_chain:
                     tactic = tactic_map.get(phase.get('phase_name'))
                     if tactic:
                         tactic_refs.append(tactic)
@@ -498,9 +571,11 @@ class Command(BaseCommand):
         self.stdout.write('\n' + '=' * 50)
         self.stdout.write(self.style.SUCCESS('MITRE ATT&CK - Ingestao concluida!'))
         self.stdout.write('=' * 50)
-        self.stdout.write(f'  Taticas:         {MitreTactic.objects.count()}')
-        self.stdout.write(f'  Tecnicas:        {MitreTechnique.objects.filter(is_subtechnique=False).count()}')
-        self.stdout.write(f'  Subtecnicas:     {MitreTechnique.objects.filter(is_subtechnique=True).count()}')
+        dq = {'domain': self.domain}
+        self.stdout.write(f'  Dominio:         {self.domain}')
+        self.stdout.write(f'  Taticas:         {MitreTactic.objects.filter(**dq).count()}')
+        self.stdout.write(f'  Tecnicas:        {MitreTechnique.objects.filter(is_subtechnique=False, **dq).count()}')
+        self.stdout.write(f'  Subtecnicas:     {MitreTechnique.objects.filter(is_subtechnique=True, **dq).count()}')
         self.stdout.write(f'  Mitigacoes:      {MitreMitigation.objects.count()}')
         self.stdout.write(f'  Grupos:          {MitreGroup.objects.count()}')
         self.stdout.write(f'  Software:        {MitreSoftware.objects.count()}')
