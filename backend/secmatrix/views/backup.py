@@ -30,6 +30,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 
 from secmatrix.decorators import require_scope
+from secmatrix.permissions import DenyPatToken
 from secmatrix.models import BackupArchive, DownloadToken
 from secmatrix.services import backup
 from secmatrix.services.backup import spec
@@ -69,7 +70,7 @@ def _clean_sections(raw):
 
 class BackupSectionsView(APIView):
     """List the sections that can be exported/imported. Admin only."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, DenyPatToken]
 
     @extend_schema(summary="Listar seções de backup")
     @require_scope(required_scope="admin")
@@ -123,7 +124,7 @@ def _run_backup_async(archive_id):
 
 class BackupExportView(APIView):
     """Start a background backup of the selected sections. Admin only."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, DenyPatToken]
 
     @extend_schema(summary="Iniciar geração de backup (em background)")
     @require_scope(required_scope="admin")
@@ -147,7 +148,7 @@ class BackupExportView(APIView):
 
 class BackupArchiveListView(APIView):
     """List generated backups, most recent first. Admin only."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, DenyPatToken]
 
     @extend_schema(summary="Listar backups gerados")
     @require_scope(required_scope="admin")
@@ -192,7 +193,7 @@ class BackupArchiveDownloadTokenView(APIView):
 
     The browser then downloads natively from BackupDownloadView (no auth header
     needed, no front-end buffering). Access is enforced here, when minting."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, DenyPatToken]
 
     @extend_schema(summary="Gerar token de download de backup")
     @require_scope(required_scope="admin")
@@ -248,7 +249,7 @@ class BackupArchiveDownloadView(APIView):
 
     The admin UI uses the token + native-download flow instead
     (BackupArchiveDownloadTokenView → BackupDownloadView)."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, DenyPatToken]
 
     @extend_schema(summary="Baixar backup gerado")
     @require_scope(required_scope="admin")
@@ -266,7 +267,7 @@ class BackupArchiveDownloadView(APIView):
 
 class BackupArchiveDeleteView(APIView):
     """Delete a generated backup (file + record). Admin only."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, DenyPatToken]
 
     @extend_schema(summary="Excluir backup gerado")
     @require_scope(required_scope="admin")
@@ -289,7 +290,7 @@ class BackupArchiveDeleteView(APIView):
 
 class BackupImportPlanView(APIView):
     """Upload a backup and get a conflict report (dry run). Admin only."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, DenyPatToken]
     parser_classes = [MultiPartParser, FormParser]
 
     @extend_schema(summary="Analisar backup (prévia de conflitos)")
@@ -322,7 +323,7 @@ class BackupImportPlanView(APIView):
 
 class BackupImportApplyView(APIView):
     """Apply a previously uploaded backup. Admin only."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, DenyPatToken]
 
     @extend_schema(summary="Aplicar restauração de backup")
     @require_scope(required_scope="admin")

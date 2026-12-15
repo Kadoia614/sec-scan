@@ -97,6 +97,10 @@ from secmatrix.views.swagger import (
     ProtectedSchemaView, ProtectedSwaggerView, ProtectedRedocView,
 )
 from secmatrix.views.dashboard import PentestDashboardView
+from secmatrix.views.mcp import (
+    MCPView, MCPTokenView,
+    OAuthProtectedResourceView, OAuthAuthorizationServerView,
+)
 from secmatrix.views.mitre import (
     MitreTacticListView, MitreTacticDetailView,
     MitreTechniqueListView, MitreTechniqueDetailView,
@@ -288,6 +292,17 @@ urlpatterns = [
     path('api/mitre/groups/<uuid:pk>/', MitreGroupDetailView.as_view(), name='mitre-group-detail'),
     path('api/mitre/software/', MitreSoftwareListView.as_view(), name='mitre-software-list'),
     path('api/mitre/software/<uuid:pk>/', MitreSoftwareDetailView.as_view(), name='mitre-software-detail'),
+
+    # MCP (Model Context Protocol) — authenticated agent access.
+    # Auth: OAuth client_credentials (client_id = user id, secret = PAT) or a
+    # PAT sent directly as Bearer. See views/mcp.py and MCP.md.
+    path('mcp', MCPView.as_view(), name='mcp'),
+    path('mcp/', MCPView.as_view()),
+    path('mcp/token', MCPTokenView.as_view(), name='mcp-token'),
+    path('mcp/token/', MCPTokenView.as_view()),
+    path('.well-known/oauth-protected-resource', OAuthProtectedResourceView.as_view(), name='mcp-oauth-prm'),
+    path('.well-known/oauth-protected-resource/mcp', OAuthProtectedResourceView.as_view()),
+    path('.well-known/oauth-authorization-server', OAuthAuthorizationServerView.as_view(), name='mcp-oauth-as'),
 
     # API Documentation (Swagger / ReDoc) — admin only
     path('api/docs/schema/', ProtectedSchemaView.as_view(), name='api-schema'),

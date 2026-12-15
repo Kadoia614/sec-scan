@@ -19,15 +19,21 @@ def _get_key():
     return jwk.JWK(kty='oct', k=jwk.base64url_encode(raw))
 
 
-def create_token(user, scope='auth'):
+def create_token(user, scope='auth', lifetime=None, source='login'):
     """Create an encrypted JWE auth token for the given user.
 
     Args:
         user: User instance
         scope: 'auth' for normal tokens, 'password_change' for restricted tokens
+        lifetime: override the token lifetime in seconds (e.g. longer-lived MCP
+            tokens). Defaults to the scope's standard lifetime.
+        source: where the token came from — 'login' for an interactive session,
+            'pat' for one minted from a Personal Access Token (API/MCP). Some
+            endpoints (e.g. Backup) are interactive-only and reject 'pat'.
     """
     now = time.time()
-    lifetime = PASSWORD_CHANGE_TOKEN_LIFETIME if scope == 'password_change' else TOKEN_LIFETIME
+    if lifetime is None:
+        lifetime = PASSWORD_CHANGE_TOKEN_LIFETIME if scope == 'password_change' else TOKEN_LIFETIME
     payload = {
         'jti': str(uuid.uuid4()),
         'sub': str(user.pk),
@@ -36,6 +42,7 @@ def create_token(user, scope='auth'):
         'last_name': user.last_name,
         'is_admin': user.is_admin,
         'scope': scope,
+        'src': source,
         'iat': int(now),
         'exp': int(now + lifetime),
     }

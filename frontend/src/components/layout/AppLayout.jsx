@@ -13,6 +13,7 @@ import {
   Home,
   Palette,
   FileCode2,
+  Plug,
   FileSliders,
   Database,
   Moon,
@@ -100,6 +101,13 @@ const menuStructure = [
     icon: FileCode2,
     label: "API Docs",
     requireAnyAdmin: true,
+    children: null,
+  },
+  {
+    id: "mcp-docs",
+    path: "/admin/mcp-docs",
+    icon: Plug,
+    label: "MCP Docs",
     children: null,
   },
 ];

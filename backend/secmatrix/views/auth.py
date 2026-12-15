@@ -290,8 +290,15 @@ class TokenRefreshView(APIView):
     )
     @require_scope(required_scope='auth')
     def post(self, request):
+        # Preserve the current token's scope and origin so a refresh can neither
+        # escalate a read token to write nor launder a 'pat' token into 'login'.
+        payload = request.auth if isinstance(request.auth, dict) else {}
         return Response({
-            'token': create_token(request.user),
+            'token': create_token(
+                request.user,
+                scope=payload.get('scope', 'auth'),
+                source=payload.get('src', 'login'),
+            ),
         })
 
 
@@ -321,61 +328,16 @@ class TokenFromPATView(APIView):
         },
     )
     def post(self, request):
-        client_id = (request.data.get('client_id') or '').strip()
-        pat_token = (request.data.get('token') or '').strip()
-
-        if not client_id or not pat_token:
-            return Response(
-                {'detail': 'Os campos client_id e token são obrigatórios.'},
-                status=400,
-            )
-
-        # Validate user
+        from secmatrix.services.pat_auth import authenticate_pat, pat_scope, PatError
         try:
-            user = User.objects.get(pk=client_id)
-        except (User.DoesNotExist, ValueError):
-            return Response(
-                {'detail': 'Credenciais inválidas.'},
-                status=401,
+            user, pat = authenticate_pat(
+                request.data.get('client_id'), request.data.get('token'),
             )
-
-        if not user.is_active:
-            return Response(
-                {'detail': 'Usuário desativado.'},
-                status=401,
-            )
-
-        # Validate PAT
-        token_hash = PersonalAccessToken.hash_token(pat_token)
-        try:
-            pat = PersonalAccessToken.objects.get(
-                user=user,
-                token_hash=token_hash,
-                enabled=True,
-                revoked=False,
-            )
-        except PersonalAccessToken.DoesNotExist:
-            return Response(
-                {'detail': 'Credenciais inválidas.'},
-                status=401,
-            )
-
-        if pat.is_expired:
-            return Response(
-                {'detail': 'Token expirado.'},
-                status=401,
-            )
-
-        # Update last used
-        from django.utils import timezone
-        pat.last_used_at = timezone.now()
-        pat.save(update_fields=['last_used_at', 'updated'])
-
-        # Determine scope based on access level
-        scope = 'auth' if pat.access == 'write' else 'read'
+        except PatError as e:
+            return Response({'detail': e.detail}, status=e.status)
 
         return Response({
-            'token': create_token(user, scope=scope),
+            'token': create_token(user, scope=pat_scope(pat), source='pat'),
             'access': pat.access,
             'expires_at': pat.expires_at.isoformat(),
         })

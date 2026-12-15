@@ -37,6 +37,7 @@ import ReportThemes from "pages/admin/ReportThemes";
 import Backup from "pages/admin/Backup";
 import ReportThemeForm from "pages/admin/ReportThemeForm";
 import ApiDocs from "pages/admin/ApiDocs";
+import McpDocs from "pages/admin/McpDocs";
 import Profile from "pages/Profile";
 import SessionExpiredModal from "components/SessionExpiredModal";
 import "./App.css";
@@ -114,6 +115,7 @@ function App() {
               <Route path="/admin/backup" element={<Backup />} />
               <Route path="/admin/settings" element={<AdminSettings />} />
               <Route path="/admin/api-docs" element={<ApiDocs />} />
+              <Route path="/admin/mcp-docs" element={<McpDocs />} />
               <Route path="/profile" element={<Profile />} />
             </Route>
 

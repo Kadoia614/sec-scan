@@ -399,6 +399,11 @@ SPECTACULAR_SETTINGS = {
 # JWE Token settings
 JWE_TOKEN_LIFETIME = 20 * 60  # 20 minutes
 
+# Lifetime of MCP OAuth access tokens (client_credentials). Longer than the
+# interactive JWE token so MCP agents re-authenticate less often; the client
+# just repeats the client_credentials exchange when it expires.
+MCP_TOKEN_LIFETIME = int(os.environ.get('MCP_TOKEN_LIFETIME', 60 * 60))  # 1 hour
+
 # Frontend URL (used in email templates)
 APP_URL = os.environ.get('APP_URL', 'https://secmatrix.stratasec.com.br')
 

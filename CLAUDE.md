@@ -46,6 +46,28 @@ in-app modal components (the `fixed inset-0 … bg-black/40` overlay pattern use
 across the app, e.g. the delete/close-confirm modals). This keeps dialogs on-
 brand, themeable, and consistent. New confirmations follow the same pattern.
 
+### 3. The MCP server must reuse the API, never re-implement it
+
+The MCP server (`backend/secmatrix/services/mcp/`, exposed at `/mcp`) is a thin
+projection of the REST API: every tool dispatches to the **same DRF view** the
+API uses (`services/mcp/dispatch.py` force-authenticates an internal request and
+calls the view), so permissions, serializers and business rules are enforced in
+exactly one place. **Never add resource logic to the MCP layer** — if MCP needs
+something, it points at an existing API view (adding one to the API first if
+needed). Adding/removing a tool = editing `services/mcp/tools.py` only. MCP
+exposes **only**: companies, pentests, activities (apontamentos), pentest types,
+reports, and — read-only — frameworks and report themes. It must **never** expose
+user management, ChatGPT settings, or Backup. See `MCP.md`.
+
+### 4. Backup/Restore is super-admin + interactive-session only
+
+The Backup/Restore engine is reachable **only** by system (super) admins, and
+**only** from an interactive browser session — **never via the API or MCP**.
+Enforced by `DenyPatToken` (rejects tokens whose `src` claim is `pat`, i.e.
+minted from a Personal Access Token) on every backup view, plus the existing
+`@require_scope('admin')`. Do not expose any backup capability as an MCP tool,
+and keep `DenyPatToken` on any new backup endpoint.
+
 ## Versioning
 
 The root `VERSION` file (numeric `MAJOR.MINOR.PATCH`, rolls each field at 999)
