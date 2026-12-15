@@ -328,9 +328,13 @@ def decrypt_string(ciphertext_b64: str) -> str:
       variáveis de ambiente
     Retorna a string original (UTF-8).
     """
-    _env = dotenv_values(conf_settings.BASE_DIR / ".env")
+    # RSA key material lives in secmatrix_data/.env (DATA_DIR), not the root .env.
+    _env = dotenv_values(conf_settings.DATA_DIR / ".env")
     passphrase = _env.get("RSA_PASSPHRASE", None)
-    priv_pem = Path(conf_settings.RSA_KEY_PATH).read_bytes()
+    key_path = Path(conf_settings.RSA_KEY_PATH)
+    if not key_path.is_absolute():
+        key_path = Path(conf_settings.DATA_DIR) / key_path
+    priv_pem = key_path.read_bytes()
     private_key = serialization.load_pem_private_key(
         priv_pem,
         password=(passphrase.encode("utf-8") if passphrase else None),

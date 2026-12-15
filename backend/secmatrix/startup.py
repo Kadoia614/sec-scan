@@ -116,67 +116,78 @@ def ensure_default_report_theme():
 def bootstrap_oidc_from_azure():
     """
     Descobre os endpoints OIDC (authorization_endpoint, token_endpoint,
-    jwks_uri, issuer) a partir do well-known do Azure AD / Entra ID e popula
+    jwks_uri, issuer) a partir do .well-known/openid-configuration e popula
     settings.OIDC_CONFIG. Executado uma única vez no startup.
 
-    Tenant usado (em ordem): settings.OIDC_TENANT_ID ou o primeiro de
-    settings.OIDC_ALLOWED_TENANTS.
+    URL de descoberta (em ordem):
+      1. settings.OIDC_DISCOVERY_URL (qualquer provedor, ex.: Sec4US Accounts);
+      2. padrão Azure AD/Entra ID derivado do tenant
+         (settings.OIDC_TENANT_ID ou o primeiro de OIDC_ALLOWED_TENANTS).
     """
     if not getattr(settings, "OIDC_ENABLED", False):
         return
 
-    tenant_id = (getattr(settings, "OIDC_TENANT_ID", "") or "").strip()
-    if not tenant_id:
-        allowed = getattr(settings, "OIDC_ALLOWED_TENANTS", []) or []
-        if allowed:
-            tenant_id = str(allowed[0]).strip()
-
-    if not tenant_id:
-        log.warning("OIDC habilitado, mas nenhum TENANT_ID encontrado para auto-discovery.")
+    url = _oidc_discovery_url()
+    if not url:
+        log.warning("OIDC habilitado, mas nenhuma URL de descoberta encontrada "
+                    "(defina OIDC_DISCOVERY_URL ou OIDC_TENANT_ID).")
         return
-
-    url = (
-        f"https://login.microsoftonline.com/{tenant_id}"
-        f"/v2.0/.well-known/openid-configuration"
-    )
 
     try:
         import requests
         resp = requests.get(url, timeout=10)
         resp.raise_for_status()
         settings.OIDC_CONFIG = resp.json() or {}
-        log.info("OIDC auto-configurado via well-known do tenant %s.", tenant_id)
+        log.info("OIDC auto-configurado via well-known (%s).", url)
     except Exception:
-        log.exception("Falha ao obter openid-configuration do Azure AD (%s).", url)
+        log.exception("Falha ao obter openid-configuration (%s).", url)
+
+
+def _oidc_discovery_url():
+    """Retorna a URL do .well-known/openid-configuration ou '' se indisponível."""
+    explicit = (getattr(settings, "OIDC_DISCOVERY_URL", "") or "").strip()
+    if explicit:
+        return explicit
+
+    tenant_id = (getattr(settings, "OIDC_TENANT_ID", "") or "").strip()
+    if not tenant_id:
+        allowed = getattr(settings, "OIDC_ALLOWED_TENANTS", []) or []
+        if allowed:
+            tenant_id = str(allowed[0]).strip()
+    if not tenant_id:
+        return ""
+    return (
+        f"https://login.microsoftonline.com/{tenant_id}"
+        f"/v2.0/.well-known/openid-configuration"
+    )
 
 
 def create_default_dot_env():
+    """Cria secmatrix_data/.env contendo APENAS o material de chave JWE (RSA_*).
+
+    A configuração do sistema (SECRET_KEY, banco de dados, SMTP, OIDC, etc.)
+    vive no .env da raiz do projeto (ver .env.example) — nunca aqui.
+    """
     dotenv_path = Path(settings.DATA_DIR) / ".env"
     private_key_path = Path(settings.DATA_DIR) / "rsa_private.pem"
     public_key_path = Path(settings.DATA_DIR) / "rsa_public.pem"
 
-    data = {
-        "SECRET_KEY": ''.join(
-                random.choice(string.ascii_lowercase + string.ascii_uppercase + string.digits + string.punctuation)
-                for _ in range(random.randint(60, 80)))
-    }
-
-    if not private_key_path.exists():
-        data['RSA_PASSPHRASE'] = ''.join(
-                random.choice(string.ascii_lowercase + string.ascii_uppercase + string.digits + string.punctuation)
-                for _ in range(random.randint(40, 60)))
-        data['RSA_KEY_PATH'] = private_key_path.name
-        generate_rsa_keypair(str(private_key_path), str(public_key_path), data['RSA_PASSPHRASE'])
-        with open(public_key_path, 'r', encoding="UTF-8") as fpub:
-            pk = fpub.read()
-            pk = pk.replace('-----BEGIN PUBLIC KEY-----', '')
-            pk = pk.replace('-----END PUBLIC KEY-----', '')
-            pk = pk.replace('\r', '').replace('\n', '')
-        data['RSA_PUB_KEY'] = pk
-        try:
-            os.unlink(public_key_path)
-        except Exception:
-            pass
+    data = {}
+    data['RSA_PASSPHRASE'] = ''.join(
+            random.choice(string.ascii_lowercase + string.ascii_uppercase + string.digits + string.punctuation)
+            for _ in range(random.randint(40, 60)))
+    data['RSA_KEY_PATH'] = private_key_path.name
+    generate_rsa_keypair(str(private_key_path), str(public_key_path), data['RSA_PASSPHRASE'])
+    with open(public_key_path, 'r', encoding="UTF-8") as fpub:
+        pk = fpub.read()
+        pk = pk.replace('-----BEGIN PUBLIC KEY-----', '')
+        pk = pk.replace('-----END PUBLIC KEY-----', '')
+        pk = pk.replace('\r', '').replace('\n', '')
+    data['RSA_PUB_KEY'] = pk
+    try:
+        os.unlink(public_key_path)
+    except Exception:
+        pass
 
     default_config = "\n".join(
         f"{k}={v}"

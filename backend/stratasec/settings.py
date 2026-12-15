@@ -91,19 +91,21 @@ MAILGUN_DOMAIN = os.environ.get('MAILGUN_DOMAIN', 'stratasec.com.br')
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'noreply@stratasec.com.br')
 DEFAULT_FROM_NAME = os.environ.get('DEFAULT_FROM_NAME', 'SecMatrix - StrataSec')
 
-# 1) Carrega o .env
-_env = dotenv_values(DATA_DIR / ".env")  # não polui os.environ
+# Configuration files
+#   * Project-root .env (BASE_DIR/.env): the system configuration — SECRET_KEY,
+#     database, SMTP, OIDC, etc. — documented by .env.example.
+#   * secmatrix_data/.env (DATA_DIR/.env): ONLY the RSA_* JWE key material,
+#     auto-generated on first boot and never committed nor backed up.
+_root_env = dotenv_values(BASE_DIR / ".env")   # configuração do sistema
+_data_env = dotenv_values(DATA_DIR / ".env")   # apenas RSA_* (chave JWE)
+_env = {**(_root_env or {}), **(_data_env or {})}  # não polui os.environ
 
-# 2) Promove apenas variáveis MAIÚSCULAS do .env que ainda não existem no módulo
-for key, val in (_env or {}).items():
+# Promove apenas variáveis MAIÚSCULAS do .env para settings do Django.
+for key, val in _env.items():
     if not key or not key.isupper():
         continue
-    #if key in globals():  # já definido acima? respeita o já definido
-    #    continue
     if key == "RSA_PASSPHRASE":
-        continue
-    if key in os.environ:
-        continue  # SO manda mais que o .env
+        continue  # consumida diretamente de _env por tools.py
     # Keys that must remain raw strings (no smart casting)
     _RAW_KEYS = {"SECRET_KEY", "MAILGUN_TOKEN"}
     globals()[key] = val if key in _RAW_KEYS else _smart_cast(val)
@@ -191,11 +193,31 @@ WSGI_APPLICATION = 'stratasec.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-DATABASES = {
-    'default': dj_database_url.config(
-        env='POSTGRES_URL',
-        default='sqlite:///db.sqlite3',
+# PostgreSQL is the only supported database — SQLite is not supported.
+# Configured from isolated parameters (not a single URL).
+def _pg(key, default=None):
+    return os.environ.get(key) or (_env.get(key) if _env else None) or default
+
+_pg_conf = {
+    'NAME': _pg('POSTGRES_DB'),
+    'USER': _pg('POSTGRES_USER'),
+    'PASSWORD': _pg('POSTGRES_PASSWORD'),
+    'HOST': _pg('POSTGRES_HOST', 'postgres'),
+    'PORT': _pg('POSTGRES_PORT', '5432'),
+}
+_missing = [k for k in ('NAME', 'USER', 'PASSWORD') if not _pg_conf[k]]
+if _missing:
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured(
+        'Configuração do PostgreSQL incompleta: defina '
+        + ', '.join('POSTGRES_' + ('DB' if k == 'NAME' else k) for k in _missing)
+        + '. O SecMatrix requer PostgreSQL; SQLite não é suportado.'
     )
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        **_pg_conf,
+    },
 }
 
 
@@ -271,6 +293,10 @@ OIDC_FRONTEND_URL = globals().get('OIDC_FRONTEND_URL', '')
 OIDC_CLIENT_ID = globals().get('OIDC_CLIENT_ID', '') or ''
 OIDC_CLIENT_SECRET = globals().get('OIDC_CLIENT_SECRET', '') or ''
 OIDC_TENANT_ID = globals().get('OIDC_TENANT_ID', '') or ''
+# URL completa do .well-known/openid-configuration. Quando definida, é usada
+# diretamente (permite qualquer provedor OIDC, ex.: Sec4US Accounts). Se vazia,
+# a URL é derivada do padrão Azure AD/Entra ID (OIDC_BASE_URL + tenant).
+OIDC_DISCOVERY_URL = globals().get('OIDC_DISCOVERY_URL', '') or ''
 # Populado em runtime pelo startup a partir do well-known openid-configuration
 OIDC_CONFIG = {}
 

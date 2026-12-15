@@ -65,35 +65,45 @@ def _redirect_uri():
     return f"{base}{reverse('secmatrix:oidc_callback')}"
 
 
-def _get_oidc_config():
-    """
-    Retorna settings.OIDC_CONFIG se já estiver carregado; caso contrário,
-    busca on-demand no well-known do Azure AD e popula settings.OIDC_CONFIG.
-    """
-    cfg = getattr(settings, 'OIDC_CONFIG', None) or {}
-    if cfg.get('authorization_endpoint'):
-        return cfg
-
+def _discovery_url():
+    """URL do .well-known/openid-configuration: explícita (OIDC_DISCOVERY_URL,
+    qualquer provedor) ou derivada do padrão Azure AD/Entra ID pelo tenant."""
+    explicit = (getattr(settings, 'OIDC_DISCOVERY_URL', '') or '').strip()
+    if explicit:
+        return explicit
     tenant_id = (getattr(settings, 'OIDC_TENANT_ID', '') or '').strip()
     if not tenant_id:
         allowed = getattr(settings, 'OIDC_ALLOWED_TENANTS', []) or []
         if allowed:
             tenant_id = str(allowed[0]).strip()
     if not tenant_id:
-        _log("oidc_bootstrap", success=False, error="TENANT_ID ausente")
-        return {}
-
-    url = (
+        return ''
+    return (
         f"https://login.microsoftonline.com/{tenant_id}"
         f"/v2.0/.well-known/openid-configuration"
     )
+
+
+def _get_oidc_config():
+    """
+    Retorna settings.OIDC_CONFIG se já estiver carregado; caso contrário,
+    busca on-demand no well-known e popula settings.OIDC_CONFIG.
+    """
+    cfg = getattr(settings, 'OIDC_CONFIG', None) or {}
+    if cfg.get('authorization_endpoint'):
+        return cfg
+
+    url = _discovery_url()
+    if not url:
+        _log("oidc_bootstrap", success=False, error="URL de descoberta ausente")
+        return {}
     try:
         import requests
         resp = requests.get(url, timeout=10)
         resp.raise_for_status()
         cfg = resp.json() or {}
         settings.OIDC_CONFIG = cfg
-        _log("oidc_bootstrap", success=True, tenant_id=tenant_id, lazy=True)
+        _log("oidc_bootstrap", success=True, url=url, lazy=True)
         return cfg
     except Exception as e:
         _log("oidc_bootstrap", success=False, error=str(e), url=url)
