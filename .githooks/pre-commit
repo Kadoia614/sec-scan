@@ -1,0 +1,17 @@
+#!/bin/bash
+# Bump do VERSION a cada commit. A versão sempre reflete o commit que a carrega,
+# então o VERSION entra no próprio commit que o incrementou.
+#
+# Ativação (uma vez por clone):
+#   git config core.hooksPath .githooks
+set -e
+
+ROOT="$(git rev-parse --show-toplevel)"
+
+# Durante um merge o VERSION pode conflitar; não bumpar no meio de um merge.
+if [ -f "${ROOT}/.git/MERGE_HEAD" ]; then
+    exit 0
+fi
+
+"${ROOT}/bump-version.sh" >/dev/null
+git add "${ROOT}/VERSION"

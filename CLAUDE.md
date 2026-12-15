@@ -45,3 +45,19 @@ browser dialog, ever.** Every confirmation, warning, or prompt must use our own
 in-app modal components (the `fixed inset-0 … bg-black/40` overlay pattern used
 across the app, e.g. the delete/close-confirm modals). This keeps dialogs on-
 brand, themeable, and consistent. New confirmations follow the same pattern.
+
+## Versioning
+
+The root `VERSION` file (numeric `MAJOR.MINOR.PATCH`, rolls each field at 999)
+is the **single source of truth**. `stratasec.settings.VERSION` reads it (env
+`APP_VERSION` overrides; display is prefixed with `v`). A `.githooks/pre-commit`
+hook runs `bump-version.sh` on every commit and stages `VERSION`, so the version
+always matches the commit that ships it. Activate once per clone:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+`build.sh` reads the deploy target from `SERVER=user@host` in the root `.env`,
+exports `APP_VERSION` from `VERSION`, and runs `docker compose up -d --build`.
+The `VERSION` file is mounted into the backend container at `/app/VERSION`.

@@ -56,7 +56,29 @@ def _smart_cast(value: str):
 
 START_TIME = datetime.datetime.now()
 APP_STARTED = str(int(datetime.datetime.now().timestamp()))
-VERSION = 'v1.0.145'
+
+
+# Versão do deploy: APP_VERSION do ambiente, senão o arquivo VERSION da raiz do
+# projeto (fonte autoritativa, incrementado a cada commit por bump-version.sh /
+# .githooks/pre-commit). Uma string fixa no código envelhece no primeiro commit.
+def _version():
+    raw = (os.environ.get('APP_VERSION') or '').strip()
+    if not raw:
+        _here = Path(__file__).resolve()
+        for base in (_here.parent.parent, _here.parent.parent.parent):
+            try:
+                texto = (base / 'VERSION').read_text().strip()
+                if texto:
+                    raw = texto
+                    break
+            except OSError:
+                continue
+    if not raw:
+        raw = '0.0.0'
+    return raw if raw.lower().startswith('v') else f'v{raw}'
+
+
+VERSION = _version()
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
