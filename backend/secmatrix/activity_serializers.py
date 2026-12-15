@@ -5,6 +5,7 @@ from django.core.files.storage import default_storage
 from rest_framework import serializers
 
 from secmatrix.models import Activity, ActivityEvidence, DownloadToken, OwaspTestGuide, DetectionLog, ResponseLog, TacticalPosition
+from secmatrix.services.mitre_phase import resolve_tactic
 
 
 class ActivityEvidenceSerializer(serializers.ModelSerializer):
@@ -261,10 +262,11 @@ class ActivityCreateUpdateSerializer(serializers.ModelSerializer):
         fields = [
             'name', 'description', 'start_datetime', 'end_datetime',
             'status', 'risk', 'caveat_description', 'recommendation',
-            'tactical_position', 'display_order',
+            'tactical_position', 'tactic', 'display_order',
             'origin', 'destination', 'technique', 'owasp_item',
             'owasp_test_guide_ids', 'depends_on_ids',
         ]
+        extra_kwargs = {'tactic': {'required': False}}
 
     def validate(self, data):
         start = data.get('start_datetime', getattr(self.instance, 'start_datetime', None))
@@ -293,9 +295,25 @@ class ActivityCreateUpdateSerializer(serializers.ModelSerializer):
             deps = Activity.objects.filter(id__in=dep_ids, enabled=True)
             activity.depends_on_activities.set(deps)
 
+    def _ensure_tactic(self, validated_data, instance=None):
+        """Default the scenario's phase to the technique's primary tactic (or
+        the one named in the description) when it was not provided explicitly."""
+        if 'tactic' in validated_data and validated_data['tactic'] is not None:
+            return
+        technique = validated_data.get(
+            'technique', getattr(instance, 'technique', None))
+        if technique is None:
+            return
+        description = validated_data.get(
+            'description', getattr(instance, 'description', ''))
+        resolved = resolve_tactic(technique, description)
+        if resolved is not None:
+            validated_data['tactic'] = resolved
+
     def create(self, validated_data):
         guide_ids = validated_data.pop('owasp_test_guide_ids', [])
         dep_ids = validated_data.pop('depends_on_ids', [])
+        self._ensure_tactic(validated_data)
         activity = super().create(validated_data)
         self._set_m2m(activity, {'owasp_test_guide_ids': guide_ids, 'depends_on_ids': dep_ids})
         return activity
@@ -305,6 +323,9 @@ class ActivityCreateUpdateSerializer(serializers.ModelSerializer):
             'owasp_test_guide_ids': validated_data.pop('owasp_test_guide_ids', None),
             'depends_on_ids': validated_data.pop('depends_on_ids', None),
         }
+        # Re-derive the phase when the technique changes and no tactic was given.
+        if 'technique' in validated_data:
+            self._ensure_tactic(validated_data, instance)
         activity = super().update(instance, validated_data)
         self._set_m2m(activity, m2m_data)
         return activity

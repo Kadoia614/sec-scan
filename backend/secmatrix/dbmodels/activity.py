@@ -38,6 +38,17 @@ class Activity(Base):
         blank=True,
         related_name='activities',
     )
+    # Which ATT&CK tactic/phase this scenario represents. A technique can map to
+    # several tactics; this pins the one the scenario belongs to, so the sidebar
+    # nav counts it under a single phase instead of every tactic of the
+    # technique. Resolved from the technique's primary tactic when unset.
+    tactic = models.ForeignKey(
+        'secmatrix.MitreTactic',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='activities',
+    )
     owasp_item = models.ForeignKey(
         'secmatrix.OwaspItem',
         on_delete=models.SET_NULL,
