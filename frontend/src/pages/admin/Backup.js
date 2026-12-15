@@ -176,18 +176,18 @@ export default function Backup() {
   };
 
   const handleDownload = async (a) => {
+    // Backups are large (multi-GB). Mint a single-use token (authenticated),
+    // then let the browser download natively from the streaming endpoint — no
+    // blob, no front-end buffering, starts instantly.
     try {
-      const res = await api.get(`/api/backup/archives/${a.id}/download/`, {
-        responseType: "blob",
-      });
-      const url = URL.createObjectURL(new Blob([res.data], { type: "application/gzip" }));
+      const res = await api.post(`/api/backup/archives/${a.id}/download-token/`);
+      const url = `/api/backup/download/?token=${encodeURIComponent(res.data.token)}`;
       const el = document.createElement("a");
       el.href = url;
-      el.download = a.filename || `${a.id}.tar.gz`;
+      el.rel = "noopener";
       document.body.appendChild(el);
       el.click();
       el.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
     } catch {
       /* ignore */
     }

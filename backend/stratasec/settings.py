@@ -402,6 +402,13 @@ JWE_TOKEN_LIFETIME = 20 * 60  # 20 minutes
 # Frontend URL (used in email templates)
 APP_URL = os.environ.get('APP_URL', 'https://secmatrix.stratasec.com.br')
 
+# Large downloads (backup bundles) via nginx X-Accel-Redirect. Enabled in the
+# Docker image, where nginx mounts the backups dir at the internal location
+# below, so a uwsgi worker is never tied up streaming multi-GB files. Off by
+# default so `manage.py runserver` (dev) falls back to a chunked FileResponse.
+BACKUP_X_ACCEL = os.environ.get('BACKUP_X_ACCEL', '').lower() in ('1', 'true', 'yes')
+BACKUP_X_ACCEL_LOCATION = os.environ.get('BACKUP_X_ACCEL_LOCATION', '/_backup_dl')
+
 # CORS
 CORS_ALLOW_CREDENTIALS = True
 _cors_origins = os.environ.get('CORS_ORIGINS', 'http://localhost:3000')

@@ -14,21 +14,23 @@ import threading
 import time
 import uuid
 
+from urllib.parse import quote
+
 from django.conf import settings
 from django.db import close_old_connections
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from django.utils import timezone
 
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from drf_spectacular.utils import extend_schema
 
 from secmatrix.decorators import require_scope
-from secmatrix.models import BackupArchive
+from secmatrix.models import BackupArchive, DownloadToken
 from secmatrix.services import backup
 from secmatrix.services.backup import spec
 
@@ -154,8 +156,98 @@ class BackupArchiveListView(APIView):
         return Response({"archives": [_archive_dict(a) for a in qs]})
 
 
+def _stream_archive(archive):
+    """Return a streaming download response for a backup bundle.
+
+    Backups can be several GB, so in production we hand the file to nginx via
+    X-Accel-Redirect: the uwsgi worker returns immediately (empty body) and
+    nginx streams the file straight off disk, never buffering it in Python, the
+    worker, or the browser. Enabled by BACKUP_X_ACCEL (set in the Docker image,
+    where nginx mounts the backups dir at BACKUP_X_ACCEL_LOCATION). Without it
+    (e.g. `manage.py runserver` in dev) we fall back to a chunked FileResponse,
+    which also streams and never loads the whole file into memory.
+    """
+    filename = archive.filename or f"{archive.id}.tar.gz"
+    disposition = f"attachment; filename*=UTF-8''{quote(filename)}"
+
+    if getattr(settings, "BACKUP_X_ACCEL", False):
+        location = settings.BACKUP_X_ACCEL_LOCATION.rstrip("/")
+        resp = HttpResponse(content_type="application/gzip")
+        resp["X-Accel-Redirect"] = f"{location}/{archive.id}.tar.gz"
+        resp["Content-Disposition"] = disposition
+        try:
+            resp["Content-Length"] = str(os.path.getsize(archive.file_path()))
+        except OSError:
+            pass
+        return resp
+
+    resp = FileResponse(open(archive.file_path(), "rb"),
+                        content_type="application/gzip")
+    resp["Content-Disposition"] = disposition
+    return resp
+
+
+class BackupArchiveDownloadTokenView(APIView):
+    """Mint a short-lived single-use token to download a backup. Admin only.
+
+    The browser then downloads natively from BackupDownloadView (no auth header
+    needed, no front-end buffering). Access is enforced here, when minting."""
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(summary="Gerar token de download de backup")
+    @require_scope(required_scope="admin")
+    def post(self, request, pk):
+        try:
+            a = BackupArchive.objects.get(pk=pk, enabled=True)
+        except BackupArchive.DoesNotExist:
+            return Response({"detail": "Backup não encontrado."},
+                            status=status.HTTP_404_NOT_FOUND)
+        if a.status != "completed" or not os.path.isfile(a.file_path()):
+            return Response({"detail": "Backup indisponível."},
+                            status=status.HTTP_409_CONFLICT)
+        tok = DownloadToken.create_for_archive(user=request.user, archive=a)
+        return Response({"token": tok.token})
+
+
+class BackupDownloadView(APIView):
+    """Stream a backup bundle natively using a single-use token (no buffering).
+
+    Public (token-authenticated) so the browser can download it directly via a
+    plain navigation; the access check happened when the token was minted."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    @extend_schema(summary="Baixar backup via token de uso único")
+    def get(self, request):
+        token_str = request.query_params.get("token")
+        if not token_str:
+            return Response({"detail": "Token não fornecido."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        try:
+            tok = DownloadToken.objects.select_related("archive").get(token=token_str)
+        except DownloadToken.DoesNotExist:
+            return Response({"detail": "Token inválido."},
+                            status=status.HTTP_403_FORBIDDEN)
+        if not tok.is_valid() or tok.archive_id is None:
+            return Response({"detail": "Token expirado ou já utilizado."},
+                            status=status.HTTP_403_FORBIDDEN)
+
+        tok.uses = (tok.uses or 0) + 1
+        tok.used = tok.uses >= tok.max_uses
+        tok.save(update_fields=["uses", "used"])
+
+        a = tok.archive
+        if not a or not a.enabled or a.status != "completed" or not os.path.isfile(a.file_path()):
+            return Response({"detail": "Backup indisponível."},
+                            status=status.HTTP_409_CONFLICT)
+        return _stream_archive(a)
+
+
 class BackupArchiveDownloadView(APIView):
-    """Download a completed backup bundle. Admin only."""
+    """Download a completed backup bundle via Bearer auth (API/programmatic).
+
+    The admin UI uses the token + native-download flow instead
+    (BackupArchiveDownloadTokenView → BackupDownloadView)."""
     permission_classes = [IsAuthenticated]
 
     @extend_schema(summary="Baixar backup gerado")
@@ -169,9 +261,7 @@ class BackupArchiveDownloadView(APIView):
         if a.status != "completed" or not os.path.isfile(a.file_path()):
             return Response({"detail": "Backup indisponível."},
                             status=status.HTTP_409_CONFLICT)
-        return FileResponse(open(a.file_path(), "rb"), as_attachment=True,
-                            filename=a.filename or f"{a.id}.tar.gz",
-                            content_type="application/gzip")
+        return _stream_archive(a)
 
 
 class BackupArchiveDeleteView(APIView):

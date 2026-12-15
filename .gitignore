@@ -137,6 +137,8 @@ GitHub.sublime-settings
 
 # Data volumes
 secmatrix_data/
+# Dev container resolves DATA_DIR to backend/data (RSA key, .env, backups).
+backend/data/
 
 # Node
 node_modules/

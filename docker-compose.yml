@@ -36,6 +36,7 @@ services:
       TZ: "America/Sao_Paulo"
       APP_VERSION: "${APP_VERSION:-}"
       DEBUG: "False"
+      BACKUP_X_ACCEL: "True"
       POSTGRES_HOST: "postgres"
       POSTGRES_PORT: "5432"
       POSTGRES_DB: "secmatrix"
@@ -75,6 +76,8 @@ services:
       - "10443:443"
     volumes:
       - ./secmatrix_data/tls:/etc/nginx/tls
+      # Backup bundles, served directly by nginx via X-Accel-Redirect.
+      - ./secmatrix_data/backups:/backups:ro
     environment:
       TZ: "America/Sao_Paulo"
     depends_on:
