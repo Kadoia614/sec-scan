@@ -10,6 +10,7 @@ path. Nothing here knows about any specific resource.
 import base64
 import importlib
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APIRequestFactory, force_authenticate
 
 _factory = APIRequestFactory()
@@ -35,7 +36,20 @@ def call_api(tool, user, scope, arguments):
     path = tool["path"].format(**url_kwargs)
 
     method = tool["method"].lower()
-    if method in ("get", "delete"):
+    if tool.get("upload"):
+        # Multipart upload: a base64 file plus any extra form fields in `data`.
+        file_b64 = arguments.get("file_base64")
+        file_name = arguments.get("file_name")
+        if not file_b64 or not file_name:
+            raise ValueError("file_base64 e file_name são obrigatórios.")
+        try:
+            raw = base64.b64decode(file_b64)
+        except Exception:
+            raise ValueError("file_base64 inválido (base64 esperado).")
+        form = {k: v for k, v in (arguments.get("data") or {}).items()}
+        form["file"] = SimpleUploadedFile(file_name, raw)
+        request = getattr(_factory, method)(path, data=form, format="multipart")
+    elif method in ("get", "delete"):
         request = getattr(_factory, method)(path, data=arguments.get("query") or {})
     else:
         request = getattr(_factory, method)(

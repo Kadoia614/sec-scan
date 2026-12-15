@@ -28,22 +28,30 @@ place and the API and MCP can never drift. Adding/removing a tool is editing
 
 ### Least privilege
 
-MCP exposes **only** these resources:
+MCP gives **full UI parity for a test and its findings**, plus the supporting
+catalogs:
 
 | Resource | Access |
 |---|---|
 | Empresas (companies) | read + write |
-| Testes (pentests) | read + write |
-| Apontamentos (activities) + evidências | read + write |
+| Testes (pentests): CRUD, close/reopen, merge, members, dashboard, history, MITRE/OWASP nav + heatmaps, unlinked activities, methodology template | read + write |
+| Apontamentos (activities): CRUD, clone, reorder, shares | read + write |
+| Evidências: texto + **upload de arquivo/print/imagem (base64)**, update, delete, reorder | read + write |
+| Blue/Purple Team: detecções, respostas, evidências de detecção, posições táticas, refutar | read + write |
+| Retestes, Escopo, Cronograma, Requisitos | read + write |
 | Tipos de teste (pentest types) | read + write |
 | Relatórios (reports, incl. PDF/PPTX download) | read + write |
 | Frameworks | **read-only** |
 | Temas de relatório (report themes) | **read-only** |
 
+`activity_evidence_upload`, `detection_evidence_upload` and
+`retest_evidence_upload` take a base64 `file_base64` + `file_name` (+ optional
+`data` form fields); text evidences use `*_evidence_add_text` with
+`data: {content, file_type, name}`.
+
 **Never exposed:** user management, ChatGPT settings, and the **Backup/Restore**
 engine (backup is super-admin + interactive-session only, blocked from API and
-MCP). Also not exposed: PPTX templates, detections, scope/schedule/requirements/
-retests.
+MCP).
 
 - A **read-only** PAT sees only read tools; write tools are hidden and refused.
 - The agent inherits the token user's permissions — it cannot see or do anything

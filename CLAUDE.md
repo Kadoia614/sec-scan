@@ -54,10 +54,15 @@ API uses (`services/mcp/dispatch.py` force-authenticates an internal request and
 calls the view), so permissions, serializers and business rules are enforced in
 exactly one place. **Never add resource logic to the MCP layer** — if MCP needs
 something, it points at an existing API view (adding one to the API first if
-needed). Adding/removing a tool = editing `services/mcp/tools.py` only. MCP
-exposes **only**: companies, pentests, activities (apontamentos), pentest types,
-reports, and — read-only — frameworks and report themes. It must **never** expose
-user management, ChatGPT settings, or Backup. See `MCP.md`.
+needed). Adding/removing a tool = editing `services/mcp/tools.py` only.
+
+MCP must give **full UI parity for a test and its findings**: pentests (incl.
+members, merge, nav/heatmaps, history), apontamentos (activities) with full
+evidence management (text + file/print/image upload via base64, update, delete,
+reorder, shares), Blue/Purple Team (detections, responses, detection evidences,
+tactical positions), retests, scope, schedule, requirements — plus companies,
+pentest types, reports, and read-only frameworks and report themes. It must
+**never** expose user management, ChatGPT settings, or Backup. See `MCP.md`.
 
 ### 4. Backup/Restore is super-admin + interactive-session only
 

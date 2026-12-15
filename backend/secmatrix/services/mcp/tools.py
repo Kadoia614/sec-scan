@@ -6,18 +6,23 @@ enforces. Nothing here re-implements logic — adding a tool means pointing at a
 view. This is deliberate (see the project rule in CLAUDE.md): the MCP surface
 must stay a projection of the API so the two can never drift or disagree.
 
-ONLY these resources are exposed (by product decision):
+Exposed resources (by product decision): everything a user can do to a test and
+its findings from the UI —
   - Empresas (companies)
-  - Testes (pentests)
-  - Apontamentos (activities + evidence listing)
+  - Testes (pentests): CRUD, close/reopen, merge, members, dashboard, history,
+    MITRE/OWASP nav + heatmaps, unlinked activities, methodology template
+  - Apontamentos (activities): CRUD, clone, reorder, shares, and full evidence
+    management (text + file/print/image upload via base64, update, delete, reorder)
+  - Blue/Purple Team: detections, responses, detection evidences, tactical
+    positions, refute
+  - Retestes, Escopo, Cronograma, Requisitos
   - Tipos de teste (pentest types)
   - Relatórios (reports, incl. PDF/PPTX download)
   - Frameworks (read-only)
   - Temas de relatório (read-only)
 
-Never exposed: user management, ChatGPT settings, backup, PPTX templates,
-detections, scope/schedule/requirements/retests. If it is not in TOOLS, MCP
-cannot reach it.
+Never exposed: user management, ChatGPT settings, and Backup. If it is not in
+TOOLS, MCP cannot reach it.
 
 Tool fields:
   name        unique MCP tool name
@@ -139,6 +144,97 @@ TOOLS = [
         "path_params": [["pentest_id", "pk"]], "body": "json",
     },
 
+    {
+        "name": "pentest_merge", "title": "Mesclar testes", "access": "write",
+        "description": "Mescla outro teste neste. data conforme a API.",
+        "view": "secmatrix.views.pentest.PentestMergeView",
+        "method": "post", "path": "/api/pentests/{pk}/merge/",
+        "path_params": [["pentest_id", "pk"]], "body": "json",
+    },
+    {
+        "name": "pentest_history", "title": "Histórico de testes", "access": "read",
+        "description": "Lista o histórico de testes.",
+        "view": "secmatrix.views.pentest.PentestHistoryListView",
+        "method": "get", "path": "/api/pentests/history/", "query": True,
+    },
+    {
+        "name": "pentest_members_list", "title": "Listar membros do teste",
+        "access": "read",
+        "description": "Lista os membros (equipe) de um teste.",
+        "view": "secmatrix.views.pentest.PentestMemberListCreateView",
+        "method": "get", "path": "/api/pentests/{pk}/members/",
+        "path_params": [["pentest_id", "pk"]],
+    },
+    {
+        "name": "pentest_member_add", "title": "Adicionar membro", "access": "write",
+        "description": "Adiciona um membro ao teste. data conforme a API.",
+        "view": "secmatrix.views.pentest.PentestMemberListCreateView",
+        "method": "post", "path": "/api/pentests/{pk}/members/",
+        "path_params": [["pentest_id", "pk"]], "body": "json",
+    },
+    {
+        "name": "pentest_member_update", "title": "Atualizar membro", "access": "write",
+        "description": "Atualiza um membro do teste (papel/equipe).",
+        "view": "secmatrix.views.pentest.PentestMemberDetailView",
+        "method": "put", "path": "/api/pentests/{pk}/members/{member_pk}/",
+        "path_params": [["pentest_id", "pk"], ["member_id", "member_pk"]],
+        "body": "json",
+    },
+    {
+        "name": "pentest_member_remove", "title": "Remover membro", "access": "write",
+        "description": "Remove um membro do teste.",
+        "view": "secmatrix.views.pentest.PentestMemberDetailView",
+        "method": "delete", "path": "/api/pentests/{pk}/members/{member_pk}/",
+        "path_params": [["pentest_id", "pk"], ["member_id", "member_pk"]],
+    },
+    {
+        "name": "pentest_mitre_nav", "title": "MITRE Navigator do teste",
+        "access": "read",
+        "description": "Dados do ATT&CK Navigator (técnicas/táticas) do teste.",
+        "view": "secmatrix.views.pentest.PentestMitreNavView",
+        "method": "get", "path": "/api/pentests/{pk}/mitre-nav/",
+        "path_params": [["pentest_id", "pk"]],
+    },
+    {
+        "name": "pentest_mitre_heatmap", "title": "MITRE heatmap do teste",
+        "access": "read",
+        "description": "Heatmap MITRE ATT&CK do teste.",
+        "view": "secmatrix.views.pentest.PentestMitreHeatmapView",
+        "method": "get", "path": "/api/pentests/{pk}/mitre-heatmap/",
+        "path_params": [["pentest_id", "pk"]],
+    },
+    {
+        "name": "pentest_owasp_nav", "title": "OWASP nav do teste", "access": "read",
+        "description": "Navegação OWASP (itens/cobertura) do teste.",
+        "view": "secmatrix.views.pentest.PentestOwaspNavView",
+        "method": "get", "path": "/api/pentests/{pk}/owasp-nav/",
+        "path_params": [["pentest_id", "pk"]],
+    },
+    {
+        "name": "pentest_owasp_heatmap", "title": "OWASP heatmap do teste",
+        "access": "read",
+        "description": "Heatmap OWASP do teste.",
+        "view": "secmatrix.views.pentest.PentestOwaspHeatmapView",
+        "method": "get", "path": "/api/pentests/{pk}/owasp-heatmap/",
+        "path_params": [["pentest_id", "pk"]],
+    },
+    {
+        "name": "pentest_unlinked_activities", "title": "Apontamentos sem vínculo",
+        "access": "read",
+        "description": "Lista apontamentos do teste sem vínculo com framework.",
+        "view": "secmatrix.views.pentest.PentestUnlinkedActivitiesView",
+        "method": "get", "path": "/api/pentests/{pk}/unlinked-activities/",
+        "path_params": [["pentest_id", "pk"]],
+    },
+    {
+        "name": "pentest_methodology_template", "title": "Template de metodologia",
+        "access": "read",
+        "description": "Template de metodologia do teste.",
+        "view": "secmatrix.views.pentest.PentestMethodologyTemplateView",
+        "method": "get", "path": "/api/pentests/{pk}/methodology-template/",
+        "path_params": [["pentest_id", "pk"]],
+    },
+
     # ---- Apontamentos (activities) --------------------------------------
     {
         "name": "activities_list", "title": "Listar apontamentos", "access": "read",
@@ -197,6 +293,266 @@ TOOLS = [
         "body": "json",
     },
 
+    {
+        "name": "activities_reorder", "title": "Reordenar apontamentos",
+        "access": "write",
+        "description": "Reordena os apontamentos de um teste. data conforme a API.",
+        "view": "secmatrix.views.activity.ActivityReorderView",
+        "method": "post", "path": "/api/pentests/{pk}/activities/reorder/",
+        "path_params": [["pentest_id", "pk"]], "body": "json",
+    },
+    {
+        "name": "activity_shares_list", "title": "Listar compartilhamentos",
+        "access": "read",
+        "description": "Lista os compartilhamentos de um apontamento.",
+        "view": "secmatrix.views.activity.ActivityShareListCreateView",
+        "method": "get",
+        "path": "/api/pentests/{pk}/activities/{activity_pk}/shares/",
+        "path_params": [["pentest_id", "pk"], ["activity_id", "activity_pk"]],
+    },
+    {
+        "name": "activity_share_create", "title": "Compartilhar apontamento",
+        "access": "write",
+        "description": "Cria um compartilhamento de apontamento. data conforme a API.",
+        "view": "secmatrix.views.activity.ActivityShareListCreateView",
+        "method": "post",
+        "path": "/api/pentests/{pk}/activities/{activity_pk}/shares/",
+        "path_params": [["pentest_id", "pk"], ["activity_id", "activity_pk"]],
+        "body": "json",
+    },
+    {
+        "name": "activity_share_delete", "title": "Remover compartilhamento",
+        "access": "write",
+        "description": "Remove um compartilhamento de apontamento.",
+        "view": "secmatrix.views.activity.ActivityShareDeleteView",
+        "method": "delete",
+        "path": "/api/pentests/{pk}/activities/{activity_pk}/shares/{share_pk}/",
+        "path_params": [["pentest_id", "pk"], ["activity_id", "activity_pk"],
+                        ["share_id", "share_pk"]],
+    },
+    {
+        "name": "activity_evidence_add_text", "title": "Adicionar evidência de texto",
+        "access": "write",
+        "description": "Cria uma evidência textual (nota, texto, código-fonte ou "
+                       "body_text). data: {content, file_type, name}.",
+        "view": "secmatrix.views.activity.ActivityEvidenceListCreateView",
+        "method": "post",
+        "path": "/api/pentests/{pk}/activities/{activity_pk}/evidences/",
+        "path_params": [["pentest_id", "pk"], ["activity_id", "activity_pk"]],
+        "body": "json",
+    },
+    {
+        "name": "activity_evidence_upload", "title": "Enviar evidência (arquivo)",
+        "access": "write",
+        "description": "Envia uma evidência de arquivo (print, imagem, PDF, etc.) "
+                       "via base64. Tipo de imagem é autodetectado; data opcional "
+                       "{name, file_type}.",
+        "view": "secmatrix.views.activity.ActivityEvidenceListCreateView",
+        "method": "post",
+        "path": "/api/pentests/{pk}/activities/{activity_pk}/evidences/",
+        "path_params": [["pentest_id", "pk"], ["activity_id", "activity_pk"]],
+        "upload": True,
+    },
+    {
+        "name": "activity_evidence_update", "title": "Atualizar evidência",
+        "access": "write",
+        "description": "Atualiza uma evidência (data: name, content, order, "
+                       "file_type). content só para tipos textuais.",
+        "view": "secmatrix.views.activity.ActivityEvidenceDetailView",
+        "method": "patch",
+        "path": "/api/pentests/{pk}/activities/{activity_pk}/evidences/{evidence_pk}/",
+        "path_params": [["pentest_id", "pk"], ["activity_id", "activity_pk"],
+                        ["evidence_id", "evidence_pk"]],
+        "body": "json",
+    },
+    {
+        "name": "activity_evidence_delete", "title": "Excluir evidência",
+        "access": "write",
+        "description": "Exclui uma evidência de um apontamento.",
+        "view": "secmatrix.views.activity.ActivityEvidenceDetailView",
+        "method": "delete",
+        "path": "/api/pentests/{pk}/activities/{activity_pk}/evidences/{evidence_pk}/",
+        "path_params": [["pentest_id", "pk"], ["activity_id", "activity_pk"],
+                        ["evidence_id", "evidence_pk"]],
+    },
+    {
+        "name": "activity_evidences_reorder", "title": "Reordenar evidências",
+        "access": "write",
+        "description": "Reordena as evidências de um apontamento. data: "
+                       "{order: [evidence_id, ...]}.",
+        "view": "secmatrix.views.activity.ActivityEvidenceReorderView",
+        "method": "post",
+        "path": "/api/pentests/{pk}/activities/{activity_pk}/evidences/reorder/",
+        "path_params": [["pentest_id", "pk"], ["activity_id", "activity_pk"]],
+        "body": "json",
+    },
+
+    # ---- Blue/Purple Team (detecções e respostas) -----------------------
+    {
+        "name": "detection_tools_list", "title": "Listar ferramentas de detecção",
+        "access": "read",
+        "description": "Lista as ferramentas de detecção cadastradas (SIEM/EDR/etc.).",
+        "view": "secmatrix.views.detection.DetectionToolListView",
+        "method": "get", "path": "/api/detection-tools/", "query": True,
+    },
+    {
+        "name": "tactical_positions_list", "title": "Listar posições táticas",
+        "access": "read",
+        "description": "Lista as posições táticas de um teste.",
+        "view": "secmatrix.views.detection.TacticalPositionListCreateView",
+        "method": "get", "path": "/api/pentests/{pk}/tactical-positions/",
+        "path_params": [["pentest_id", "pk"]], "query": True,
+    },
+    {
+        "name": "tactical_position_create", "title": "Criar posição tática",
+        "access": "write",
+        "description": "Cria uma posição tática no teste.",
+        "view": "secmatrix.views.detection.TacticalPositionListCreateView",
+        "method": "post", "path": "/api/pentests/{pk}/tactical-positions/",
+        "path_params": [["pentest_id", "pk"]], "body": "json",
+    },
+    {
+        "name": "detections_list", "title": "Listar detecções", "access": "read",
+        "description": "Lista as detecções (Blue/Purple Team) de um teste.",
+        "view": "secmatrix.views.detection.DetectionLogListCreateView",
+        "method": "get", "path": "/api/pentests/{pk}/detections/",
+        "path_params": [["pentest_id", "pk"]], "query": True,
+    },
+    {
+        "name": "detection_metrics", "title": "Métricas de detecção", "access": "read",
+        "description": "Métricas consolidadas de detecção/resposta do teste.",
+        "view": "secmatrix.views.detection.DetectionMetricsView",
+        "method": "get", "path": "/api/pentests/{pk}/detections/metrics/",
+        "path_params": [["pentest_id", "pk"]],
+    },
+    {
+        "name": "detection_get", "title": "Obter detecção", "access": "read",
+        "description": "Detalha uma detecção.",
+        "view": "secmatrix.views.detection.DetectionLogDetailView",
+        "method": "get", "path": "/api/pentests/{pk}/detections/{detection_pk}/",
+        "path_params": [["pentest_id", "pk"], ["detection_id", "detection_pk"]],
+    },
+    {
+        "name": "detection_create", "title": "Criar detecção", "access": "write",
+        "description": "Registra uma detecção (Blue/Purple Team).",
+        "view": "secmatrix.views.detection.DetectionLogListCreateView",
+        "method": "post", "path": "/api/pentests/{pk}/detections/",
+        "path_params": [["pentest_id", "pk"]], "body": "json",
+    },
+    {
+        "name": "detection_update", "title": "Atualizar detecção", "access": "write",
+        "description": "Atualiza uma detecção.",
+        "view": "secmatrix.views.detection.DetectionLogDetailView",
+        "method": "put", "path": "/api/pentests/{pk}/detections/{detection_pk}/",
+        "path_params": [["pentest_id", "pk"], ["detection_id", "detection_pk"]],
+        "body": "json",
+    },
+    {
+        "name": "detection_delete", "title": "Excluir detecção", "access": "write",
+        "description": "Exclui uma detecção.",
+        "view": "secmatrix.views.detection.DetectionLogDetailView",
+        "method": "delete", "path": "/api/pentests/{pk}/detections/{detection_pk}/",
+        "path_params": [["pentest_id", "pk"], ["detection_id", "detection_pk"]],
+    },
+    {
+        "name": "detection_refute", "title": "Refutar detecção", "access": "write",
+        "description": "Refuta uma detecção (Red/Purple Team). data conforme a API.",
+        "view": "secmatrix.views.detection.DetectionRefuteView",
+        "method": "post",
+        "path": "/api/pentests/{pk}/detections/{detection_pk}/refute/",
+        "path_params": [["pentest_id", "pk"], ["detection_id", "detection_pk"]],
+        "body": "json",
+    },
+    {
+        "name": "detection_responses_list", "title": "Listar respostas", "access": "read",
+        "description": "Lista as respostas (ações do Blue Team) de uma detecção.",
+        "view": "secmatrix.views.detection.ResponseLogListCreateView",
+        "method": "get",
+        "path": "/api/pentests/{pk}/detections/{detection_pk}/responses/",
+        "path_params": [["pentest_id", "pk"], ["detection_id", "detection_pk"]],
+    },
+    {
+        "name": "detection_response_create", "title": "Criar resposta", "access": "write",
+        "description": "Registra uma resposta para uma detecção.",
+        "view": "secmatrix.views.detection.ResponseLogListCreateView",
+        "method": "post",
+        "path": "/api/pentests/{pk}/detections/{detection_pk}/responses/",
+        "path_params": [["pentest_id", "pk"], ["detection_id", "detection_pk"]],
+        "body": "json",
+    },
+    {
+        "name": "detection_response_update", "title": "Atualizar resposta", "access": "write",
+        "description": "Atualiza uma resposta de detecção.",
+        "view": "secmatrix.views.detection.ResponseLogDetailView",
+        "method": "put",
+        "path": "/api/pentests/{pk}/detections/{detection_pk}/responses/{response_pk}/",
+        "path_params": [["pentest_id", "pk"], ["detection_id", "detection_pk"],
+                        ["response_id", "response_pk"]],
+        "body": "json",
+    },
+    {
+        "name": "detection_response_delete", "title": "Excluir resposta", "access": "write",
+        "description": "Exclui uma resposta de detecção.",
+        "view": "secmatrix.views.detection.ResponseLogDetailView",
+        "method": "delete",
+        "path": "/api/pentests/{pk}/detections/{detection_pk}/responses/{response_pk}/",
+        "path_params": [["pentest_id", "pk"], ["detection_id", "detection_pk"],
+                        ["response_id", "response_pk"]],
+    },
+    {
+        "name": "detection_evidences_list", "title": "Listar evidências da detecção",
+        "access": "read",
+        "description": "Lista as evidências de uma detecção.",
+        "view": "secmatrix.views.detection.DetectionEvidenceListCreateView",
+        "method": "get",
+        "path": "/api/pentests/{pk}/detections/{detection_pk}/evidences/",
+        "path_params": [["pentest_id", "pk"], ["detection_id", "detection_pk"]],
+    },
+    {
+        "name": "detection_evidence_add_text", "title": "Evidência de detecção (texto)",
+        "access": "write",
+        "description": "Cria uma evidência textual na detecção. data: "
+                       "{content, file_type, name}.",
+        "view": "secmatrix.views.detection.DetectionEvidenceListCreateView",
+        "method": "post",
+        "path": "/api/pentests/{pk}/detections/{detection_pk}/evidences/",
+        "path_params": [["pentest_id", "pk"], ["detection_id", "detection_pk"]],
+        "body": "json",
+    },
+    {
+        "name": "detection_evidence_upload", "title": "Evidência de detecção (arquivo)",
+        "access": "write",
+        "description": "Envia uma evidência de arquivo (print/imagem/etc.) para a "
+                       "detecção via base64.",
+        "view": "secmatrix.views.detection.DetectionEvidenceListCreateView",
+        "method": "post",
+        "path": "/api/pentests/{pk}/detections/{detection_pk}/evidences/",
+        "path_params": [["pentest_id", "pk"], ["detection_id", "detection_pk"]],
+        "upload": True,
+    },
+    {
+        "name": "detection_evidence_update", "title": "Atualizar evidência da detecção",
+        "access": "write",
+        "description": "Atualiza uma evidência de detecção (data: name, content, "
+                       "order, file_type).",
+        "view": "secmatrix.views.detection.DetectionEvidenceDetailView",
+        "method": "patch",
+        "path": "/api/pentests/{pk}/detections/{detection_pk}/evidences/{evidence_pk}/",
+        "path_params": [["pentest_id", "pk"], ["detection_id", "detection_pk"],
+                        ["evidence_id", "evidence_pk"]],
+        "body": "json",
+    },
+    {
+        "name": "detection_evidence_delete", "title": "Excluir evidência da detecção",
+        "access": "write",
+        "description": "Exclui uma evidência de detecção.",
+        "view": "secmatrix.views.detection.DetectionEvidenceDetailView",
+        "method": "delete",
+        "path": "/api/pentests/{pk}/detections/{detection_pk}/evidences/{evidence_pk}/",
+        "path_params": [["pentest_id", "pk"], ["detection_id", "detection_pk"],
+                        ["evidence_id", "evidence_pk"]],
+    },
+
     # ---- Tipos de teste --------------------------------------------------
     {
         "name": "pentest_types_list", "title": "Listar tipos de teste",
@@ -235,6 +591,222 @@ TOOLS = [
         "view": "secmatrix.views.pentest_type.PentestTypeDetailView",
         "method": "delete", "path": "/api/pentest-types/{pk}/",
         "path_params": [["pentest_type_id", "pk"]],
+    },
+
+    # ---- Retestes --------------------------------------------------------
+    {
+        "name": "retests_list", "title": "Listar retestes", "access": "read",
+        "description": "Lista os retestes de um teste.",
+        "view": "secmatrix.views.retest.RetestListCreateView",
+        "method": "get", "path": "/api/pentests/{pk}/retests/",
+        "path_params": [["pentest_id", "pk"]], "query": True,
+    },
+    {
+        "name": "retest_create", "title": "Criar reteste", "access": "write",
+        "description": "Cria um reteste. data conforme a API.",
+        "view": "secmatrix.views.retest.RetestListCreateView",
+        "method": "post", "path": "/api/pentests/{pk}/retests/",
+        "path_params": [["pentest_id", "pk"]], "body": "json",
+    },
+    {
+        "name": "retest_get", "title": "Obter reteste", "access": "read",
+        "description": "Detalha um reteste.",
+        "view": "secmatrix.views.retest.RetestDetailView",
+        "method": "get", "path": "/api/pentests/{pk}/retests/{retest_pk}/",
+        "path_params": [["pentest_id", "pk"], ["retest_id", "retest_pk"]],
+    },
+    {
+        "name": "retest_update", "title": "Atualizar reteste", "access": "write",
+        "description": "Atualiza um reteste.",
+        "view": "secmatrix.views.retest.RetestDetailView",
+        "method": "put", "path": "/api/pentests/{pk}/retests/{retest_pk}/",
+        "path_params": [["pentest_id", "pk"], ["retest_id", "retest_pk"]],
+        "body": "json",
+    },
+    {
+        "name": "retest_delete", "title": "Excluir reteste", "access": "write",
+        "description": "Exclui um reteste.",
+        "view": "secmatrix.views.retest.RetestDetailView",
+        "method": "delete", "path": "/api/pentests/{pk}/retests/{retest_pk}/",
+        "path_params": [["pentest_id", "pk"], ["retest_id", "retest_pk"]],
+    },
+    {
+        "name": "retest_activity_get", "title": "Obter apontamento do reteste",
+        "access": "read",
+        "description": "Detalha o estado de um apontamento dentro do reteste.",
+        "view": "secmatrix.views.retest.RetestActivityUpdateView",
+        "method": "get",
+        "path": "/api/pentests/{pk}/retests/{retest_pk}/activities/{retest_activity_pk}/",
+        "path_params": [["pentest_id", "pk"], ["retest_id", "retest_pk"],
+                        ["retest_activity_id", "retest_activity_pk"]],
+    },
+    {
+        "name": "retest_activity_update", "title": "Atualizar apontamento do reteste",
+        "access": "write",
+        "description": "Atualiza o resultado de um apontamento no reteste "
+                       "(ex.: corrigido/pendente). data conforme a API.",
+        "view": "secmatrix.views.retest.RetestActivityUpdateView",
+        "method": "put",
+        "path": "/api/pentests/{pk}/retests/{retest_pk}/activities/{retest_activity_pk}/",
+        "path_params": [["pentest_id", "pk"], ["retest_id", "retest_pk"],
+                        ["retest_activity_id", "retest_activity_pk"]],
+        "body": "json",
+    },
+    {
+        "name": "retest_evidences_list", "title": "Listar evidências do reteste",
+        "access": "read",
+        "description": "Lista as evidências de um apontamento no reteste.",
+        "view": "secmatrix.views.retest.RetestEvidenceListCreateView",
+        "method": "get",
+        "path": "/api/pentests/{pk}/retests/{retest_pk}/activities/{retest_activity_pk}/evidences/",
+        "path_params": [["pentest_id", "pk"], ["retest_id", "retest_pk"],
+                        ["retest_activity_id", "retest_activity_pk"]],
+    },
+    {
+        "name": "retest_evidence_upload", "title": "Enviar evidência do reteste",
+        "access": "write",
+        "description": "Envia uma evidência de arquivo (base64) para um apontamento "
+                       "no reteste.",
+        "view": "secmatrix.views.retest.RetestEvidenceListCreateView",
+        "method": "post",
+        "path": "/api/pentests/{pk}/retests/{retest_pk}/activities/{retest_activity_pk}/evidences/",
+        "path_params": [["pentest_id", "pk"], ["retest_id", "retest_pk"],
+                        ["retest_activity_id", "retest_activity_pk"]],
+        "upload": True,
+    },
+    {
+        "name": "retest_evidence_update", "title": "Atualizar evidência do reteste",
+        "access": "write",
+        "description": "Atualiza uma evidência de reteste.",
+        "view": "secmatrix.views.retest.RetestEvidenceDetailView",
+        "method": "patch",
+        "path": "/api/pentests/{pk}/retests/{retest_pk}/activities/{retest_activity_pk}/evidences/{evidence_pk}/",
+        "path_params": [["pentest_id", "pk"], ["retest_id", "retest_pk"],
+                        ["retest_activity_id", "retest_activity_pk"],
+                        ["evidence_id", "evidence_pk"]],
+        "body": "json",
+    },
+    {
+        "name": "retest_evidence_delete", "title": "Excluir evidência do reteste",
+        "access": "write",
+        "description": "Exclui uma evidência de reteste.",
+        "view": "secmatrix.views.retest.RetestEvidenceDetailView",
+        "method": "delete",
+        "path": "/api/pentests/{pk}/retests/{retest_pk}/activities/{retest_activity_pk}/evidences/{evidence_pk}/",
+        "path_params": [["pentest_id", "pk"], ["retest_id", "retest_pk"],
+                        ["retest_activity_id", "retest_activity_pk"],
+                        ["evidence_id", "evidence_pk"]],
+    },
+
+    # ---- Escopo ----------------------------------------------------------
+    {
+        "name": "scopes_list", "title": "Listar escopo", "access": "read",
+        "description": "Lista os itens de escopo de um teste.",
+        "view": "secmatrix.views.scope.ScopeListCreateView",
+        "method": "get", "path": "/api/pentests/{pk}/scopes/",
+        "path_params": [["pentest_id", "pk"]], "query": True,
+    },
+    {
+        "name": "scope_create", "title": "Criar item de escopo", "access": "write",
+        "description": "Adiciona um item de escopo. data conforme a API.",
+        "view": "secmatrix.views.scope.ScopeListCreateView",
+        "method": "post", "path": "/api/pentests/{pk}/scopes/",
+        "path_params": [["pentest_id", "pk"]], "body": "json",
+    },
+    {
+        "name": "scope_update", "title": "Atualizar item de escopo", "access": "write",
+        "description": "Atualiza um item de escopo.",
+        "view": "secmatrix.views.scope.ScopeDetailView",
+        "method": "put", "path": "/api/pentests/{pk}/scopes/{scope_pk}/",
+        "path_params": [["pentest_id", "pk"], ["scope_id", "scope_pk"]],
+        "body": "json",
+    },
+    {
+        "name": "scope_delete", "title": "Excluir item de escopo", "access": "write",
+        "description": "Exclui um item de escopo.",
+        "view": "secmatrix.views.scope.ScopeDetailView",
+        "method": "delete", "path": "/api/pentests/{pk}/scopes/{scope_pk}/",
+        "path_params": [["pentest_id", "pk"], ["scope_id", "scope_pk"]],
+    },
+
+    # ---- Cronograma ------------------------------------------------------
+    {
+        "name": "schedule_list", "title": "Listar cronograma", "access": "read",
+        "description": "Lista os itens de cronograma de um teste.",
+        "view": "secmatrix.views.scope.ScheduleListCreateView",
+        "method": "get", "path": "/api/pentests/{pk}/schedule/",
+        "path_params": [["pentest_id", "pk"]], "query": True,
+    },
+    {
+        "name": "schedule_create", "title": "Criar item de cronograma", "access": "write",
+        "description": "Adiciona um item ao cronograma. data conforme a API.",
+        "view": "secmatrix.views.scope.ScheduleListCreateView",
+        "method": "post", "path": "/api/pentests/{pk}/schedule/",
+        "path_params": [["pentest_id", "pk"]], "body": "json",
+    },
+    {
+        "name": "schedule_update", "title": "Atualizar item de cronograma",
+        "access": "write",
+        "description": "Atualiza um item do cronograma.",
+        "view": "secmatrix.views.scope.ScheduleDetailView",
+        "method": "put", "path": "/api/pentests/{pk}/schedule/{item_pk}/",
+        "path_params": [["pentest_id", "pk"], ["item_id", "item_pk"]],
+        "body": "json",
+    },
+    {
+        "name": "schedule_delete", "title": "Excluir item de cronograma",
+        "access": "write",
+        "description": "Exclui um item do cronograma.",
+        "view": "secmatrix.views.scope.ScheduleDetailView",
+        "method": "delete", "path": "/api/pentests/{pk}/schedule/{item_pk}/",
+        "path_params": [["pentest_id", "pk"], ["item_id", "item_pk"]],
+    },
+
+    # ---- Requisitos ------------------------------------------------------
+    {
+        "name": "requirements_list", "title": "Listar requisitos", "access": "read",
+        "description": "Lista os requisitos de um teste.",
+        "view": "secmatrix.views.requirement.RequirementListCreateView",
+        "method": "get", "path": "/api/pentests/{pk}/requirements/",
+        "path_params": [["pentest_id", "pk"]], "query": True,
+    },
+    {
+        "name": "requirement_create", "title": "Criar requisito", "access": "write",
+        "description": "Cria um requisito. data conforme a API.",
+        "view": "secmatrix.views.requirement.RequirementListCreateView",
+        "method": "post", "path": "/api/pentests/{pk}/requirements/",
+        "path_params": [["pentest_id", "pk"]], "body": "json",
+    },
+    {
+        "name": "requirement_get", "title": "Obter requisito", "access": "read",
+        "description": "Detalha um requisito.",
+        "view": "secmatrix.views.requirement.RequirementDetailView",
+        "method": "get", "path": "/api/pentests/{pk}/requirements/{requirement_pk}/",
+        "path_params": [["pentest_id", "pk"], ["requirement_id", "requirement_pk"]],
+    },
+    {
+        "name": "requirement_update", "title": "Atualizar requisito", "access": "write",
+        "description": "Atualiza um requisito.",
+        "view": "secmatrix.views.requirement.RequirementDetailView",
+        "method": "put", "path": "/api/pentests/{pk}/requirements/{requirement_pk}/",
+        "path_params": [["pentest_id", "pk"], ["requirement_id", "requirement_pk"]],
+        "body": "json",
+    },
+    {
+        "name": "requirement_delete", "title": "Excluir requisito", "access": "write",
+        "description": "Exclui um requisito.",
+        "view": "secmatrix.views.requirement.RequirementDetailView",
+        "method": "delete", "path": "/api/pentests/{pk}/requirements/{requirement_pk}/",
+        "path_params": [["pentest_id", "pk"], ["requirement_id", "requirement_pk"]],
+    },
+    {
+        "name": "requirement_fulfill", "title": "Cumprir requisito", "access": "write",
+        "description": "Marca/registra o cumprimento de um requisito. data conforme a API.",
+        "view": "secmatrix.views.requirement.RequirementFulfillView",
+        "method": "post",
+        "path": "/api/pentests/{pk}/requirements/{requirement_pk}/fulfill/",
+        "path_params": [["pentest_id", "pk"], ["requirement_id", "requirement_pk"]],
+        "body": "json",
     },
 
     # ---- Relatórios ------------------------------------------------------
@@ -345,7 +917,16 @@ def _input_schema(tool):
         required.append(arg_name)
     if tool.get("query"):
         props["query"] = dict(_QUERY)
-    if tool.get("body"):
+    if tool.get("upload"):
+        props["file_name"] = {"type": "string", "description": "Nome do arquivo com extensão (ex.: print.png)."}
+        props["file_base64"] = {"type": "string", "description": "Conteúdo do arquivo codificado em base64."}
+        props["data"] = {
+            "type": "object",
+            "description": "Campos extras do formulário (ex.: name, file_type).",
+            "additionalProperties": True,
+        }
+        required += ["file_name", "file_base64"]
+    elif tool.get("body"):
         write = tool["access"] == "write"
         props["data"] = _data(write, "Corpo da requisição.")
         if tool["method"] in ("post", "put"):
