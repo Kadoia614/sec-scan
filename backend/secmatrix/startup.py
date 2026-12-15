@@ -69,9 +69,43 @@ def on_startup():
         # Descobre automaticamente os endpoints OIDC do Azure AD (uma vez)
         bootstrap_oidc_from_azure()
 
+        # Garante um tema de relatório padrão ('Default') com os padrões do sistema
+        ensure_default_report_theme()
+
         log.info("Startup ok.")
     except Exception:
         log.exception("Fail running startup tasks.")
+
+
+def ensure_default_report_theme():
+    """Cria um tema de relatório 'Default' quando não houver nenhum tema padrão.
+
+    O tema nasce com os padrões de campo do modelo (cores, cabeçalho/rodapé,
+    tabela de severidade etc.) e recebe os textos de metodologia padrão do
+    sistema. Idempotente: não faz nada se já existir um tema marcado como padrão.
+    """
+    try:
+        from django.db.utils import OperationalError, ProgrammingError
+        from secmatrix.models import ReportTheme
+        from secmatrix.services.default_methodology import (
+            DEFAULT_METHODOLOGY_BY_FRAMEWORK,
+        )
+
+        try:
+            if ReportTheme.objects.filter(is_default=True).exists():
+                return
+
+            ReportTheme.objects.create(
+                name='Default',
+                is_default=True,
+                methodology_by_framework=dict(DEFAULT_METHODOLOGY_BY_FRAMEWORK),
+            )
+            log.info("Tema de relatório padrão 'Default' criado no startup.")
+        except (OperationalError, ProgrammingError):
+            # Banco ainda não migrado (ex.: primeiro boot antes do migrate).
+            log.warning("Tabela de temas indisponível; pulando criação do tema padrão.")
+    except Exception:
+        log.exception("Falha ao garantir o tema de relatório padrão.")
 
 
 def bootstrap_oidc_from_azure():
