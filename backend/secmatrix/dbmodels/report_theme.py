@@ -152,6 +152,23 @@ class ReportTheme(Base):
         help_text='Oculta a arte padrão da capa (escudo, marca d\'água e logo) '
                   'para que apenas as imagens do tema apareçam.',
     )
+    # Hide the subtitle / pentest-name lines and their separators, leaving a
+    # clean title -> client -> date block (e.g. a banner-style cover).
+    cover_hide_subtitle = models.BooleanField(default=False)
+    # Render the client name in the accent colour instead of the title colour.
+    cover_client_accent = models.BooleanField(default=False)
+    # Optional date line on the cover. Empty override falls back to the report
+    # date; show is gated separately so an empty cover stays clean.
+    cover_show_date = models.BooleanField(default=False)
+    cover_date_override = models.CharField(max_length=100, blank=True, default='')
+    # Optional full-width divider rule across the cover (a header band under a
+    # top logo). Position is measured in mm from the top of the page.
+    cover_header_rule = models.BooleanField(default=False)
+    cover_header_rule_mm = models.FloatField(default=48.0)
+    cover_header_rule_color = models.CharField(max_length=20, default='#cccccc')
+    # Explicit distance (mm) from the top of the page to the cover text block.
+    # 0 = auto (measured from a top logo); >0 pins it exactly, for banner covers.
+    cover_content_top_override_mm = models.FloatField(default=0.0)
 
     # Images embedded in the theme itself, as data URIs, so they travel with the
     # theme on JSON export/import. Each item is a dict:
@@ -226,6 +243,18 @@ class ReportTheme(Base):
             if mode == 'background':
                 parts += ['top:0', 'left:0', 'width:210mm', 'height:297mm',
                           'object-fit:cover']
+            elif mode == 'band':
+                # Full-width horizontal photo strip pinned to the top or bottom
+                # edge, cropped with object-fit. height_mm sets the strip height;
+                # offset_y_mm is the gap from the chosen edge (usually 0).
+                edge = img.get('band_edge', 'bottom')
+                if edge not in ('top', 'bottom'):
+                    edge = 'bottom'
+                oy, h = _mm('offset_y_mm'), _mm('height_mm')
+                if h <= 0:
+                    h = 120.0
+                parts += ['left:0', 'width:210mm', f'height:{h}mm',
+                          'object-fit:cover', f'{edge}:{oy}mm']
             else:
                 anchor = img.get('anchor', 'bottom_right')
                 if anchor not in self.IMAGE_ANCHORS:
@@ -263,10 +292,12 @@ class ReportTheme(Base):
                 'data': data,
                 'style': ';'.join(parts) + ';',
                 'is_background': mode == 'background',
+                '_order': 0 if mode == 'background' else (1 if mode == 'band' else 2),
             })
 
-        # Backgrounds first so anchored images render above them.
-        out.sort(key=lambda i: (not i['is_background'],))
+        # Full-bleed backgrounds first, then bands, then anchored overlays, so
+        # DOM order matches intent for images that share a z-index.
+        out.sort(key=lambda i: i['_order'])
         return out
 
     def cover_content_top_offset_mm(self):
@@ -279,7 +310,12 @@ class ReportTheme(Base):
         padding-top that pushes the title below the logo. Images pinned to the
         right half never overlap the title column, so they are ignored. Returns
         0 when nothing collides (the template then keeps its default padding).
+
+        An explicit ``cover_content_top_override_mm`` short-circuits the
+        measurement, letting a banner theme pin the text block precisely.
         """
+        if self.cover_content_top_override_mm and self.cover_content_top_override_mm > 0:
+            return round(float(self.cover_content_top_override_mm), 1)
         GAP_MM = 8.0
         clearance = 0.0
         for img in (self.images or []):

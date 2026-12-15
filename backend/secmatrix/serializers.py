@@ -146,7 +146,12 @@ class ReportThemeSerializer(serializers.ModelSerializer):
             'header_enabled', 'header_text', 'header_color', 'header_show_rule',
             'footer_enabled', 'footer_left_text', 'footer_show_page_numbers',
             'cover_layout', 'cover_title_override', 'cover_show_watermark',
-            'cover_logo_position', 'cover_hide_default_art', 'images',
+            'cover_logo_position', 'cover_hide_default_art',
+            'cover_hide_subtitle', 'cover_client_accent',
+            'cover_show_date', 'cover_date_override',
+            'cover_header_rule', 'cover_header_rule_mm', 'cover_header_rule_color',
+            'cover_content_top_override_mm',
+            'images',
             'extra', 'created', 'updated',
         ]
         read_only_fields = ['id', 'created', 'updated']
@@ -159,7 +164,7 @@ class ReportThemeSerializer(serializers.ModelSerializer):
     _COLOR_FIELDS = (
         'color_primary', 'color_text', 'color_cover_bg', 'color_cover_title',
         'color_cover_accent', 'color_table_header_bg', 'color_table_header_text',
-        'header_color',
+        'header_color', 'cover_header_rule_color',
     )
 
     @staticmethod
@@ -215,9 +220,14 @@ class ReportThemeSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     f'Imagem #{i + 1} excede {self._MAX_IMAGE_BYTES // (1024 * 1024)} MB.'
                 )
-            if img.get('mode') not in (None, '', 'anchored', 'background'):
+            mode = img.get('mode')
+            if mode not in (None, '', 'anchored', 'background', 'band'):
                 raise serializers.ValidationError(
                     f'Imagem #{i + 1}: modo inválido.'
+                )
+            if mode == 'band' and img.get('band_edge') not in (None, '', 'top', 'bottom'):
+                raise serializers.ValidationError(
+                    f'Imagem #{i + 1}: borda da faixa inválida (use "top" ou "bottom").'
                 )
         return value
 

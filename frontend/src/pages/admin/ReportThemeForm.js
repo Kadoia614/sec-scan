@@ -79,6 +79,14 @@ export const EMPTY_THEME = {
   cover_show_watermark: true,
   cover_logo_position: "bottom_right",
   cover_hide_default_art: false,
+  cover_hide_subtitle: false,
+  cover_client_accent: false,
+  cover_show_date: false,
+  cover_date_override: "",
+  cover_header_rule: false,
+  cover_header_rule_mm: 48,
+  cover_header_rule_color: "#cccccc",
+  cover_content_top_override_mm: 0,
   images: [],
 };
 
@@ -565,11 +573,14 @@ export default function ReportThemeForm() {
             />
             <div className="space-y-1 pt-1">
               <Label className="text-xs text-muted-foreground">
-                Título customizado (vazio = padrão por idioma)
+                Título customizado (vazio = padrão por idioma; use Enter para
+                quebrar linhas)
               </Label>
-              <Input
+              <textarea
                 value={form.cover_title_override}
                 onChange={(e) => update("cover_title_override", e.target.value)}
+                rows={3}
+                className="w-full rounded-md border border-border bg-transparent px-2 py-1.5 text-sm"
               />
             </div>
             <div className="space-y-1 pt-1">
@@ -605,6 +616,88 @@ export default function ReportThemeForm() {
               checked={form.cover_show_watermark}
               onChange={(v) => update("cover_show_watermark", v)}
             />
+
+            <div className="pt-2 mt-1 border-t border-border">
+              <p className="text-xs font-medium text-muted-foreground mb-1">
+                Capa banner
+              </p>
+              <ToggleRow
+                label="Ocultar subtítulo/tipo (só título, cliente e data)"
+                checked={form.cover_hide_subtitle}
+                onChange={(v) => update("cover_hide_subtitle", v)}
+              />
+              <ToggleRow
+                label="Nome do cliente em cor de destaque"
+                checked={form.cover_client_accent}
+                onChange={(v) => update("cover_client_accent", v)}
+              />
+              <ToggleRow
+                label="Exibir data na capa"
+                checked={form.cover_show_date}
+                onChange={(v) => update("cover_show_date", v)}
+              />
+              {form.cover_show_date && (
+                <div className="space-y-1 pt-1">
+                  <Label className="text-xs text-muted-foreground">
+                    Data da capa (vazio = data do relatório)
+                  </Label>
+                  <Input
+                    value={form.cover_date_override}
+                    onChange={(e) => update("cover_date_override", e.target.value)}
+                    placeholder="22/10/2026"
+                  />
+                </div>
+              )}
+              <div className="space-y-1 pt-1">
+                <Label className="text-xs text-muted-foreground">
+                  Início do texto a partir do topo (mm; 0 = automático)
+                </Label>
+                <Input
+                  type="number"
+                  value={form.cover_content_top_override_mm}
+                  onChange={(e) =>
+                    update(
+                      "cover_content_top_override_mm",
+                      parseFloat(e.target.value) || 0
+                    )
+                  }
+                  className="w-24"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 mt-1 border-t border-border">
+              <ToggleRow
+                label="Linha divisória na capa (sob logo)"
+                checked={form.cover_header_rule}
+                onChange={(v) => update("cover_header_rule", v)}
+              />
+              {form.cover_header_rule && (
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <label className="text-xs text-muted-foreground">
+                    Posição (mm do topo)
+                    <Input
+                      type="number"
+                      value={form.cover_header_rule_mm}
+                      onChange={(e) =>
+                        update(
+                          "cover_header_rule_mm",
+                          parseFloat(e.target.value) || 0
+                        )
+                      }
+                      className="h-8 mt-0.5"
+                    />
+                  </label>
+                  <div className="self-end">
+                    <ColorRow
+                      label="Cor"
+                      value={form.cover_header_rule_color}
+                      onChange={(v) => update("cover_header_rule_color", v)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           </Section>
 
           <Section icon={ImagePlus} title="Imagens da capa">
@@ -645,6 +738,7 @@ export default function ReportThemeForm() {
                       >
                         <option value="anchored">Ancorado</option>
                         <option value="background">Fundo (capa inteira)</option>
+                        <option value="band">Faixa (largura total)</option>
                       </select>
                       <label className="flex items-center gap-1 text-xs text-muted-foreground">
                         <input
@@ -668,7 +762,45 @@ export default function ReportThemeForm() {
                   </div>
                 </div>
 
-                {im.mode !== "background" && (
+                {im.mode === "band" && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="text-xs text-muted-foreground">
+                      Borda
+                      <select
+                        value={im.band_edge || "bottom"}
+                        onChange={(e) => updateImage(idx, "band_edge", e.target.value)}
+                        className="mt-0.5 w-full h-8 rounded-md border border-border bg-transparent px-2 text-xs"
+                      >
+                        <option value="bottom">Inferior</option>
+                        <option value="top">Superior</option>
+                      </select>
+                    </label>
+                    <label className="text-xs text-muted-foreground">
+                      Altura (mm)
+                      <Input
+                        type="number"
+                        value={im.height_mm}
+                        onChange={(e) =>
+                          updateImage(idx, "height_mm", parseFloat(e.target.value) || 0)
+                        }
+                        className="h-8 mt-0.5"
+                      />
+                    </label>
+                    <label className="text-xs text-muted-foreground col-span-2">
+                      Afastamento da borda (mm)
+                      <Input
+                        type="number"
+                        value={im.offset_y_mm}
+                        onChange={(e) =>
+                          updateImage(idx, "offset_y_mm", parseFloat(e.target.value) || 0)
+                        }
+                        className="h-8 mt-0.5"
+                      />
+                    </label>
+                  </div>
+                )}
+
+                {im.mode === "anchored" && (
                   <div className="grid grid-cols-2 gap-2">
                     <label className="text-xs text-muted-foreground col-span-2">
                       Âncora

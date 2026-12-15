@@ -48,7 +48,8 @@ def _load_company_logo_b64(company):
         return ''
 
 
-def _build_theme_context(theme, strings, company_name, consultant_company):
+def _build_theme_context(theme, strings, company_name, consultant_company,
+                         report_date=''):
     """Resolve a ReportTheme into the flat dict the HTML template consumes.
 
     Header and footer texts fall back to the language defaults when the theme
@@ -103,6 +104,14 @@ def _build_theme_context(theme, strings, company_name, consultant_company):
         'cover_show_watermark': theme.cover_show_watermark,
         'cover_logo_position': theme.cover_logo_position,
         'cover_hide_default_art': theme.cover_hide_default_art,
+        'cover_hide_subtitle': theme.cover_hide_subtitle,
+        'cover_client_accent': theme.cover_client_accent,
+        'cover_show_date': theme.cover_show_date,
+        # Explicit override wins; otherwise fall back to the report date.
+        'cover_date': (theme.cover_date_override or '').strip() or report_date,
+        'cover_header_rule': theme.cover_header_rule,
+        'cover_header_rule_mm': theme.cover_header_rule_mm,
+        'cover_header_rule_color': theme.cover_header_rule_color,
         'cover_images': theme.rendered_cover_images(),
         'cover_content_top_mm': theme.cover_content_top_offset_mm(),
     }
@@ -465,6 +474,7 @@ def collect_report_data(report, white_label=True, theme=None):
 
     theme_ctx = _build_theme_context(
         theme, strings, company.name, consultant_company,
+        report_date=report_date,
     )
 
     return {

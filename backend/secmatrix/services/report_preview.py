@@ -62,6 +62,7 @@ def build_preview_context(theme):
 
     theme_ctx = _build_theme_context(
         theme, strings, _SAMPLE_COMPANY, _SAMPLE_CONSULTANT,
+        report_date='15 de fevereiro de 2026',
     )
 
     findings = [
