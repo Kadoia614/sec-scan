@@ -74,9 +74,10 @@ SECTIONS = [
     {
         "key": "secrets",
         "label": "Segredos de infraestrutura (.env)",
-        "description": "Arquivo .env do servidor (SECRET_KEY, SMTP, OIDC, etc.). "
-                       "A chave privada JWE NÃO é incluída; EMAIL_HOST_PASSWORD e "
-                       "OIDC_CLIENT_SECRET são ofuscados. Bundle sensível.",
+        "description": "Arquivo .env do servidor (SMTP, OIDC, URLs, etc.). "
+                       "A chave privada JWE NÃO é incluída; SECRET_KEY, "
+                       "EMAIL_HOST_PASSWORD e OIDC_CLIENT_SECRET são ofuscados "
+                       "(o destino mantém os seus). Bundle sensível.",
         "models": [],  # file-based, handled specially
         "sensitive": True,
     },
@@ -151,7 +152,7 @@ SINGLETONS = {"UiSettings", "PasswordPolicy", "ChatGPTSettings"}
 # ---------------------------------------------------------------------------
 
 # .env keys whose VALUES are redacted (blanked) in the bundle.
-REDACTED_ENV_KEYS = {"EMAIL_HOST_PASSWORD", "OIDC_CLIENT_SECRET"}
+REDACTED_ENV_KEYS = {"SECRET_KEY", "EMAIL_HOST_PASSWORD", "OIDC_CLIENT_SECRET"}
 
 # The JWE private key file is never bundled.
 EXCLUDED_SECRET_FILES = {"rsa_private.pem"}
