@@ -321,6 +321,50 @@ _STRINGS = {
         'schedule': 'Cronograma',
         'schedule_intro': 'O cronograma a seguir apresenta as fases e marcos do teste de invasão.',
         'methodology': 'Metodologia',
+        'methodology_applied_title': 'Metodologia Aplicada',
+        'methodology_applied_badge': 'Aplicado',
+        'methodology_applied_intro': (
+            'Para conduzir os testes de intrusão, utilizamos uma dentre três diferentes '
+            'abordagens: Black Box, Gray Box ou White Box. Para conduzir este teste, foi '
+            'utilizada a abordagem {applied}:'
+        ),
+        'methodology_rows': [
+            {
+                'key': 'black_box',
+                'label': 'Black Box',
+                'description': (
+                    'Nesta abordagem, o projeto é conduzido "às cegas", replicando cenários '
+                    'onde os atacantes são agentes externos sem quaisquer informações sobre o '
+                    'alvo além do que se encontra publicamente disponível. Durante os testes na '
+                    'metodologia Black Box, a organização, em geral, não possui conhecimento '
+                    'sobre as atividades ofensivas, excetuando-se stakeholders e participantes '
+                    'diretos.'
+                ),
+            },
+            {
+                'key': 'gray_box',
+                'label': 'Gray Box',
+                'description': (
+                    'Na metodologia Gray Box, o projeto é conduzido de dentro da rede '
+                    'corporativa, replicando um agente de ameaça com acesso a informações '
+                    'referentes à organização e com algum nível de acesso à infraestrutura; '
+                    'também poderão ser executados cenários a partir da Internet. Assim como na '
+                    'metodologia Black Box, durante o Gray Box a organização não possui '
+                    'conhecimento sobre a realização do projeto, com exceção de stakeholders e '
+                    'participantes diretos.'
+                ),
+            },
+            {
+                'key': 'white_box',
+                'label': 'White Box',
+                'description': (
+                    'Na abordagem White Box, o projeto é conduzido de dentro da infraestrutura '
+                    'da organização com privilégios de um colaborador/funcionário, replicando o '
+                    'potencial impacto de um insider (ameaça interna) que possui total acesso às '
+                    'informações e aos sistemas da organização.'
+                ),
+            },
+        ],
         'observations': 'Principais Observações de Melhoria dos Controles e Processos',
         'results_summary': 'Sumário dos resultados',
         'severity_classification': 'Tabela de classificação por severidade',
@@ -618,6 +662,48 @@ _STRINGS = {
         'schedule': 'Schedule',
         'schedule_intro': 'The schedule below shows the phases and milestones of the penetration test.',
         'methodology': 'Methodology',
+        'methodology_applied_title': 'Applied Methodology',
+        'methodology_applied_badge': 'Applied',
+        'methodology_applied_intro': (
+            'To conduct the penetration tests, we use one of three different approaches: '
+            'Black Box, Gray Box or White Box. For this engagement, the {applied} approach '
+            'was used:'
+        ),
+        'methodology_rows': [
+            {
+                'key': 'black_box',
+                'label': 'Black Box',
+                'description': (
+                    'In this approach the project is conducted "blind", replicating scenarios '
+                    'where attackers are external agents with no information about the target '
+                    'beyond what is publicly available. During Black Box testing the '
+                    'organization generally has no knowledge of the offensive activities, '
+                    'except for stakeholders and direct participants.'
+                ),
+            },
+            {
+                'key': 'gray_box',
+                'label': 'Gray Box',
+                'description': (
+                    'In the Gray Box methodology the project is conducted from within the '
+                    'corporate network, replicating a threat actor with access to information '
+                    'about the organization and some level of access to the infrastructure; '
+                    'scenarios may also be run from the Internet. As with Black Box, during '
+                    'Gray Box the organization has no knowledge of the engagement, except for '
+                    'stakeholders and direct participants.'
+                ),
+            },
+            {
+                'key': 'white_box',
+                'label': 'White Box',
+                'description': (
+                    'In the White Box approach the project is conducted from within the '
+                    'organization\'s infrastructure with the privileges of an employee, '
+                    'replicating the potential impact of an insider threat with full access to '
+                    'the organization\'s information and systems.'
+                ),
+            },
+        ],
         'observations': 'Key Improvement Observations on Controls and Processes',
         'results_summary': 'Summary of results',
         'severity_classification': 'Severity classification table',

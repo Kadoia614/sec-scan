@@ -520,6 +520,22 @@ def collect_report_data(report, white_label=True, theme=None):
         report_date=report_date,
     )
 
+    # Applied testing methodology (black/gray/white box), shown as a subitem of
+    # the Methodology section when set on the pentest.
+    _methodology_labels = {
+        'black_box': 'Black Box', 'gray_box': 'Gray Box', 'white_box': 'White Box',
+    }
+    applied_methodology_key = pentest.methodology_type or ''
+    applied_methodology_label = _methodology_labels.get(applied_methodology_key, '')
+    methodology_applied_intro = ''
+    if applied_methodology_key:
+        try:
+            methodology_applied_intro = strings['methodology_applied_intro'].format(
+                applied=applied_methodology_label
+            )
+        except (KeyError, IndexError, ValueError):
+            methodology_applied_intro = strings.get('methodology_applied_intro', '')
+
     return {
         't': strings,
         'theme': theme_ctx,
@@ -549,6 +565,9 @@ def collect_report_data(report, white_label=True, theme=None):
         'schedule_gantt_b64': schedule_gantt_b64,
         'has_schedule': bool(schedule_items),
         'methodology': _md_to_html(report.methodology),
+        'applied_methodology_key': applied_methodology_key,
+        'applied_methodology_label': applied_methodology_label,
+        'methodology_applied_intro': methodology_applied_intro,
         'observations': _md_to_html(report.observations),
         'final_considerations': _md_to_html(report.final_considerations),
         'overview_raw': report.overview,
