@@ -90,6 +90,7 @@ def ensure_default_report_theme():
         from secmatrix.services.default_methodology import (
             DEFAULT_METHODOLOGY_BY_FRAMEWORK,
         )
+        from secmatrix.services.default_cover import DEFAULT_COVER_IMAGES
 
         try:
             if ReportTheme.objects.filter(is_default=True).exists():
@@ -99,6 +100,10 @@ def ensure_default_report_theme():
                 name='Default',
                 is_default=True,
                 methodology_by_framework=dict(DEFAULT_METHODOLOGY_BY_FRAMEWORK),
+                # The StrataSec cover art travels with the theme as portable
+                # images; hide the hardcoded default art so it is not drawn twice.
+                images=[dict(img) for img in DEFAULT_COVER_IMAGES],
+                cover_hide_default_art=True,
             )
             log.info("Tema de relatório padrão 'Default' criado no startup.")
         except (OperationalError, ProgrammingError):
