@@ -258,7 +258,7 @@ export default function ReportThemeForm() {
   const generatePdf = async () => {
     setPdfLoading(true);
     try {
-      const res = await api.post("/api/report-themes/preview/?format=pdf", form, {
+      const res = await api.post("/api/report-themes/preview/?output=pdf", form, {
         responseType: "blob",
       });
       const url = URL.createObjectURL(

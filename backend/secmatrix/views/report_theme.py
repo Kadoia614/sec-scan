@@ -121,7 +121,11 @@ class ReportThemePreviewView(APIView):
     """Render a sample report for a theme payload, without persisting it.
 
     POST body is a theme (same shape as ReportThemeSerializer). The query
-    param ``format=pdf`` returns a PDF; anything else returns HTML. Admin only.
+    param ``output=pdf`` returns a PDF; anything else returns HTML. Admin only.
+
+    Note: the parameter is ``output`` (not ``format``) on purpose — DRF reserves
+    ``format`` for content negotiation, so ``?format=pdf`` would 404 before this
+    view ran because no ``pdf`` renderer is registered.
     """
     permission_classes = [IsAuthenticated]
 
@@ -134,7 +138,12 @@ class ReportThemePreviewView(APIView):
     def post(self, request):
         serializer = ReportThemeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        want_pdf = request.query_params.get('format') == 'pdf'
+        # Accept the new 'output' param; keep 'format' as a fallback for any
+        # caller that still sends it (harmless, though DRF 404s on ?format=pdf).
+        want_pdf = 'pdf' in (
+            request.query_params.get('output'),
+            request.query_params.get('format'),
+        )
         try:
             content, content_type = _render_preview(serializer.validated_data, want_pdf)
         except Exception as e:
