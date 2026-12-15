@@ -42,6 +42,11 @@ class MitreTechnique(Base):
     )
     deprecated = models.BooleanField(default=False)
     revoked = models.BooleanField(default=False)
+    # Lowercased bag of words aggregating this technique's own text plus the
+    # names/aliases/descriptions of correlated software, groups, mitigations and
+    # data sources. Built during ingestion so the nav search can match a
+    # technique by complementary info (e.g. a tool name like "bloodhound").
+    search_index = models.TextField(blank=True, default='')
 
     class Meta:
         db_table = 'mitre_technique'

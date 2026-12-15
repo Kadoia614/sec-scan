@@ -191,6 +191,7 @@ class Command(BaseCommand):
             self._ingest_mitigations(stix_index, objects)
             self._ingest_software(stix_index, objects)
             self._ingest_groups(stix_index, objects)
+            self._build_search_index()
 
         self._print_stats()
 
@@ -566,6 +567,43 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             f'  {count} grupos processados ({tech_count} vinculos tecnicas, {sw_count} vinculos software).'
         ))
+
+    def _build_search_index(self):
+        """Aggregate each technique's own text plus the names/aliases/
+        descriptions of its correlated software, groups, mitigations and data
+        sources into a lowercased search_index, so the nav search can match a
+        technique by complementary info (e.g. a tool name like "bloodhound")."""
+        self.stdout.write('Construindo indice de busca das tecnicas...')
+        qs = MitreTechnique.objects.filter(domain=self.domain).prefetch_related(
+            'software', 'groups', 'mitigations', 'data_sources',
+        )
+        count = 0
+        for tech in qs:
+            parts = [
+                tech.mitre_id, tech.name, tech.name_pt,
+                tech.description, tech.detection,
+            ]
+            parts.extend(tech.platforms or [])
+            for sw in tech.software.all():
+                parts.append(sw.name)
+                parts.extend(sw.aliases or [])
+                parts.append(sw.description)
+            for grp in tech.groups.all():
+                parts.append(grp.name)
+                parts.extend(grp.aliases or [])
+                parts.append(grp.description)
+            for mit in tech.mitigations.all():
+                parts.append(mit.name)
+                parts.append(mit.description)
+            for ds in tech.data_sources.all():
+                parts.append(ds.name)
+
+            text = ' '.join(p for p in parts if p).lower()
+            # Collapse whitespace to keep the field compact.
+            text = ' '.join(text.split())
+            MitreTechnique.objects.filter(pk=tech.pk).update(search_index=text)
+            count += 1
+        self.stdout.write(self.style.SUCCESS(f'  {count} indices construidos.'))
 
     def _print_stats(self):
         self.stdout.write('\n' + '=' * 50)
