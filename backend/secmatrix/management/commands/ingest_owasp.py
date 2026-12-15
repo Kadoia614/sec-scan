@@ -13,9 +13,27 @@ import logging
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from secmatrix.models import Framework, OwaspItem
+from secmatrix.models import Activity, Framework, OwaspItem
 
 logger = logging.getLogger(__name__)
+
+
+# When an edition renumbers its items (e.g. Web 2021 -> 2025), this maps each
+# new owasp_id to the old owasp_id(s) it supersedes. The ingest reuses the
+# first superseded row's primary key (so its finding links and test guides are
+# preserved in place) and merges any others into it, re-linking their findings.
+OWASP_ID_SUPERSEDES = {
+    'A01:2025': ['A01:2021', 'A10:2021'],  # BAC absorbs SSRF
+    'A02:2025': ['A05:2021'],
+    'A03:2025': ['A06:2021'],              # Supply Chain expands Vuln. Components
+    'A04:2025': ['A02:2021'],
+    'A05:2025': ['A03:2021'],
+    'A06:2025': ['A04:2021'],
+    'A07:2025': ['A07:2021'],
+    'A08:2025': ['A08:2021'],
+    'A09:2025': ['A09:2021'],
+    # A10:2025 (Mishandling of Exceptional Conditions) is new; no predecessor.
+}
 
 
 # ── OWASP Web Top 10 (2021) ───────────────────────────────────────
@@ -761,7 +779,11 @@ class Command(BaseCommand):
         parser.add_argument(
             '--clear',
             action='store_true',
-            help='Limpar todos os itens OWASP existentes antes da ingestao',
+            help='Limpar todos os itens OWASP existentes antes da ingestao. '
+                 'ATENCAO: remove os itens (e seus test guides) antes de '
+                 'reconstruir, o que desvincula os findings existentes. Sem '
+                 'esta flag, a ingestao atualiza os itens no lugar e preserva '
+                 'os vinculos automaticamente.',
         )
 
     def handle(self, *args, **options):
@@ -808,26 +830,77 @@ class Command(BaseCommand):
         return framework
 
     def _ingest_items(self, framework, items):
-        """Create or update OWASP items for a given framework."""
+        """Create or update OWASP items for a given framework.
+
+        Rows are upserted in place (primary keys preserved), so existing
+        finding links (Activity.owasp_item) and test guides survive. When an
+        edition renumbers its items, OWASP_ID_SUPERSEDES lets a new item reuse
+        the row of the item it replaces and merge any others into it,
+        re-linking their findings by moving the foreign key."""
         self.stdout.write(f'Ingerindo itens de {framework.name}...')
-        count = 0
+        existing = {i.owasp_id: i for i in OwaspItem.objects.filter(framework=framework)}
+        count = merged = relinked = 0
 
         for item_data in items:
-            OwaspItem.objects.update_or_create(
-                framework=framework,
-                owasp_id=item_data['owasp_id'],
-                defaults={
-                    'name': item_data['name'],
-                    'name_pt': item_data['name_pt'],
-                    'description': item_data['description'],
-                    'description_pt': item_data['description_pt'],
-                    'url': item_data['url'],
-                    'order': item_data['order'],
-                },
-            )
+            new_id = item_data['owasp_id']
+            fields = {
+                'name': item_data['name'],
+                'name_pt': item_data['name_pt'],
+                'description': item_data['description'],
+                'description_pt': item_data['description_pt'],
+                'url': item_data['url'],
+                'order': item_data['order'],
+            }
+            supersedes = OWASP_ID_SUPERSEDES.get(new_id, [])
+
+            # Pick a row to reuse so its PK (and thus finding links and test
+            # guides) is preserved: the item's own id first (idempotent
+            # re-run), otherwise the first superseded id still present.
+            target = existing.get(new_id)
+            if target is None:
+                for old_id in supersedes:
+                    if old_id in existing:
+                        target = existing[old_id]
+                        break
+
+            if target is not None:
+                target.owasp_id = new_id
+                for key, value in fields.items():
+                    setattr(target, key, value)
+                target.save()
+            else:
+                target = OwaspItem.objects.create(
+                    framework=framework, owasp_id=new_id, **fields,
+                )
+
+            # Merge any other superseded rows into target: move their test
+            # guides over (preserving PKs, honouring the unique test_id per
+            # item), re-link their findings, then drop the empty row.
+            for old_id in supersedes:
+                old = existing.get(old_id)
+                if old is None or old.pk == target.pk:
+                    continue
+                for guide in old.test_guides.all():
+                    if target.test_guides.filter(test_id=guide.test_id).exists():
+                        guide.delete()
+                    else:
+                        guide.owasp_item = target
+                        guide.save()
+                relinked += Activity.objects.filter(owasp_item=old).update(
+                    owasp_item=target,
+                )
+                old.delete()
+                merged += 1
+
             count += 1
 
-        self.stdout.write(self.style.SUCCESS(f'  {count} itens processados.'))
+        msg = f'  {count} itens processados.'
+        if merged or relinked:
+            msg += (
+                f' Categorias mescladas: {merged}, '
+                f'findings re-vinculados: {relinked}.'
+            )
+        self.stdout.write(self.style.SUCCESS(msg))
 
     def _print_stats(self, processed):
         self.stdout.write('\n' + '=' * 50)

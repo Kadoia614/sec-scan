@@ -15,6 +15,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from secmatrix.models import (
+    Activity,
     MitreTactic, MitreTechnique, MitreMitigation,
     MitreGroup, MitreSoftware, MitreDataSource, MitreDataComponent,
 )
@@ -169,7 +170,11 @@ class Command(BaseCommand):
         parser.add_argument(
             '--clear',
             action='store_true',
-            help='Limpar taticas e tecnicas do dominio informado antes da ingestao',
+            help='Limpar taticas e tecnicas do dominio antes da ingestao. Os '
+                 'findings existentes sao re-vinculados automaticamente pelo '
+                 'MITRE ID apos a reconstrucao; IDs revogados/removidos ficam '
+                 'sem vinculo. Sem esta flag, as linhas sao atualizadas no '
+                 'lugar (PKs preservados) e os vinculos nunca quebram.',
         )
 
     def handle(self, *args, **options):
@@ -183,6 +188,11 @@ class Command(BaseCommand):
             f'Dominio: {self.domain} (kill_chain: {self.kill_chain})'
         ))
 
+        # When clearing, snapshot how existing findings (Activities) are
+        # tagged to this domain's techniques/tactics so we can re-link them to
+        # the rebuilt rows by their stable MITRE ID. Without --clear the rows
+        # are upserted in place (PKs preserved) and the links never break.
+        saved_links = self._snapshot_activity_links() if clear else None
         if clear:
             self._clear_data()
 
@@ -200,8 +210,56 @@ class Command(BaseCommand):
             self._ingest_software(stix_index, objects)
             self._ingest_groups(stix_index, objects)
             self._build_search_index()
+            if saved_links is not None:
+                self._restore_activity_links(saved_links)
 
         self._print_stats()
+
+    def _snapshot_activity_links(self):
+        """Capture activity -> (technique mitre_id, tactic mitre_id) for this
+        domain, so the links can be restored after a clear+rebuild."""
+        techniques = dict(
+            Activity.objects
+            .filter(technique__domain=self.domain)
+            .values_list('id', 'technique__mitre_id')
+        )
+        tactics = dict(
+            Activity.objects
+            .filter(tactic__domain=self.domain)
+            .values_list('id', 'tactic__mitre_id')
+        )
+        return {'techniques': techniques, 'tactics': tactics}
+
+    def _restore_activity_links(self, saved):
+        """Re-link activities to the rebuilt technique/tactic rows by their
+        stable MITRE ID. IDs that no longer exist (revoked/removed) are left
+        unlinked and reported."""
+        tech_by_mid = dict(
+            MitreTechnique.objects.filter(domain=self.domain)
+            .values_list('mitre_id', 'id')
+        )
+        tac_by_mid = dict(
+            MitreTactic.objects.filter(domain=self.domain)
+            .values_list('mitre_id', 'id')
+        )
+
+        def _relink(saved_map, lookup, field):
+            relinked = missing = 0
+            for act_id, mitre_id in saved_map.items():
+                new_id = lookup.get(mitre_id)
+                if new_id:
+                    Activity.objects.filter(id=act_id).update(**{field: new_id})
+                    relinked += 1
+                else:
+                    missing += 1
+            return relinked, missing
+
+        t_ok, t_miss = _relink(saved['techniques'], tech_by_mid, 'technique_id')
+        ta_ok, ta_miss = _relink(saved['tactics'], tac_by_mid, 'tactic_id')
+        self.stdout.write(
+            f'  Re-vinculos de atividades: tecnicas {t_ok} (orfaos: {t_miss}), '
+            f'taticas {ta_ok} (orfaos: {ta_miss}).'
+        )
 
     def _clear_data(self):
         """Clear only the current domain's tactics and techniques. Shared
