@@ -651,7 +651,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
               <div className="border-t border-[#333] p-3">
                 <div className="text-xs text-[#999]">
                   <div className="text-[11px] font-medium text-[#999]">SecMatrix {appVersion || "v1.0.0"}</div>
-                  <div className="text-[10px] text-[#666]">&copy; StrataSec 2026</div>
+                  <div className="text-[10px] text-[#666]">&copy; M4v3r1ck 2026</div>
                 </div>
               </div>
             </div>
@@ -687,7 +687,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
                   <div className="text-xs text-[#999]">
                     <div className="text-[11px] font-medium text-[#999]">SecMatrix {appVersion || "v1.0.0"}</div>
                     <div className="text-[10px] text-[#666]">
-                      &copy; StrataSec 2026
+                      &copy; M4v3r1ck 2026
                     </div>
                   </div>
                 )}
