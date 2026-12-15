@@ -16,6 +16,19 @@ DEFAULT_RISK_COLORS = {
 }
 
 
+def _parse_hex(color):
+    """Parse ``#rgb``/``#rrggbb`` into an (r, g, b) tuple; black on failure."""
+    c = (color or '').strip().lstrip('#')
+    if len(c) == 3:
+        c = ''.join(ch * 2 for ch in c)
+    if len(c) != 6:
+        return (0, 0, 0)
+    try:
+        return (int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16))
+    except ValueError:
+        return (0, 0, 0)
+
+
 def _data_uri_px_size(data_uri):
     """Return the intrinsic (width, height) in pixels of a PNG/JPEG data URI.
 
@@ -370,6 +383,20 @@ class ReportTheme(Base):
                 h = (w * ratio) if w > 0 else 18.0
             clearance = max(clearance, oy + h + GAP_MM)
         return round(clearance, 1)
+
+    def methodology_box_colors(self):
+        """Three accent colours for the Black/Gray/White Box methodology cards,
+        interpolated between the theme's primary and cover-accent colours so the
+        left-border gradient always derives from the current template."""
+        a = _parse_hex(self.color_primary)
+        b = _parse_hex(self.color_cover_accent)
+
+        def lerp(t):
+            return '#%02x%02x%02x' % tuple(
+                round(a[i] + (b[i] - a[i]) * t) for i in range(3)
+            )
+
+        return [lerp(0.0), lerp(0.5), lerp(1.0)]
 
     @classmethod
     def get_default(cls):

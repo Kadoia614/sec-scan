@@ -115,6 +115,16 @@ def build_preview_context(theme):
             )
             break
 
+    # Sample applied approach so the Black/Gray/White Box cards render live in
+    # the theme editor preview (highlighting Gray Box as the applied one).
+    _applied_key = 'gray_box'
+    _applied_label = 'Gray Box'
+    _applied_intro = strings.get('methodology_applied_intro', '')
+    try:
+        _applied_intro = _applied_intro.format(applied=_applied_label)
+    except (KeyError, IndexError, ValueError):
+        pass
+
     return {
         't': strings,
         'theme': theme_ctx,
@@ -145,6 +155,10 @@ def build_preview_context(theme):
         'scope': '<p>Aplicação web de exemplo e seus serviços de apoio.</p>',
         'methodology': methodology_preview,
         'methodology_subitem_count': methodology_subitem_count,
+        'applied_methodology_key': _applied_key,
+        'applied_methodology_label': _applied_label,
+        'methodology_applied_intro': _applied_intro,
+        'method_box_colors': theme.methodology_box_colors(),
         'observations': '',
         'final_considerations': '<p>Considerações finais de exemplo.</p>',
         'overview_raw': '', 'scope_raw': '', 'methodology_raw': '',

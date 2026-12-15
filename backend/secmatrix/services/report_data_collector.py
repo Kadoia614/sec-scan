@@ -587,6 +587,7 @@ def collect_report_data(report, white_label=True, theme=None):
         'applied_methodology_key': applied_methodology_key,
         'applied_methodology_label': applied_methodology_label,
         'methodology_applied_intro': methodology_applied_intro,
+        'method_box_colors': theme.methodology_box_colors(),
         'observations': _md_to_html(report.observations),
         'final_considerations': _md_to_html(report.final_considerations),
         'overview_raw': report.overview,
