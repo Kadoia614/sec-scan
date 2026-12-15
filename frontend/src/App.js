@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "contexts/AuthContext";
+import { UiSettingsProvider } from "contexts/UiSettingsContext";
 import AppLayout from "components/layout/AppLayout";
 import Login from "pages/Login";
 import OidcCallback from "pages/OidcCallback";
@@ -32,6 +33,8 @@ import PentestTypeForm from "pages/admin/PentestTypeForm";
 import PptxTemplates from "pages/admin/PptxTemplates";
 import PptxTemplateDetail from "pages/admin/PptxTemplateDetail";
 import PptxLayoutMapping from "pages/admin/PptxLayoutMapping";
+import ReportThemes from "pages/admin/ReportThemes";
+import ReportThemeForm from "pages/admin/ReportThemeForm";
 import ApiDocs from "pages/admin/ApiDocs";
 import Profile from "pages/Profile";
 import SessionExpiredModal from "components/SessionExpiredModal";
@@ -58,6 +61,7 @@ function App() {
     <div className="App">
       <BrowserRouter>
         <AuthProvider>
+          <UiSettingsProvider>
           <SessionExpiredModal />
           <React.Suspense fallback={null}>
           <Routes>
@@ -102,6 +106,9 @@ function App() {
               <Route path="/admin/pptx-templates/:id" element={<PptxTemplateDetail />} />
               <Route path="/admin/pptx-templates/:id/layouts/:layoutId/mapping" element={<PptxLayoutMapping />} />
               <Route path="/admin/pptx-templates/:id/component/:componentType/mapping" element={<PptxLayoutMapping />} />
+              <Route path="/admin/report-themes" element={<ReportThemes />} />
+              <Route path="/admin/report-themes/new" element={<ReportThemeForm />} />
+              <Route path="/admin/report-themes/:id/edit" element={<ReportThemeForm />} />
               <Route path="/admin/chatgpt" element={<ChatGPTSettingsPage />} />
               <Route path="/admin/settings" element={<AdminSettings />} />
               <Route path="/admin/api-docs" element={<ApiDocs />} />
@@ -112,6 +119,7 @@ function App() {
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
           </React.Suspense>
+          </UiSettingsProvider>
         </AuthProvider>
       </BrowserRouter>
     </div>

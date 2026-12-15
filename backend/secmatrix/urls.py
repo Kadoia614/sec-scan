@@ -67,6 +67,10 @@ from secmatrix.views.requirement import (
     RequirementFulfillView,
 )
 from secmatrix.views.chatgpt import ChatGPTSettingsView, PentestGenerateAITextsView
+from secmatrix.views.ui_settings import UiSettingsView, BrandingUploadView
+from secmatrix.views.report_theme import (
+    ReportThemeListCreateView, ReportThemeDetailView, ReportThemePreviewView,
+)
 from secmatrix.views.pptx_template import (
     PptxTemplateListCreateView, PptxTemplateDetailView,
     PptxTemplateReparseView, PptxTemplateActiveView, PptxTemplateUploadFileView,
@@ -132,6 +136,15 @@ urlpatterns = [
     path('api/users/<uuid:pk>/', UserDetailView.as_view(), name='user-detail'),
     path('api/users/<uuid:pk>/toggle-active/', UserToggleActiveView.as_view(), name='user-toggle-active'),
     path('api/users/<uuid:pk>/reset-password/', UserResetPasswordView.as_view(), name='user-reset-password'),
+
+    # Appearance / Branding
+    path('api/ui-settings/', UiSettingsView.as_view(), name='ui-settings'),
+    path('api/branding/<str:kind>/', BrandingUploadView.as_view(), name='branding'),
+
+    # Report themes (PDF appearance)
+    path('api/report-themes/', ReportThemeListCreateView.as_view(), name='report-theme-list'),
+    path('api/report-themes/preview/', ReportThemePreviewView.as_view(), name='report-theme-preview'),
+    path('api/report-themes/<uuid:pk>/', ReportThemeDetailView.as_view(), name='report-theme-detail'),
 
     # Password Policy
     path('api/password-policy/', SystemPasswordPolicyView.as_view(), name='password-policy'),

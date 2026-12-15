@@ -19,7 +19,7 @@ from django.conf import settings
 from django.db import models
 
 from secmatrix.models import (
-    Activity, CompanyMember, PentestMember, Report,
+    Activity, CompanyMember, PentestMember, Report, ReportTheme,
     Retest, RetestActivity, User,
 )
 from secmatrix.views.pentest import FRAMEWORK_PRIORITY
@@ -48,7 +48,64 @@ def _load_company_logo_b64(company):
         return ''
 
 
-def collect_report_data(report, white_label=True):
+def _build_theme_context(theme, strings, company_name, consultant_company):
+    """Resolve a ReportTheme into the flat dict the HTML template consumes.
+
+    Header and footer texts fall back to the language defaults when the theme
+    leaves them blank, and the ``{company}`` / ``{consultant}`` placeholders are
+    interpolated here so the template stays declarative.
+    """
+    def _interp(tmpl, default):
+        text = (tmpl or '').strip()
+        if not text:
+            text = default
+        else:
+            try:
+                text = text.format(company=company_name, consultant=consultant_company)
+            except (KeyError, IndexError, ValueError):
+                # A malformed placeholder must never break report generation.
+                pass
+        # These strings land inside a CSS `content: "..."` declaration; a stray
+        # double quote or backslash would break the rule, so neutralise them.
+        return text.replace('\\', '').replace('"', '“')
+
+    header_default = f"{strings.get('page_header_prefix', '')} {company_name}".strip()
+    footer_default = (
+        f"{strings.get('page_footer_between', '')} {company_name} "
+        f"{strings.get('page_footer_and', '')} {consultant_company}"
+    ).strip()
+
+    return {
+        # Colors
+        'color_primary': theme.color_primary,
+        'color_text': theme.color_text,
+        'color_cover_bg': theme.color_cover_bg,
+        'color_cover_title': theme.color_cover_title,
+        'color_cover_accent': theme.color_cover_accent,
+        'color_table_header_bg': theme.color_table_header_bg,
+        'color_table_header_text': theme.color_table_header_text,
+        'risk_colors': theme.effective_risk_colors(),
+        # Typography
+        'font_family': theme.font_family,
+        'font_size_base': theme.font_size_base,
+        # Header
+        'header_enabled': theme.header_enabled,
+        'header_text': _interp(theme.header_text, header_default),
+        'header_color': theme.header_color,
+        'header_show_rule': theme.header_show_rule,
+        # Footer
+        'footer_enabled': theme.footer_enabled,
+        'footer_left_text': _interp(theme.footer_left_text, footer_default),
+        'footer_show_page_numbers': theme.footer_show_page_numbers,
+        # Cover
+        'cover_layout': theme.cover_layout,
+        'cover_title_override': theme.cover_title_override,
+        'cover_show_watermark': theme.cover_show_watermark,
+        'cover_logo_position': theme.cover_logo_position,
+    }
+
+
+def collect_report_data(report, white_label=True, theme=None):
     """Collect all report data and return a context dict.
 
     This is the shared data collection used by both PDF and PPTX generators.
@@ -57,9 +114,16 @@ def collect_report_data(report, white_label=True):
     `white_label` controls whether the company's white-label branding (custom
     logo and consultancy name) is applied. It is enabled for the PDF and off
     for the PPTX, which keeps the default branding.
+
+    `theme` lets a caller force a specific ReportTheme (used by the live
+    preview); left None it resolves from the company's selection, falling back
+    to the global default theme.
     """
     pentest = report.pentest
     company = pentest.company
+
+    if theme is None:
+        theme = ReportTheme.resolve_for(company)
 
     # Report language comes from the company configuration
     lang = report_i18n.get_company_language(company)
@@ -247,10 +311,13 @@ def collect_report_data(report, white_label=True):
     risk_counts = Counter(a.risk or 'info' for a in activities)
 
     # Generate severity chart
-    severity_chart_b64 = _generate_severity_chart(risk_counts, lang)
+    theme_risk_palette = theme.effective_risk_colors()
+    severity_chart_b64 = _generate_severity_chart(risk_counts, lang, theme_risk_palette)
 
     # Generate attack chain (dependency graph)
-    attack_chain_b64 = _generate_attack_chain_chart(activities, pentest.name, lang)
+    attack_chain_b64 = _generate_attack_chain_chart(
+        activities, pentest.name, lang, risk_palette=theme_risk_palette,
+    )
 
     # Blue team data (only if blue team enabled)
     detection_data = None
@@ -393,8 +460,13 @@ def collect_report_data(report, white_label=True):
         retest_name=retest_summary.get('name', ''),
     )
 
+    theme_ctx = _build_theme_context(
+        theme, strings, company.name, consultant_company,
+    )
+
     return {
         't': strings,
+        'theme': theme_ctx,
         'report_language': lang,
         'html_lang': report_i18n.get_html_lang(lang),
         'company_name': company.name,

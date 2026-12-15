@@ -12,6 +12,7 @@ import {
   Swords,
   Bot,
   Home,
+  Palette,
   FileCode2,
   FileSliders,
   Moon,
@@ -26,10 +27,24 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "contexts/AuthContext";
+import { useUiSettings } from "contexts/UiSettingsContext";
 import { SidebarProvider } from "contexts/SidebarContext";
 import { cn } from "lib/utils";
 import api from "lib/api";
 import PentestSidebar from "./PentestSidebar";
+
+// Returns the color with transparency (e.g. '#34d399' + 0.1 -> 'rgba(...)')
+// for the active item's background tint. Falls back to the raw value when it's
+// not a valid #rrggbb hex.
+const colorWithAlpha = (hex, alpha) => {
+  const m = /^#([0-9a-f]{6})$/i.exec(hex || "");
+  if (!m) return hex;
+  const int = parseInt(m[1], 16);
+  const r = (int >> 16) & 255;
+  const g = (int >> 8) & 255;
+  const b = int & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+};
 
 const typeBadgeColors = {
   blue: "bg-blue-400",
@@ -73,6 +88,7 @@ const menuStructure = [
       { id: "companies", path: "/admin/companies", label: "Empresas", icon: Building2 },
       { id: "pentest-types", path: "/admin/pentest-types", label: "Tipos de Teste", icon: ClipboardList },
       { id: "pptx-templates", path: "/admin/pptx-templates", label: "Templates PPTX", icon: FileSliders },
+      { id: "report-themes", path: "/admin/report-themes", label: "Temas de Relatório", icon: Palette },
       { id: "chatgpt", path: "/admin/chatgpt", label: "ChatGPT", icon: Bot },
       { id: "settings", path: "/admin/settings", label: "Configurações", icon: Settings },
     ],
@@ -119,6 +135,7 @@ const getPentestId = (pathname) => {
 
 export default function AppLayout({ darkMode, setDarkMode }) {
   const { user, loading, logout, appVersion } = useAuth();
+  const { logoUrl, logoAlignment, sidebarActiveColor } = useUiSettings();
   const navigate = useNavigate();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     const saved = localStorage.getItem("sidebarCollapsed");
@@ -242,9 +259,10 @@ export default function AppLayout({ darkMode, setDarkMode }) {
               ? "justify-center p-2.5"
               : "justify-between px-4 py-2.5",
             isActive
-              ? "text-emerald-400 font-medium"
+              ? "font-medium"
               : "text-[#999] hover:text-[#f2f2f2] hover:bg-[#292929]/30"
           )}
+          style={isActive ? { color: sidebarActiveColor } : undefined}
         >
           <div className="flex items-center gap-3">
             <Icon size={18} />
@@ -324,9 +342,10 @@ export default function AppLayout({ darkMode, setDarkMode }) {
                   className={cn(
                     "flex items-center gap-2 w-full pl-8 pr-4 py-1.5 text-sm transition-colors",
                     pentestId === p.id
-                      ? "text-emerald-400 font-medium"
+                      ? "font-medium"
                       : "text-[#999]/70 hover:text-[#f2f2f2] hover:bg-white/5"
                   )}
+                  style={pentestId === p.id ? { color: sidebarActiveColor } : undefined}
                   title={`${p.name} — ${p.company_name}`}
                 >
                   {p.type_color && (
@@ -374,9 +393,10 @@ export default function AppLayout({ darkMode, setDarkMode }) {
                 ? "justify-center p-2.5"
                 : "justify-start gap-3 px-4 py-2.5",
               isActive
-                ? "text-emerald-400 font-medium"
+                ? "font-medium"
                 : "text-[#999] hover:text-[#f2f2f2] hover:bg-[#292929]/30"
             )}
+            style={isActive ? { color: sidebarActiveColor } : undefined}
           >
             <Icon size={18} />
             {!effectiveCollapsed && (
@@ -402,9 +422,10 @@ export default function AppLayout({ darkMode, setDarkMode }) {
               ? "justify-center p-2.5"
               : "justify-between px-4 py-2.5",
             isActive
-              ? "text-[#f2f2f2]"
+              ? "font-medium"
               : "text-[#999] hover:text-[#f2f2f2] hover:bg-[#292929]/30"
           )}
+          style={isActive ? { color: sidebarActiveColor } : undefined}
         >
           <div className="flex items-center gap-3">
             <Icon size={18} />
@@ -450,9 +471,17 @@ export default function AppLayout({ darkMode, setDarkMode }) {
                       className={cn(
                         "block px-4 py-2 text-sm transition-colors",
                         isChildActive
-                          ? "text-emerald-400 bg-emerald-400/10 font-medium"
+                          ? "font-medium"
                           : "text-[#999] hover:bg-[#292929] hover:text-[#f2f2f2]"
                       )}
+                      style={
+                        isChildActive
+                          ? {
+                              color: sidebarActiveColor,
+                              backgroundColor: colorWithAlpha(sidebarActiveColor, 0.1),
+                            }
+                          : undefined
+                      }
                       onClick={() => setHoveredMenu(null)}
                     >
                       {child.label}
@@ -475,9 +504,10 @@ export default function AppLayout({ darkMode, setDarkMode }) {
                   className={cn(
                     "block w-full pl-11 pr-4 py-2 text-sm transition-colors",
                     isChildActive
-                      ? "text-emerald-400 font-medium"
+                      ? "font-medium"
                       : "text-[#999]/70 hover:text-[#f2f2f2] hover:bg-white/5"
                   )}
+                  style={isChildActive ? { color: sidebarActiveColor } : undefined}
                 >
                   {child.label}
                 </Link>
@@ -518,13 +548,20 @@ export default function AppLayout({ darkMode, setDarkMode }) {
             </button>
           )}
           <div className={cn(
-            "flex items-center justify-center px-4 py-3 transition-all duration-300",
+            "flex items-center px-4 py-3 transition-all duration-300",
             !isMobile && "border-r border-[#333]",
+            effectiveCollapsed || isMobile
+              ? "justify-center"
+              : logoAlignment === "left"
+              ? "justify-start"
+              : logoAlignment === "right"
+              ? "justify-end"
+              : "justify-center",
             isMobile ? "w-auto" : isPentestContext ? "w-72" : effectiveCollapsed ? "w-16" : "w-52"
           )}>
             <img
-              src="/assets/stratasec_light.png"
-              alt="StrataSec"
+              src={logoUrl}
+              alt="Logo"
               className="h-7 w-auto drop-shadow-[0_0_10px_rgba(255,255,255,0.4)]"
             />
           </div>

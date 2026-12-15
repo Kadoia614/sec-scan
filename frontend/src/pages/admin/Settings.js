@@ -1,15 +1,27 @@
 import React, { useState, useEffect } from "react";
 import { Navigate } from "react-router-dom";
-import { Save, Shield, X, Plus, RefreshCw } from "lucide-react";
+import {
+  Save,
+  Shield,
+  X,
+  Plus,
+  RefreshCw,
+  Palette,
+  Image as ImageIcon,
+  AlignCenter,
+  Upload,
+} from "lucide-react";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
 import { Label } from "components/ui/label";
 import { useAuth } from "contexts/AuthContext";
+import { useUiSettings, resolveBrandingUrl } from "contexts/UiSettingsContext";
 import api from "lib/api";
 
 export default function Settings() {
   const { user } = useAuth();
+  const { reloadUiSettings } = useUiSettings();
   const [policy, setPolicy] = useState({
     min_length: 12,
     require_uppercase: true,
@@ -17,15 +29,24 @@ export default function Settings() {
     require_special_char: true,
     blacklist_words: "",
   });
+  const [ui, setUi] = useState({
+    logo_url: "",
+    logo_alignment: "center",
+    sidebar_active_color: "#34d399",
+    favicon_url: "",
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [uploadingFavicon, setUploadingFavicon] = useState(false);
   const [newWord, setNewWord] = useState("");
   const [saveMsg, setSaveMsg] = useState("");
 
   useEffect(() => {
-    api
-      .get("/api/password-policy/")
-      .then((res) => setPolicy(res.data))
+    Promise.all([
+      api.get("/api/password-policy/").then((res) => setPolicy(res.data)),
+      api.get("/api/ui-settings/").then((res) => setUi(res.data)),
+    ])
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -69,14 +90,52 @@ export default function Settings() {
     setSaving(true);
     setSaveMsg("");
     try {
-      const res = await api.put("/api/password-policy/", policy);
-      setPolicy(res.data);
+      const [policyRes, uiRes] = await Promise.all([
+        api.put("/api/password-policy/", policy),
+        api.put("/api/ui-settings/", ui),
+      ]);
+      setPolicy(policyRes.data);
+      setUi(uiRes.data);
+      // Apply logo/favicon/color/alignment to the interface immediately.
+      reloadUiSettings();
       setSaveMsg("Configurações salvas com sucesso.");
       setTimeout(() => setSaveMsg(""), 3000);
     } catch {
       setSaveMsg("Erro ao salvar configurações.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleUiChange = (key, value) => {
+    setUi((prev) => ({ ...prev, [key]: value }));
+  };
+
+  // Upload logo/favicon — the file is stored under ./secmatrix_data/branding.
+  const handleBrandingUpload = async (kind, file) => {
+    if (!file) return;
+    const setUploading = kind === "logo" ? setUploadingLogo : setUploadingFavicon;
+    const settingKey = kind === "logo" ? "logo_url" : "favicon_url";
+    setUploading(true);
+    setSaveMsg("");
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const { data } = await api.post(`/api/branding/${kind}/`, form, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      // The backend already updated the setting; reflect it in the form and UI.
+      handleUiChange(settingKey, data.url);
+      reloadUiSettings();
+      setSaveMsg(
+        `${kind === "logo" ? "Logo" : "Favicon"} enviado com sucesso.`
+      );
+      setTimeout(() => setSaveMsg(""), 3000);
+    } catch (error) {
+      const msg = error.response?.data?.detail || "Erro ao enviar arquivo.";
+      setSaveMsg(typeof msg === "string" ? msg : "Erro ao enviar arquivo.");
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -114,6 +173,212 @@ export default function Settings() {
           {saveMsg}
         </div>
       )}
+
+      {/* Aparência / Branding */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Palette className="w-5 h-5 text-pink-500" />
+            <div>
+              <h2 className="text-lg font-semibold">Aparência</h2>
+              <p className="text-sm text-muted-foreground">
+                Personalize a logo, o favicon, o alinhamento da logo e a cor do
+                item selecionado no menu lateral
+              </p>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Logo */}
+          <div className="space-y-3">
+            <Label className="flex items-center gap-2">
+              <ImageIcon className="w-4 h-4 text-muted-foreground" />
+              Logo do sistema
+            </Label>
+            <div className="flex items-center gap-4">
+              <div className="h-12 w-40 flex items-center justify-center rounded border border-border bg-muted/30 overflow-hidden">
+                {ui.logo_url ? (
+                  <img
+                    src={resolveBrandingUrl(ui.logo_url)}
+                    alt="Prévia da logo"
+                    className="max-h-10 max-w-full object-contain"
+                  />
+                ) : (
+                  <span className="text-xs text-muted-foreground">Sem logo</span>
+                )}
+              </div>
+              <div className="flex-1 space-y-2">
+                <Input
+                  placeholder="https://.../logo.svg"
+                  value={ui.logo_url}
+                  onChange={(e) => handleUiChange("logo_url", e.target.value)}
+                />
+                <div className="flex items-center gap-2">
+                  <input
+                    id="logo-file-input"
+                    type="file"
+                    accept="image/svg+xml,image/png,image/jpeg,image/gif,image/webp,image/x-icon"
+                    className="hidden"
+                    onChange={(e) => {
+                      handleBrandingUpload("logo", e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={uploadingLogo}
+                    onClick={() =>
+                      document.getElementById("logo-file-input").click()
+                    }
+                  >
+                    {uploadingLogo ? (
+                      <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                    ) : (
+                      <Upload className="w-4 h-4 mr-2" />
+                    )}
+                    Enviar arquivo
+                  </Button>
+                  <span className="text-xs text-muted-foreground">
+                    SVG, PNG, JPG, GIF ou WEBP. Salvo no servidor.
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Alinhamento da logo */}
+          <div className="space-y-2 max-w-xs">
+            <Label className="flex items-center gap-2">
+              <AlignCenter className="w-4 h-4 text-muted-foreground" />
+              Alinhamento da logo
+            </Label>
+            <select
+              value={ui.logo_alignment}
+              onChange={(e) => handleUiChange("logo_alignment", e.target.value)}
+              className="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            >
+              <option value="left">Esquerda</option>
+              <option value="center">Centralizada</option>
+              <option value="right">Direita</option>
+            </select>
+          </div>
+
+          {/* Cor do item selecionado */}
+          <div className="space-y-2 max-w-xs">
+            <Label className="flex items-center gap-2">
+              <Palette className="w-4 h-4 text-muted-foreground" />
+              Cor do item selecionado (menu lateral)
+            </Label>
+            <div className="flex items-center gap-3">
+              <input
+                type="color"
+                value={
+                  /^#[0-9a-fA-F]{6}$/.test(ui.sidebar_active_color)
+                    ? ui.sidebar_active_color
+                    : "#34d399"
+                }
+                onChange={(e) =>
+                  handleUiChange("sidebar_active_color", e.target.value)
+                }
+                className="h-9 w-12 rounded border border-border bg-transparent cursor-pointer"
+              />
+              <Input
+                value={ui.sidebar_active_color}
+                onChange={(e) =>
+                  handleUiChange("sidebar_active_color", e.target.value)
+                }
+                placeholder="#34d399"
+                className="font-mono w-32"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Aplica-se somente ao item selecionado da barra lateral.
+            </p>
+          </div>
+
+          {/* Favicon */}
+          <div className="space-y-3">
+            <Label className="flex items-center gap-2">
+              <ImageIcon className="w-4 h-4 text-muted-foreground" />
+              Favicon (ícone da aba)
+            </Label>
+            <div className="flex items-center gap-4">
+              <div className="h-12 w-12 flex items-center justify-center rounded border border-border bg-muted/30 overflow-hidden">
+                {ui.favicon_url ? (
+                  <img
+                    src={resolveBrandingUrl(ui.favicon_url)}
+                    alt="Prévia do favicon"
+                    className="max-h-8 max-w-full object-contain"
+                  />
+                ) : (
+                  <span className="text-[10px] text-muted-foreground">Sem</span>
+                )}
+              </div>
+              <div className="flex-1 space-y-2">
+                <Input
+                  placeholder="https://.../favicon.ico"
+                  value={ui.favicon_url}
+                  onChange={(e) => handleUiChange("favicon_url", e.target.value)}
+                />
+                <div className="flex items-center gap-2">
+                  <input
+                    id="favicon-file-input"
+                    type="file"
+                    accept="image/x-icon,image/png,image/svg+xml,image/gif"
+                    className="hidden"
+                    onChange={(e) => {
+                      handleBrandingUpload("favicon", e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={uploadingFavicon}
+                    onClick={() =>
+                      document.getElementById("favicon-file-input").click()
+                    }
+                  >
+                    {uploadingFavicon ? (
+                      <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                    ) : (
+                      <Upload className="w-4 h-4 mr-2" />
+                    )}
+                    Enviar arquivo
+                  </Button>
+                  <span className="text-xs text-muted-foreground">
+                    ICO, PNG, SVG ou GIF. Salvo no servidor.
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-pink-500/10 border border-pink-500/30 p-4">
+            <ul className="text-xs text-pink-300/80 space-y-1">
+              <li>
+                • Arquivos enviados ficam em{" "}
+                <code className="bg-pink-500/20 px-1 rounded">
+                  ./secmatrix_data/branding
+                </code>{" "}
+                no servidor.
+              </li>
+              <li>
+                • Você pode informar uma URL externa ou enviar um arquivo — o
+                upload tem precedência.
+              </li>
+              <li>
+                • As alterações de URL/cor/alinhamento são aplicadas ao clicar em{" "}
+                <strong>Salvar Configurações</strong>; uploads são aplicados na
+                hora.
+              </li>
+            </ul>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Password Policy */}
       <Card>

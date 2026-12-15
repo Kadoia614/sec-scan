@@ -39,6 +39,16 @@ class Company(Base):
     report_logo_width = models.PositiveIntegerField(default=0)
     report_logo_height = models.PositiveIntegerField(default=0)
 
+    # Which report theme this company's PDFs use. Null = inherit the global
+    # default theme (ReportTheme.is_default).
+    report_theme = models.ForeignKey(
+        'secmatrix.ReportTheme',
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='companies',
+        help_text='Tema visual do relatório PDF. Vazio = usa o tema padrão.',
+    )
+
     def get_report_company_name(self, fallback):
         """Consultancy name to print on the report."""
         if self.white_label_enabled and self.report_company_name.strip():

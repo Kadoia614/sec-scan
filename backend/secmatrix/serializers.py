@@ -3,6 +3,8 @@ from rest_framework import serializers
 from secmatrix.models import Company, CompanyMember, User
 from secmatrix.dbmodels.password_policy import PasswordPolicy
 from secmatrix.dbmodels.company_password_policy import CompanyPasswordPolicy
+from secmatrix.dbmodels.ui_settings import UiSettings
+from secmatrix.dbmodels.report_theme import ReportTheme
 
 
 class EmailStepSerializer(serializers.Serializer):
@@ -50,7 +52,7 @@ class CompanySerializer(serializers.ModelSerializer):
         model = Company
         fields = [
             'id', 'name', 'cnpj', 'report_language',
-            'white_label_enabled', 'report_company_name',
+            'white_label_enabled', 'report_company_name', 'report_theme',
             'enabled', 'created', 'updated',
         ]
         read_only_fields = [
@@ -116,6 +118,75 @@ class CompanyPasswordPolicySerializer(serializers.ModelSerializer):
         fields = ['id', 'company', 'min_length', 'require_uppercase', 'require_lowercase',
                   'require_special_char', 'blacklist_words']
         read_only_fields = ['id', 'company']
+
+
+class UiSettingsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = UiSettings
+        fields = ['logo_url', 'logo_alignment', 'sidebar_active_color', 'favicon_url']
+
+    def validate_logo_alignment(self, value):
+        valid = {c[0] for c in UiSettings.LOGO_ALIGNMENT_CHOICES}
+        if value not in valid:
+            raise serializers.ValidationError(
+                f'Alinhamento inválido. Use um destes: {", ".join(sorted(valid))}.'
+            )
+        return value
+
+
+class ReportThemeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ReportTheme
+        fields = [
+            'id', 'name', 'is_default',
+            'color_primary', 'color_text', 'color_cover_bg', 'color_cover_title',
+            'color_cover_accent', 'color_table_header_bg', 'color_table_header_text',
+            'risk_colors',
+            'font_family', 'font_size_base',
+            'header_enabled', 'header_text', 'header_color', 'header_show_rule',
+            'footer_enabled', 'footer_left_text', 'footer_show_page_numbers',
+            'cover_layout', 'cover_title_override', 'cover_show_watermark',
+            'cover_logo_position',
+            'extra', 'created', 'updated',
+        ]
+        read_only_fields = ['id', 'created', 'updated']
+
+    # Fields that hold a single CSS color and must look like one.
+    _COLOR_FIELDS = (
+        'color_primary', 'color_text', 'color_cover_bg', 'color_cover_title',
+        'color_cover_accent', 'color_table_header_bg', 'color_table_header_text',
+        'header_color',
+    )
+
+    @staticmethod
+    def _looks_like_color(value):
+        """Accept #rgb / #rrggbb (and #rrggbbaa) hex colors."""
+        import re
+        return bool(re.fullmatch(r'#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})', value or ''))
+
+    def validate(self, attrs):
+        for field in self._COLOR_FIELDS:
+            if field in attrs and not self._looks_like_color(attrs[field]):
+                raise serializers.ValidationError(
+                    {field: 'Cor inválida. Use hexadecimal, ex.: #dc3545.'}
+                )
+        rc = attrs.get('risk_colors')
+        if rc is not None:
+            if not isinstance(rc, dict):
+                raise serializers.ValidationError(
+                    {'risk_colors': 'Deve ser um objeto {severidade: cor}.'}
+                )
+            for key, color in rc.items():
+                if color and not self._looks_like_color(color):
+                    raise serializers.ValidationError(
+                        {'risk_colors': f'Cor inválida para "{key}": {color}.'}
+                    )
+        return attrs
+
+    def validate_font_size_base(self, value):
+        if not (6 <= value <= 16):
+            raise serializers.ValidationError('O tamanho base deve estar entre 6 e 16 pt.')
+        return value
 
 
 class CompanyWhiteLabelSerializer(serializers.ModelSerializer):

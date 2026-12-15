@@ -171,9 +171,14 @@ def _md_to_html(text):
     )
 
 
-def _generate_severity_chart(risk_counts, lang=DEFAULT_LANGUAGE):
-    """Generate a bar chart of severity distribution, return base64-encoded PNG."""
+def _generate_severity_chart(risk_counts, lang=DEFAULT_LANGUAGE, risk_palette=None):
+    """Generate a bar chart of severity distribution, return base64-encoded PNG.
+
+    `risk_palette` overrides the per-severity colors (from the report theme);
+    left None it uses the built-in defaults.
+    """
     i18n = get_labels(lang)
+    colors_map = risk_palette or RISK_COLORS
     labels = []
     values = []
     colors = []
@@ -182,7 +187,7 @@ def _generate_severity_chart(risk_counts, lang=DEFAULT_LANGUAGE):
         count = risk_counts.get(risk, 0)
         labels.append(RISK_DISPLAY.get(risk, risk).capitalize())
         values.append(count)
-        colors.append(RISK_COLORS.get(risk, '#999'))
+        colors.append(colors_map.get(risk, '#999'))
 
     fig, ax = plt.subplots(figsize=(10, 3.5))
     bars = ax.bar(labels, values, color=colors, edgecolor='#333', linewidth=0.5)
@@ -448,12 +453,15 @@ def _fit_attack_chain_layout(build_layout, canvas_px, node_h):
 
 
 def _generate_attack_chain_chart(activities, pentest_name, lang=DEFAULT_LANGUAGE,
-                                 canvas_px=None):
+                                 canvas_px=None, risk_palette=None):
     """Generate a dependency graph (attack chain) as a landscape base64 PNG.
 
     Root node = pentest name.
     Activities with no depends_on link directly to root.
     Others follow their depends_on chain.
+
+    `risk_palette` overrides the per-severity node accent colors (from the
+    report theme); left None it uses the built-in defaults.
 
     `canvas_px` is the `(width, height)` in pixels of the box the chart will be
     displayed in. Given it, the chart is laid out to fill that box instead of
@@ -582,7 +590,7 @@ def _generate_attack_chain_chart(activities, pentest_name, lang=DEFAULT_LANGUAGE
             ys += [cy - NODE_H / 2, cy + NODE_H / 2]
         return min(xs), min(ys), max(xs), max(ys)
 
-    risk_colors = {
+    risk_colors = risk_palette or {
         'critical': '#a855f7', 'high': '#ef4444', 'medium': '#f97316',
         'low': '#eab308', 'info': '#3b82f6',
     }

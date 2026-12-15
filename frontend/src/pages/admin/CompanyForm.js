@@ -72,6 +72,8 @@ export default function CompanyForm() {
   const [name, setName] = useState("");
   const [cnpj, setCnpj] = useState("");
   const [reportLanguage, setReportLanguage] = useState("pt-br");
+  const [reportTheme, setReportTheme] = useState("");
+  const [themeOptions, setThemeOptions] = useState([]);
   const [loading, setLoading] = useState(false);
   const [fetching, setFetching] = useState(isEditing);
   const [error, setError] = useState("");
@@ -126,6 +128,7 @@ export default function CompanyForm() {
           setName(companyRes.data.name);
           setCnpj(companyRes.data.cnpj || "");
           setReportLanguage(companyRes.data.report_language || "pt-br");
+          setReportTheme(companyRes.data.report_theme || "");
           setPolicy(policyRes.data);
         })
         .catch(() => {
@@ -134,6 +137,13 @@ export default function CompanyForm() {
         .finally(() => setFetching(false));
     }
   }, [id, isEditing]);
+
+  useEffect(() => {
+    api
+      .get("/api/report-themes/")
+      .then((res) => setThemeOptions(res.data || []))
+      .catch(() => setThemeOptions([]));
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -147,7 +157,12 @@ export default function CompanyForm() {
     setLoading(true);
 
     try {
-      const data = { name, cnpj: cnpj || null, report_language: reportLanguage };
+      const data = {
+        name,
+        cnpj: cnpj || null,
+        report_language: reportLanguage,
+        report_theme: reportTheme || null,
+      };
       if (isEditing) {
         await api.put(`/api/companies/${id}/`, data);
       } else {
@@ -436,6 +451,27 @@ export default function CompanyForm() {
                   </select>
                   <p className="text-xs text-muted-foreground">
                     Idioma dos textos fixos do relatório e da geração de textos por IA.
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="company-report-theme">Tema do relatório (PDF)</Label>
+                  <select
+                    id="company-report-theme"
+                    value={reportTheme}
+                    onChange={(e) => setReportTheme(e.target.value)}
+                    className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                  >
+                    <option value="">Tema padrão do sistema</option>
+                    {themeOptions.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                        {t.is_default ? " (padrão)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-xs text-muted-foreground">
+                    Aparência (cores, capa, cabeçalho) do PDF. Em branco usa o
+                    tema padrão do sistema.
                   </p>
                 </div>
               </div>
