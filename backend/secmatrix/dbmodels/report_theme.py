@@ -188,14 +188,12 @@ class ReportTheme(Base):
     # (critical/high/medium/low/informational). Empty = built-in CVSS defaults.
     severity_table_ranges = models.JSONField(default=dict, blank=True)
 
-    # --- Methodology section default text, per testing methodology ----------
-    # Markdown/HTML rendered as the body of the report's Methodology section
-    # when a pentest selects the matching methodology (and has no methodology
-    # text of its own). Raw HTML passes through, so authors can build subitems,
-    # embed images and lay out custom tables.
-    methodology_black_box = models.TextField(blank=True, default='')
-    methodology_gray_box = models.TextField(blank=True, default='')
-    methodology_white_box = models.TextField(blank=True, default='')
+    # --- Methodology section default text, per framework --------------------
+    # Maps a Framework slug -> Markdown/HTML rendered as the body of the
+    # report's Methodology section when a pentest uses that framework (and has
+    # no methodology text of its own). Raw HTML passes through, so authors can
+    # build subitems, embed images and lay out custom tables.
+    methodology_by_framework = models.JSONField(default=dict, blank=True)
 
     # Images embedded in the theme itself, as data URIs, so they travel with the
     # theme on JSON export/import. Each item is a dict:

@@ -96,9 +96,7 @@ export const EMPTY_THEME = {
   severity_table_orientation: "horizontal",
   severity_table_show_range: false,
   severity_table_ranges: {},
-  methodology_black_box: "",
-  methodology_gray_box: "",
-  methodology_white_box: "",
+  methodology_by_framework: {},
   images: [],
 };
 
@@ -140,13 +138,6 @@ const THEME_TABS = [
   { id: "cover", label: "Capa" },
   { id: "severity", label: "Tabela de Severidade" },
   { id: "methodology", label: "Metodologia" },
-];
-
-// Methodology default-text fields, one per testing methodology.
-const METHODOLOGY_FIELDS = [
-  { key: "methodology_black_box", label: "Black Box" },
-  { key: "methodology_gray_box", label: "Gray Box" },
-  { key: "methodology_white_box", label: "White Box" },
 ];
 
 /* ---------- small field components ---------- */
@@ -264,6 +255,7 @@ export default function ReportThemeForm() {
   const [previewHtml, setPreviewHtml] = useState("");
   const [previewing, setPreviewing] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [frameworks, setFrameworks] = useState([]);
   const debounceRef = useRef(null);
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
@@ -277,12 +269,26 @@ export default function ReportThemeForm() {
       .finally(() => setFetching(false));
   }, [id, isEditing]);
 
+  useEffect(() => {
+    api
+      .get("/api/frameworks/")
+      .then((res) => setFrameworks(res.data))
+      .catch(() => {});
+  }, []);
+
   const update = (key, value) => {
     setForm((f) => ({ ...f, [key]: value }));
     setMsg("");
   };
   const updateRisk = (key, value) =>
     setForm((f) => ({ ...f, risk_colors: { ...f.risk_colors, [key]: value } }));
+  const updateMethodology = (slug, value) => {
+    setForm((f) => ({
+      ...f,
+      methodology_by_framework: { ...(f.methodology_by_framework || {}), [slug]: value },
+    }));
+    setMsg("");
+  };
 
   /* ---------- cover images ---------- */
   const addImage = (file) => {
@@ -1113,21 +1119,27 @@ export default function ReportThemeForm() {
           )}
 
           {activeThemeTab === "methodology" && (
-            <Section icon={FileText} title="Metodologia por tipo de teste">
+            <Section icon={FileText} title="Metodologia por framework">
               <p className="text-xs text-muted-foreground">
                 Defina o texto padrão da seção "Metodologia" do relatório para
-                cada metodologia de teste. Ele é usado quando o teste seleciona
-                a metodologia correspondente e não possui um texto de
-                metodologia próprio (aba Conteúdo do teste). A pré-visualização
-                ao lado mostra o conteúdo da primeira metodologia preenchida.
+                cada framework. Ele é usado quando o teste utiliza o framework
+                correspondente e não possui um texto de metodologia próprio (aba
+                Conteúdo do teste). Quando o teste tem mais de um framework, é
+                usado o de maior prioridade com conteúdo preenchido. A
+                pré-visualização ao lado mostra o primeiro framework preenchido.
               </p>
               <div className="space-y-2">
-                {METHODOLOGY_FIELDS.map((m, i) => (
+                {frameworks.length === 0 && (
+                  <p className="text-xs text-muted-foreground">
+                    Nenhum framework disponível.
+                  </p>
+                )}
+                {frameworks.map((fw, i) => (
                   <MethodologyField
-                    key={m.key}
-                    label={m.label}
-                    value={form[m.key]}
-                    onChange={(v) => update(m.key, v)}
+                    key={fw.slug}
+                    label={`${fw.name}${fw.version ? ` ${fw.version}` : ""}`}
+                    value={(form.methodology_by_framework || {})[fw.slug]}
+                    onChange={(v) => updateMethodology(fw.slug, v)}
                     defaultOpen={i === 0}
                   />
                 ))}

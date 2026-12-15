@@ -529,16 +529,16 @@ def collect_report_data(report, white_label=True, theme=None):
     applied_methodology_label = _methodology_labels.get(applied_methodology_key, '')
 
     # Methodology section body: the pentest's own text wins; otherwise fall back
-    # to the theme's default content for the selected methodology (Markdown/HTML);
-    # otherwise the template uses the built-in default_methodology string.
+    # to the theme's default content for the pentest's framework (by priority,
+    # Markdown/HTML); otherwise the template uses the built-in default string.
     methodology_body = _md_to_html(report.methodology)
-    if not methodology_body and applied_methodology_key:
-        _theme_methodology = {
-            'black_box': theme.methodology_black_box,
-            'gray_box': theme.methodology_gray_box,
-            'white_box': theme.methodology_white_box,
-        }.get(applied_methodology_key, '')
-        methodology_body = _md_to_html(_theme_methodology)
+    if not methodology_body and pentest_frameworks:
+        theme_methodology_map = theme.methodology_by_framework or {}
+        for fw in pentest_frameworks:
+            txt = theme_methodology_map.get(fw.slug)
+            if txt and txt.strip():
+                methodology_body = _md_to_html(txt)
+                break
 
     methodology_applied_intro = ''
     if applied_methodology_key:
