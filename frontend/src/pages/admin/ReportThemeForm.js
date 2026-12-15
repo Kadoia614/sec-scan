@@ -253,11 +253,14 @@ export default function ReportThemeForm() {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [activeThemeTab, setActiveThemeTab] = useState("design");
-  const [previewHtml, setPreviewHtml] = useState("");
+  const [previewPdfUrl, setPreviewPdfUrl] = useState("");
   const [previewing, setPreviewing] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [frameworks, setFrameworks] = useState([]);
   const debounceRef = useRef(null);
+  const pdfUrlRef = useRef("");
+  const reqSeqRef = useRef(0);
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
 
@@ -324,26 +327,43 @@ export default function ReportThemeForm() {
       images: (f.images || []).filter((_, i) => i !== idx),
     }));
 
-  /* ---------- live HTML preview (debounced) ---------- */
+  /* ---------- live PDF preview (debounced, rendered on the fly) ---------- */
   useEffect(() => {
     if (fetching) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
+      const seq = ++reqSeqRef.current;
       setPreviewing(true);
       try {
-        const res = await api.post("/api/report-themes/preview/", form, {
-          responseType: "text",
-          transformResponse: [(d) => d],
-        });
-        setPreviewHtml(res.data);
+        const res = await api.post(
+          "/api/report-themes/preview/?output=pdf",
+          form,
+          { responseType: "blob" }
+        );
+        // Ignore stale responses that arrive after a newer request.
+        if (seq !== reqSeqRef.current) return;
+        const url = URL.createObjectURL(
+          new Blob([res.data], { type: "application/pdf" })
+        );
+        if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current);
+        pdfUrlRef.current = url;
+        setPreviewPdfUrl(url);
+        setPreviewError(false);
       } catch {
-        /* keep last good preview */
+        if (seq === reqSeqRef.current) setPreviewError(true);
       } finally {
-        setPreviewing(false);
+        if (seq === reqSeqRef.current) setPreviewing(false);
       }
-    }, 500);
+    }, 700);
     return () => debounceRef.current && clearTimeout(debounceRef.current);
   }, [form, fetching]);
+
+  // Revoke the last preview blob URL when leaving the editor.
+  useEffect(() => {
+    return () => {
+      if (pdfUrlRef.current) URL.revokeObjectURL(pdfUrlRef.current);
+    };
+  }, []);
 
   const generatePdf = async () => {
     setPdfLoading(true);
@@ -619,13 +639,17 @@ export default function ReportThemeForm() {
             />
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
-                Texto (placeholders: {"{company}"}, {"{consultant}"}; vazio = padrão)
+                Texto (tags: {"{company}"}, {"{consultant}"}, {"{year}"}, {"{date}"}; vazio = padrão)
               </Label>
               <Input
                 value={form.header_text}
                 onChange={(e) => update("header_text", e.target.value)}
-                placeholder="Relatório técnico – {company}"
+                placeholder="Relatório técnico – **{company}**"
               />
+              <p className="text-[11px] text-muted-foreground">
+                Aceita <strong>**negrito**</strong> (usa a cor de Destaque) e{" "}
+                <em>*itálico*</em>.
+              </p>
             </div>
             <ColorRow
               label="Cor do cabeçalho"
@@ -647,13 +671,17 @@ export default function ReportThemeForm() {
             />
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
-                Texto à esquerda (vazio = padrão)
+                Texto à esquerda (tags: {"{company}"}, {"{consultant}"}, {"{year}"}, {"{date}"}; vazio = padrão)
               </Label>
               <Input
                 value={form.footer_left_text}
                 onChange={(e) => update("footer_left_text", e.target.value)}
-                placeholder="Documento confidencial entre {company} e {consultant}"
+                placeholder="© {year} {consultant}"
               />
+              <p className="text-[11px] text-muted-foreground">
+                Aceita <strong>**negrito**</strong> (usa a cor de Destaque) e{" "}
+                <em>*itálico*</em>.
+              </p>
             </div>
             <ToggleRow
               label="Numeração de páginas"
@@ -1167,18 +1195,34 @@ export default function ReportThemeForm() {
               {pdfLoading ? "Gerando…" : "Gerar PDF"}
             </Button>
           </div>
-          <div className="border border-border rounded-md overflow-hidden bg-white">
-            <iframe
-              title="Pré-visualização do tema"
-              srcDoc={previewHtml}
-              className="w-full"
-              style={{ height: "80vh", border: "none" }}
-            />
+          <div className="relative border border-border rounded-md overflow-hidden bg-white">
+            {previewPdfUrl ? (
+              <iframe
+                title="Pré-visualização do tema"
+                src={`${previewPdfUrl}#toolbar=0&navpanes=0&view=FitH`}
+                className="w-full"
+                style={{ height: "80vh", border: "none" }}
+              />
+            ) : (
+              <div
+                className="w-full flex items-center justify-center text-sm text-muted-foreground"
+                style={{ height: "80vh" }}
+              >
+                {previewError
+                  ? "Falha ao gerar a pré-visualização."
+                  : "Gerando pré-visualização…"}
+              </div>
+            )}
+            {previewing && previewPdfUrl && (
+              <div className="absolute top-2 right-2 bg-background/80 rounded-full p-1 shadow">
+                <RefreshCw className="w-4 h-4 animate-spin text-muted-foreground" />
+              </div>
+            )}
           </div>
           <p className="text-xs text-muted-foreground">
-            A pré-visualização em HTML é instantânea, mas cabeçalho, rodapé,
-            capa e quebras de página aparecem fiéis apenas no PDF. Use “Gerar
-            PDF” para ver o resultado exato.
+            A pré-visualização é o PDF real, gerado a cada alteração (com um
+            pequeno atraso), então cabeçalho, rodapé, capa, numeração e quebras
+            de página aparecem exatamente como no relatório final.
           </p>
         </div>
       </div>
