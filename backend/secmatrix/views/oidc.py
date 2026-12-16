@@ -101,6 +101,27 @@ def _is_microsoft_provider():
     )
 
 
+# Algoritmos de assinatura assimétricos aceitos para o id_token. Nunca HS*
+# (segredo compartilhado) nem 'none'.
+_SAFE_ID_TOKEN_ALGS = (
+    'RS256', 'RS384', 'RS512',
+    'ES256', 'ES384', 'ES512',
+    'PS256', 'PS384', 'PS512',
+)
+
+
+def _id_token_algs(cfg):
+    """Algoritmos aceitos na validação do id_token. Usa o que o IdP anuncia em
+    'id_token_signing_alg_values_supported' (interseção com a allowlist segura);
+    cai para RS256 se o well-known não informar nada utilizável."""
+    advertised = cfg.get('id_token_signing_alg_values_supported') or []
+    try:
+        algs = [str(a).upper() for a in advertised if str(a).upper() in _SAFE_ID_TOKEN_ALGS]
+    except Exception:
+        algs = []
+    return algs or ['RS256']
+
+
 def _pkce_supported(cfg):
     """True se o IdP anunciar PKCE com SHA-256 (S256) no well-known, via
     'code_challenge_methods_supported'. Nesse caso o fluxo o habilita
@@ -258,7 +279,7 @@ def oidc_callback(request):
         claims = jwt.decode(
             id_token,
             signing_key.key,
-            algorithms=["RS256"],
+            algorithms=_id_token_algs(cfg),
             audience=getattr(settings, 'OIDC_CLIENT_ID', ''),
             issuer=issuer,
             options={"verify_exp": True},
@@ -275,21 +296,24 @@ def oidc_callback(request):
             'error': tr(request, 'oidc.invalidNonce'),
         }))
 
-    # Valida tenant
+    # Valida tenant — específico do Azure AD/Entra ID (claim 'tid'). Outros
+    # provedores OIDC (Keycloak, Sec4US Accounts, Google, etc.) não emitem
+    # 'tid', então a checagem de tenant só se aplica ao Microsoft.
     tenant_id = (claims.get('tid') or '').strip().lower()
-    allowed = [t.lower() for t in getattr(settings, 'OIDC_ALLOWED_TENANTS', []) or []]
-    if not allowed:
-        _log("oidc_callback", success=False,
-             error="OIDC_ALLOWED_TENANTS não configurado")
-        return HttpResponseRedirect(_frontend_redirect_with({
-            'error': tr(request, 'oidc.tenantsNotConfigured'),
-        }))
-    if not tenant_id or tenant_id not in allowed:
-        _log("oidc_callback", success=False, error="Tenant não autorizado",
-             tenant_id=tenant_id)
-        return HttpResponseRedirect(_frontend_redirect_with({
-            'error': tr(request, 'oidc.tenantNotAuthorized'),
-        }))
+    if _is_microsoft_provider():
+        allowed = [t.lower() for t in getattr(settings, 'OIDC_ALLOWED_TENANTS', []) or []]
+        if not allowed:
+            _log("oidc_callback", success=False,
+                 error="OIDC_ALLOWED_TENANTS não configurado")
+            return HttpResponseRedirect(_frontend_redirect_with({
+                'error': tr(request, 'oidc.tenantsNotConfigured'),
+            }))
+        if not tenant_id or tenant_id not in allowed:
+            _log("oidc_callback", success=False, error="Tenant não autorizado",
+                 tenant_id=tenant_id)
+            return HttpResponseRedirect(_frontend_redirect_with({
+                'error': tr(request, 'oidc.tenantNotAuthorized'),
+            }))
 
     email = (
         claims.get('email')
