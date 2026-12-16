@@ -24,6 +24,7 @@ Guia de uso, uma página por funcionalidade:
 | [Administração](Administracao-PT) | Empresas, tipos de teste, temas e configurações |
 | [Backup e Restauração](Backup-Restore-PT) | Exportar/importar todo o sistema |
 | [Integrações](Integracoes-PT) | API REST, servidor MCP e ingestão de frameworks |
+| [Configurar o MCP](Configurar-MCP-PT) | Passo a passo: criar o token e conectar o cliente MCP |
 
 ### Começando
 
@@ -51,6 +52,7 @@ Usage guide, one page per feature:
 | [Administration](Administration-EN) | Companies, test types, themes and settings |
 | [Backup & Restore](Backup-Restore-EN) | Export/import the whole system |
 | [Integrations](Integrations-EN) | REST API, MCP server and framework ingestion |
+| [Configure the MCP](Configure-MCP-EN) | Step by step: create the token and connect the MCP client |
 
 ### Getting started
 

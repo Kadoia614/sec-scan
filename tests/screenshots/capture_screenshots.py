@@ -56,6 +56,12 @@ def resolve_pentests(api, token):
     return by_slug
 
 
+def _open_tokens_tab(page):
+    """Na página de perfil, abre a aba 'Tokens de Acesso'."""
+    page.get_by_role("button", name="Tokens de Acesso").click()
+    page.wait_for_timeout(800)
+
+
 def build_pages(by_slug):
     """Lista final de (slug, rota, descrição, action|None[, full_page])."""
     web = by_slug.get("demo-web") or next(iter(by_slug.values()), None)
@@ -94,6 +100,9 @@ def build_pages(by_slug):
         ("13-report-themes", "/admin/report-themes", "Admin — temas de relatório", None),
         ("14-settings", "/admin/settings", "Admin — configurações", None),
         ("15-backup", "/admin/backup", "Admin — backup e restauração", None),
+        # Configuração do MCP: criação do token (perfil) e página MCP Docs.
+        ("17-profile-tokens", "/profile", "Perfil — tokens de acesso", _open_tokens_tab),
+        ("18-mcp-docs", "/admin/mcp-docs", "MCP Docs", None),
     ]
     return pages
 

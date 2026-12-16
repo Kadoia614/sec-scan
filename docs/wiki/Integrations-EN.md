@@ -21,6 +21,9 @@ findings (pentests, activities with evidence, Blue/Purple Team, retests, scope,
 schedule, requirements) plus companies, test types, reports and read-only
 frameworks. MCP **never** exposes user management, ChatGPT settings or Backup.
 
+> 📘 Full step-by-step (create the token and connect Claude/ChatGPT/Cursor):
+> **[Configure the MCP](Configure-MCP-EN)**.
+
 ## Framework ingestion
 
 Reference data is loaded by management commands (one-time):

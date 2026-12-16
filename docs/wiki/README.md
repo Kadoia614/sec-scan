@@ -24,6 +24,7 @@ A Wiki é um **guia de uso da ferramenta**, com uma página por funcionalidade, 
 | `Administracao-PT.md` / `Administration-EN.md` | Administração |
 | `Backup-Restore-PT.md` / `Backup-Restore-EN.md` | Backup e Restauração |
 | `Integracoes-PT.md` / `Integrations-EN.md` | Integrações (API, MCP) |
+| `Configurar-MCP-PT.md` / `Configure-MCP-EN.md` | Passo a passo de configuração do MCP |
 
 > Convenção de nomes do GitHub Wiki: hífens no nome do arquivo viram espaços no
 > título, e os links usam o nome **sem** a extensão `.md`

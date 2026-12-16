@@ -13,6 +13,7 @@
 - [Administração](Administracao-PT)
 - [Backup e Restauração](Backup-Restore-PT)
 - [Integrações](Integracoes-PT)
+- [Configurar o MCP](Configurar-MCP-PT)
 
 **English**
 - [Installation](Installation-EN)
@@ -25,3 +26,4 @@
 - [Administration](Administration-EN)
 - [Backup & Restore](Backup-Restore-EN)
 - [Integrations](Integrations-EN)
+- [Configure the MCP](Configure-MCP-EN)

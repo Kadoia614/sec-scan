@@ -22,6 +22,9 @@ retests, escopo, cronograma, requisitos) além de empresas, tipos de teste,
 relatórios e frameworks somente leitura. O MCP **nunca** expõe gestão de
 usuários, configurações do ChatGPT nem Backup.
 
+> 📘 Passo a passo completo (criar o token e conectar Claude/ChatGPT/Cursor):
+> **[Configurar o MCP](Configurar-MCP-PT)**.
+
 ## Ingestão de frameworks
 
 Os dados de referência são carregados por comandos de gestão (uma vez):
