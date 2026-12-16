@@ -10,7 +10,7 @@ import { useI18n } from "i18n";
 import api from "lib/api";
 import { setToken } from "lib/api";
 
-function EmailStep({ email, setEmail, onSubmit, loading, error, oidcEnabled }) {
+function EmailStep({ email, setEmail, onSubmit, loading, error, oidcEnabled, oidcIsMicrosoft }) {
   const { t } = useI18n();
   return (
     <div className="animate-fade-in">
@@ -57,13 +57,21 @@ function EmailStep({ email, setEmail, onSubmit, loading, error, oidcEnabled }) {
               href="/oidc/login"
               className="w-full inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-white border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 transition-colors duration-150"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 23 23" aria-hidden="true">
-                <rect x="1" y="1" width="10" height="10" fill="#F25022" />
-                <rect x="12" y="1" width="10" height="10" fill="#7FBA00" />
-                <rect x="1" y="12" width="10" height="10" fill="#00A4EF" />
-                <rect x="12" y="12" width="10" height="10" fill="#FFB900" />
-              </svg>
-              {t("login.office365")}
+              {oidcIsMicrosoft ? (
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 23 23" aria-hidden="true">
+                  <rect x="1" y="1" width="10" height="10" fill="#F25022" />
+                  <rect x="12" y="1" width="10" height="10" fill="#7FBA00" />
+                  <rect x="1" y="12" width="10" height="10" fill="#00A4EF" />
+                  <rect x="12" y="12" width="10" height="10" fill="#FFB900" />
+                </svg>
+              ) : (
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                  <polyline points="10 17 15 12 10 7" />
+                  <line x1="15" y1="12" x2="3" y2="12" />
+                </svg>
+              )}
+              {oidcIsMicrosoft ? t("login.office365") : t("login.sso")}
             </a>
           </div>
         )}
@@ -419,6 +427,7 @@ export default function Login() {
   const [mustChangePassword, setMustChangePassword] = useState(false);
   const [tempToken, setTempToken] = useState(null);
   const [oidcEnabled, setOidcEnabled] = useState(false);
+  const [oidcIsMicrosoft, setOidcIsMicrosoft] = useState(false);
 
   useEffect(() => {
     if (user) navigate("/dashboard", { replace: true });
@@ -428,6 +437,7 @@ export default function Login() {
     api.get("/api/auth/config/")
       .then((res) => {
         setOidcEnabled(!!res.data?.oidc_enabled);
+        setOidcIsMicrosoft(!!res.data?.oidc_is_microsoft);
         // Último degrau da detecção de idioma (só aplica se nem cookie nem
         // navegador responderam — ver lib/language.js).
         adoptSystemDefault(res.data?.default_language);
@@ -552,6 +562,7 @@ export default function Login() {
                   loading={loading}
                   error={error}
                   oidcEnabled={oidcEnabled}
+                  oidcIsMicrosoft={oidcIsMicrosoft}
                 />
               )}
               {step === 2 && (

@@ -7,6 +7,7 @@ const login = {
     "login.continue": "Continue",
     "login.or": "or",
     "login.office365": "Sign in with Office 365",
+    "login.sso": "Sign in with the integrated system",
 
     "login.mfaSubtitle": "Enter the 6-digit code from your authenticator app.",
     "login.validateCode": "Validate code",
@@ -43,6 +44,7 @@ const login = {
     "login.continue": "Continuar",
     "login.or": "ou",
     "login.office365": "Entrar com Office 365",
+    "login.sso": "Entrar com o sistema integrado",
 
     "login.mfaSubtitle": "Digite o código de 6 dígitos do seu aplicativo autenticador.",
     "login.validateCode": "Validar código",

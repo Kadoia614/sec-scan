@@ -16,6 +16,8 @@ issuer) são obtidas automaticamente no startup a partir do well-known:
 
 Apenas os tenants em settings.OIDC_ALLOWED_TENANTS são aceitos.
 """
+import base64
+import hashlib
 import secrets
 from urllib.parse import urlencode
 
@@ -85,6 +87,31 @@ def _discovery_url():
     )
 
 
+def _is_microsoft_provider():
+    """True quando o IdP configurado é realmente o Office365 / Azure AD
+    (Entra ID), detectado pelo host do .well-known. Para qualquer outro
+    provedor OIDC o frontend mostra um rótulo genérico de SSO."""
+    url = (_discovery_url() or '').lower()
+    if not url:
+        return False
+    return (
+        'microsoftonline.com' in url
+        or 'windows.net' in url
+        or 'login.microsoft.com' in url
+    )
+
+
+def _pkce_supported(cfg):
+    """True se o IdP anunciar PKCE com SHA-256 (S256) no well-known, via
+    'code_challenge_methods_supported'. Nesse caso o fluxo o habilita
+    automaticamente; caso contrário segue sem PKCE."""
+    methods = cfg.get('code_challenge_methods_supported') or []
+    try:
+        return 'S256' in {str(m).upper() for m in methods}
+    except Exception:
+        return False
+
+
 def _get_oidc_config():
     """
     Retorna settings.OIDC_CONFIG se já estiver carregado; caso contrário,
@@ -135,6 +162,20 @@ def oidc_login(request):
         'state': state,
         'nonce': nonce,
     }
+
+    # PKCE automático: habilitado apenas quando o IdP anuncia suporte a S256 no
+    # well-known. O code_verifier fica na sessão e é enviado na troca do code.
+    if _pkce_supported(cfg):
+        verifier = secrets.token_urlsafe(64)
+        challenge = base64.urlsafe_b64encode(
+            hashlib.sha256(verifier.encode('ascii')).digest()
+        ).rstrip(b'=').decode('ascii')
+        request.session['oidc_code_verifier'] = verifier
+        params['code_challenge'] = challenge
+        params['code_challenge_method'] = 'S256'
+    else:
+        request.session.pop('oidc_code_verifier', None)
+
     return HttpResponseRedirect(f"{authz_url}?{urlencode(params)}")
 
 
@@ -164,6 +205,7 @@ def oidc_callback(request):
 
     expected_state = request.session.pop('oidc_state', None)
     nonce = request.session.pop('oidc_nonce', None)
+    code_verifier = request.session.pop('oidc_code_verifier', None)
     if not expected_state or state != expected_state:
         return HttpResponseRedirect(_frontend_redirect_with({
             'error': tr(request, 'oidc.invalidState'),
@@ -179,16 +221,20 @@ def oidc_callback(request):
         }))
 
     # Troca o code por tokens
+    token_data = {
+        'client_id': getattr(settings, 'OIDC_CLIENT_ID', ''),
+        'client_secret': getattr(settings, 'OIDC_CLIENT_SECRET', ''),
+        'grant_type': 'authorization_code',
+        'code': code,
+        'redirect_uri': _redirect_uri(),
+    }
+    # PKCE: envia o code_verifier correspondente ao desafio da fase de login.
+    if code_verifier:
+        token_data['code_verifier'] = code_verifier
     try:
         resp = requests.post(
             token_url,
-            data={
-                'client_id': getattr(settings, 'OIDC_CLIENT_ID', ''),
-                'client_secret': getattr(settings, 'OIDC_CLIENT_SECRET', ''),
-                'grant_type': 'authorization_code',
-                'code': code,
-                'redirect_uri': _redirect_uri(),
-            },
+            data=token_data,
             timeout=15,
         )
         resp.raise_for_status()
@@ -314,6 +360,7 @@ class AuthConfigView(APIView):
         summary='Obter configuração pública de autenticação (SSO habilitado)',
         responses={200: inline_serializer('AuthConfigResponse', fields={
             'oidc_enabled': serializers.BooleanField(),
+            'oidc_is_microsoft': serializers.BooleanField(),
             'oidc_login_url': serializers.CharField(),
             'default_language': serializers.CharField(),
             'supported_languages': serializers.ListField(child=serializers.CharField()),
@@ -325,6 +372,7 @@ class AuthConfigView(APIView):
         enabled = _enabled()
         return Response({
             'oidc_enabled': enabled,
+            'oidc_is_microsoft': enabled and _is_microsoft_provider(),
             'oidc_login_url': reverse('secmatrix:oidc_login') if enabled else '',
             # Último degrau da detecção de idioma da tela de login (cookie ->
             # país -> navegador -> este). Configurável por deploy, então o
