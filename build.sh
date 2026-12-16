@@ -26,6 +26,7 @@ rsync -av --delete \
   --exclude='.env' \
   --exclude='frontend/node_modules/' \
   --exclude='frontend/build/' \
+  --exclude='tests/' \
  "${SRC_DIR}"/* "${SERVER}:/u01/secmatrix/"
 
 ssh "${SERVER}" << 'EOF'
