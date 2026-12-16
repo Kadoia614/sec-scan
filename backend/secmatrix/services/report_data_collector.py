@@ -6,6 +6,7 @@ into a reusable function so both PDF and PPTX generators can share it.
 import base64
 import io
 import logging
+import re
 from collections import Counter
 from datetime import datetime
 
@@ -17,6 +18,7 @@ import markdown as md
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from secmatrix.models import (
     Activity, CompanyMember, PentestMember, Report, ReportTheme,
@@ -574,9 +576,29 @@ def collect_report_data(report, white_label=True, theme=None):
         except (KeyError, IndexError, ValueError):
             methodology_applied_intro = strings.get('methodology_applied_intro', '')
 
+    # PDF document metadata (WeasyPrint reads these from the template <head>):
+    #   Title  -> the cover title, Author -> who generated the report,
+    #   Company (custom) -> the client company, Software -> SecMatrix + version,
+    #   Date   -> the generation date/time.
+    cover_override = (theme.cover_title_override or '').strip()
+    if cover_override:
+        # The override may carry literal line breaks / HTML <br>; flatten it.
+        doc_title = re.sub(r'<[^>]+>', ' ', cover_override)
+        doc_title = ' '.join(doc_title.split())
+    else:
+        doc_title = (
+            f"{strings.get('cover_title_line1', '')} "
+            f"{strings.get('cover_title_line2', '')}"
+        ).strip()
+    app_software = f"SecMatrix v{settings.VERSION} by M4v3r1ck"
+    generated_at_iso = timezone.now().isoformat(timespec='seconds')
+
     return {
         't': strings,
         'theme': theme_ctx,
+        'doc_title': doc_title,
+        'app_software': app_software,
+        'generated_at_iso': generated_at_iso,
         'report_language': lang,
         'html_lang': report_i18n.get_html_lang(lang),
         'company_name': company.name,

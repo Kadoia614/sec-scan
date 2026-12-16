@@ -1,6 +1,9 @@
 """Build a synthetic report context so a ReportTheme can be previewed without
 a real pentest. Used by the theme editor's live preview (HTML and sample PDF).
 """
+from django.conf import settings
+from django.utils import timezone
+
 from secmatrix.services import report_i18n
 from secmatrix.services.report_data_collector import _build_theme_context
 from secmatrix.services.report_generator import (
@@ -127,9 +130,18 @@ def build_preview_context(theme):
     except (KeyError, IndexError, ValueError):
         pass
 
+    cover_override = (theme.cover_title_override or '').strip()
+    doc_title = ' '.join(cover_override.split()) if cover_override else (
+        f"{strings.get('cover_title_line1', '')} "
+        f"{strings.get('cover_title_line2', '')}"
+    ).strip()
+
     return {
         't': strings,
         'theme': theme_ctx,
+        'doc_title': doc_title,
+        'app_software': f"SecMatrix v{settings.VERSION} by M4v3r1ck",
+        'generated_at_iso': timezone.now().isoformat(timespec='seconds'),
         'report_language': lang,
         'html_lang': report_i18n.get_html_lang(lang),
         'company_name': _SAMPLE_COMPANY,

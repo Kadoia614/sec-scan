@@ -40,7 +40,7 @@ def _render_preview(validated_data, want_pdf):
     pdf = weasyprint.HTML(
         string=html,
         base_url=str(settings.BASE_DIR) if hasattr(settings, 'BASE_DIR') else '.',
-    ).write_pdf()
+    ).write_pdf(custom_metadata=True)
     return pdf, 'application/pdf'
 
 

@@ -1361,7 +1361,7 @@ def generate_pentest_report(report):
         pdf_bytes = weasyprint.HTML(
             string=html_content,
             base_url=settings.BASE_DIR if hasattr(settings, 'BASE_DIR') else '.',
-        ).write_pdf()
+        ).write_pdf(custom_metadata=True)
 
         # Save PDF to report
         epoch = int(datetime.now().timestamp())
