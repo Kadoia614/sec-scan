@@ -128,4 +128,4 @@ accept **no liability** for misuse.
 
 Licensed under the **BSD 2-Clause License**. See [LICENSE](LICENSE) for details.
 
-© 2022 Helvio Junior
+© 2025-2026 Helvio Junior
