@@ -17,7 +17,10 @@ class PptxPlaceholderMapping(Base):
         related_name='placeholder_mappings',
         null=True, blank=True,
     )
-    placeholder_idx = models.IntegerField()
+    # PowerPoint placeholder idx is an OOXML unsignedInt (<p:ph idx="...">),
+    # so it can legitimately be as large as 4294967295 (0xFFFFFFFF) — well past
+    # the Postgres `integer` range. Use BigInteger to avoid "integer out of range".
+    placeholder_idx = models.BigIntegerField()
     placeholder_name = models.CharField(max_length=255, blank=True, default='')
     placeholder_type = models.CharField(
         max_length=50, blank=True, default='',

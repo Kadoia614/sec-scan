@@ -378,7 +378,7 @@ def parse_pptx_template(template):
 
         print(f'Configurações restauradas: {restored}/{len(saved_configs)}', flush=True)
 
-    _save_progress(template, parsed=True, parse_stage='done')
+    _save_progress(template, parsed=True, parse_stage='done', parse_error='')
 
     logger.info(
         f'Parsed PPTX template {template.id}: '
