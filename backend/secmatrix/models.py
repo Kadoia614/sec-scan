@@ -90,6 +90,9 @@ class User(AbstractUser, AbstractBaseUser, PermissionsMixin):
     is_admin = models.BooleanField(default=False)
     otp_key = models.CharField(max_length=50, blank=True, null=True, editable=False)
     change_password_next_login = models.BooleanField(default=False)
+    # Preferência de idioma do próprio usuário; vazio = herda o idioma da
+    # Company (report_language) e, na falta dela, o padrão do sistema.
+    language = models.CharField(max_length=10, blank=True, default='')
     last_login = models.DateTimeField(blank=True, null=True)
     company_name = models.CharField(
         max_length=255, blank=True, default='',
@@ -129,3 +132,25 @@ class User(AbstractUser, AbstractBaseUser, PermissionsMixin):
         "Is the user a member of staff?"
         # Simplest possible answer: All admins are staff
         return self.is_admin
+
+    @property
+    def company(self):
+        """Primeira Company ativa à qual o usuário está vinculado (ou None)."""
+        member = (self.company_memberships
+                  .select_related('company')
+                  .filter(company__enabled=True)
+                  .first())
+        return member.company if member else None
+
+    @property
+    def effective_language(self):
+        """Idioma efetivo: preferência do usuário -> Company (report_language)
+        -> padrão do sistema. Normalizado para um idioma suportado."""
+        from secmatrix.i18n import normalize_language, system_default_language
+
+        if self.language:
+            return normalize_language(self.language)
+        company = self.company
+        if company and getattr(company, 'report_language', ''):
+            return normalize_language(company.report_language)
+        return system_default_language()

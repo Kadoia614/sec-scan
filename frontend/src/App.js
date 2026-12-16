@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AuthProvider } from "contexts/AuthContext";
 import { UiSettingsProvider } from "contexts/UiSettingsContext";
+import { I18nProvider } from "i18n";
 import AppLayout from "components/layout/AppLayout";
 import Login from "pages/Login";
 import OidcCallback from "pages/OidcCallback";
@@ -62,6 +63,9 @@ function App() {
   return (
     <div className="App">
       <BrowserRouter>
+        {/* idioma pré-login resolvido no provider; após o login adotamos o do
+            usuário/empresa (ver AuthContext). */}
+        <I18nProvider>
         <AuthProvider>
           <UiSettingsProvider>
           <SessionExpiredModal />
@@ -125,6 +129,7 @@ function App() {
           </React.Suspense>
           </UiSettingsProvider>
         </AuthProvider>
+        </I18nProvider>
       </BrowserRouter>
     </div>
   );

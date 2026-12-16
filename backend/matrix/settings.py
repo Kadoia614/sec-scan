@@ -103,6 +103,19 @@ USE_TZ = True
 LANGUAGE_CODE = 'en-US'
 TIME_ZONE = 'America/Sao_Paulo'
 
+# Idioma da aplicação (portado da estrutura do base-project).
+#   * DEFAULT_LANGUAGE: padrão do SISTEMA — último degrau da detecção da tela de
+#     login (cookie -> país -> navegador -> este). Configurável por deploy; o
+#     fallback do CATÁLOGO continua sendo 'en' (secmatrix.i18n.DEFAULT_LANGUAGE),
+#     que garante que toda chave de tradução sempre resolve.
+#   * SUPPORTED_LANGUAGES: idiomas oferecidos ao usuário.
+#   * GEO_COUNTRY_HEADER: header com o país de origem injetado pela borda/CDN
+#     (Cloudflare: Cf-Ipcountry). Mesmo nome é usado pelo nginx para carimbar
+#     `data-cf-country` no <html> e pelo backend em language_for_request().
+DEFAULT_LANGUAGE = (os.environ.get('DEFAULT_LANGUAGE', 'pt-br') or 'pt-br').strip().lower()
+SUPPORTED_LANGUAGES = ['en', 'pt-br']
+GEO_COUNTRY_HEADER = (os.environ.get('GEO_COUNTRY_HEADER', 'Cf-Ipcountry') or 'Cf-Ipcountry').strip()
+
 RSA_PUB_KEY = ""
 
 

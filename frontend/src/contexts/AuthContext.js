@@ -1,8 +1,14 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import api, { setToken, clearToken, getToken, SESSION_EXPIRED_EVENT } from "lib/api";
+import { useI18n } from "i18n";
 
 const AuthContext = createContext(null);
+
+// Idioma a adotar a partir do /api/auth/me/: a preferência explícita do
+// usuário, ou o idioma efetivo já resolvido pelo backend (usuário -> empresa
+// -> padrão do sistema).
+const userLanguage = (data) => data?.language || data?.effective_language;
 
 // Renew token every 4 minutes (token lasts 20 min — generous buffer)
 const RENEW_INTERVAL_MS = 4 * 60 * 1000;
@@ -14,6 +20,9 @@ export function AuthProvider({ children }) {
   const [appVersion, setAppVersion] = useState("");
   const navigate = useNavigate();
   const renewTimer = useRef(null);
+  // O idioma da sessão segue a preferência do usuário / empresa (fallback no
+  // provider). resetLanguage volta ao idioma pré-login no logout.
+  const { setLanguage, resetLanguage } = useI18n();
 
   const stopRenewal = useCallback(() => {
     if (renewTimer.current) {
@@ -50,6 +59,7 @@ export function AuthProvider({ children }) {
     try {
       const res = await api.get("/api/auth/me/");
       setUser(res.data);
+      setLanguage(userLanguage(res.data));
       if (res.data.app_version) setAppVersion(res.data.app_version);
       startRenewal();
     } catch {
@@ -58,7 +68,7 @@ export function AuthProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  }, [startRenewal]);
+  }, [startRenewal, setLanguage]);
 
   useEffect(() => {
     fetchUser();
@@ -94,11 +104,12 @@ export function AuthProvider({ children }) {
     try {
       const res = await api.get("/api/auth/me/");
       setUser(res.data);
+      setLanguage(userLanguage(res.data));
       if (res.data.app_version) setAppVersion(res.data.app_version);
     } catch {
       // keep userData from login if fetch fails
     }
-  }, [startRenewal]);
+  }, [startRenewal, setLanguage]);
 
   // Re-authenticate: called from the session modal after successful login
   const reauthenticate = useCallback(async (newToken) => {
@@ -108,19 +119,21 @@ export function AuthProvider({ children }) {
     try {
       const res = await api.get("/api/auth/me/");
       setUser(res.data);
+      setLanguage(userLanguage(res.data));
       if (res.data.app_version) setAppVersion(res.data.app_version);
     } catch {
       // keep existing user
     }
-  }, [startRenewal]);
+  }, [startRenewal, setLanguage]);
 
   const logout = useCallback(() => {
     stopRenewal();
     clearToken();
     setUser(null);
     setSessionExpired(false);
+    resetLanguage();
     navigate("/login");
-  }, [navigate, stopRenewal]);
+  }, [navigate, stopRenewal, resetLanguage]);
 
   return (
     <AuthContext.Provider value={{

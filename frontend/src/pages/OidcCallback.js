@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { useAuth } from "contexts/AuthContext";
+import { useI18n } from "i18n";
 
 /**
  * Callback do fluxo OIDC: o backend redireciona para
@@ -13,6 +14,7 @@ import { useAuth } from "contexts/AuthContext";
 export default function OidcCallback() {
   const navigate = useNavigate();
   const { loginUser } = useAuth();
+  const { t } = useI18n();
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -27,7 +29,7 @@ export default function OidcCallback() {
     }
 
     if (!token) {
-      setError("Resposta OIDC inválida.");
+      setError(t("sso.invalidResponse"));
       return;
     }
 
@@ -37,10 +39,10 @@ export default function OidcCallback() {
         window.history.replaceState(null, "", "/dashboard");
         navigate("/dashboard", { replace: true });
       } catch (e) {
-        setError("Falha ao concluir o login SSO.");
+        setError(t("sso.error"));
       }
     })();
-  }, [loginUser, navigate]);
+  }, [loginUser, navigate, t]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-[#f5f5f7] px-4 py-8">
@@ -48,7 +50,7 @@ export default function OidcCallback() {
         <Card className="shadow-lg border-0 bg-white rounded-2xl">
           <CardHeader className="text-center">
             <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-              {error ? "Falha no login" : "Concluindo login..."}
+              {error ? t("sso.failed") : t("sso.finishing")}
             </h1>
           </CardHeader>
           <CardContent className="text-center">
@@ -60,11 +62,11 @@ export default function OidcCallback() {
                   onClick={() => navigate("/login", { replace: true })}
                   className="text-sm text-blue-600 hover:underline font-medium"
                 >
-                  Voltar ao login
+                  {t("sso.backToLogin")}
                 </button>
               </>
             ) : (
-              <p className="text-sm text-gray-500">Aguarde, validando autenticação SSO.</p>
+              <p className="text-sm text-gray-500">{t("sso.wait")}</p>
             )}
           </CardContent>
         </Card>

@@ -19,4 +19,20 @@ else
     echo "[nginx-entrypoint] TLS certificate found, using existing."
 fi
 
+# Idioma: injeta o país de origem no <html> do index.html (1º render, sem
+# flash). O frontend lê `data-cf-country` (frontend/src/lib/language.js) como 2º
+# degrau da detecção de idioma. O nome do header é configurável porque muda
+# conforme a borda/CDN na frente (Cloudflare: Cf-Ipcountry; outra CDN: outro
+# nome) — o MESMO nome é lido pelo backend (settings.GEO_COUNTRY_HEADER). Sem a
+# borda na frente o header vem vazio e o atributo sai vazio: o SPA o ignora.
+INCLUDES_DIR="/etc/nginx/includes"
+mkdir -p "$INCLUDES_DIR"
+GEO_COUNTRY_HEADER="${GEO_COUNTRY_HEADER:-Cf-Ipcountry}"
+GEO_VAR="\$http_$(echo "$GEO_COUNTRY_HEADER" | tr '[:upper:]-' '[:lower:]_')"
+cat > "${INCLUDES_DIR}/geo_country.conf" <<EOF
+sub_filter '<html lang="pt-BR">' '<html lang="pt-BR" data-cf-country="${GEO_VAR}">';
+sub_filter_once on;
+EOF
+echo "[nginx-entrypoint] geo country: header=${GEO_COUNTRY_HEADER} -> ${GEO_VAR}"
+
 exec nginx -g "daemon off;"

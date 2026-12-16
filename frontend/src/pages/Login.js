@@ -6,28 +6,30 @@ import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
 import { Label } from "components/ui/label";
 import { useAuth } from "contexts/AuthContext";
+import { useI18n } from "i18n";
 import api from "lib/api";
 import { setToken } from "lib/api";
 
 function EmailStep({ email, setEmail, onSubmit, loading, error, oidcEnabled }) {
+  const { t } = useI18n();
   return (
     <div className="animate-fade-in">
       <CardHeader className="text-center pb-2">
         <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-          Acessar o sistema
+          {t("login.headline")}
         </h1>
         <p className="text-sm text-gray-500 mt-2">
-          Entre com o e-mail cadastrado no sistema.
+          {t("login.emailSubtitle")}
         </p>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="email" className="text-gray-700">E-mail</Label>
+            <Label htmlFor="email" className="text-gray-700">{t("common.email")}</Label>
             <Input
               id="email"
               type="email"
-              placeholder="voce@exemplo.com"
+              placeholder={t("login.emailPlaceholder")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               error={!!error}
@@ -41,14 +43,14 @@ function EmailStep({ email, setEmail, onSubmit, loading, error, oidcEnabled }) {
             )}
           </div>
           <Button type="submit" className="w-full" size="lg" loading={loading}>
-            Continuar
+            {t("login.continue")}
           </Button>
         </form>
         {oidcEnabled && (
           <div className="mt-4">
             <div className="flex items-center gap-2 my-3">
               <div className="flex-1 h-px bg-slate-200"></div>
-              <span className="text-xs text-slate-400 uppercase">ou</span>
+              <span className="text-xs text-slate-400 uppercase">{t("login.or")}</span>
               <div className="flex-1 h-px bg-slate-200"></div>
             </div>
             <a
@@ -61,7 +63,7 @@ function EmailStep({ email, setEmail, onSubmit, loading, error, oidcEnabled }) {
                 <rect x="1" y="12" width="10" height="10" fill="#00A4EF" />
                 <rect x="12" y="12" width="10" height="10" fill="#FFB900" />
               </svg>
-              Entrar com Office 365
+              {t("login.office365")}
             </a>
           </div>
         )}
@@ -71,6 +73,7 @@ function EmailStep({ email, setEmail, onSubmit, loading, error, oidcEnabled }) {
 }
 
 function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
+  const { t } = useI18n();
   const inputRefs = useRef([]);
   const autoSubmitRef = useRef(false);
 
@@ -133,10 +136,10 @@ function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
     <div className="animate-fade-in">
       <CardHeader className="text-center pb-2">
         <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-          Acessar o sistema
+          {t("login.headline")}
         </h1>
         <p className="text-sm text-gray-500 mt-2">
-          Digite o código de 6 dígitos do seu aplicativo autenticador.
+          {t("login.mfaSubtitle")}
         </p>
       </CardHeader>
       <CardContent>
@@ -169,7 +172,7 @@ function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
             )}
           </div>
           <Button type="submit" className="w-full" size="lg" loading={loading}>
-            Validar código
+            {t("login.validateCode")}
           </Button>
         </form>
       </CardContent>
@@ -179,16 +182,16 @@ function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
           onClick={onBack}
           className="text-sm text-gray-500 hover:text-gray-900 transition-colors"
         >
-          ← Voltar
+          {t("login.back")}
         </button>
         <p className="text-xs text-gray-500">
-          Problemas com o código?{" "}
+          {t("login.mfaTrouble")}{" "}
           <button
             type="button"
             className="text-blue-600 hover:underline font-medium"
             onClick={onBack}
           >
-            Tentar novamente
+            {t("login.tryAgain")}
           </button>
         </p>
       </CardFooter>
@@ -197,27 +200,28 @@ function MfaStep({ code, setCode, onSubmit, onBack, loading, error }) {
 }
 
 function PasswordStep({ password, setPassword, onSubmit, onBack, loading, error }) {
+  const { t } = useI18n();
   const [showPassword, setShowPassword] = useState(false);
 
   return (
     <div className="animate-fade-in">
       <CardHeader className="text-center pb-2">
         <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-          Acessar o sistema
+          {t("login.headline")}
         </h1>
         <p className="text-sm text-gray-500 mt-2">
-          Informe a senha da sua conta para continuar.
+          {t("login.passwordSubtitle")}
         </p>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="password" className="text-gray-700">Senha</Label>
+            <Label htmlFor="password" className="text-gray-700">{t("common.password")}</Label>
             <div className="relative">
               <Input
                 id="password"
                 type={showPassword ? "text" : "password"}
-                placeholder="Digite sua senha"
+                placeholder={t("login.passwordPlaceholder")}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 error={!!error}
@@ -238,7 +242,7 @@ function PasswordStep({ password, setPassword, onSubmit, onBack, loading, error 
             {error && <p className="text-xs text-red-500 mt-1">{error}</p>}
           </div>
           <Button type="submit" className="w-full" size="lg" loading={loading}>
-            Entrar
+            {t("login.signIn")}
           </Button>
         </form>
       </CardContent>
@@ -248,7 +252,7 @@ function PasswordStep({ password, setPassword, onSubmit, onBack, loading, error 
           onClick={onBack}
           className="text-sm text-gray-500 hover:text-gray-900 transition-colors"
         >
-          ← Voltar
+          {t("login.back")}
         </button>
       </CardFooter>
     </div>
@@ -256,6 +260,7 @@ function PasswordStep({ password, setPassword, onSubmit, onBack, loading, error 
 }
 
 function ChangePasswordStep({ tempToken, onSuccess }) {
+  const { t } = useI18n();
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showNew, setShowNew] = useState(false);
@@ -265,11 +270,11 @@ function ChangePasswordStep({ tempToken, onSuccess }) {
 
   // Inline password strength checks
   const checks = [
-    { label: "Mínimo 8 caracteres", ok: newPassword.length >= 8 },
-    { label: "Letra maiúscula", ok: /[A-Z]/.test(newPassword) },
-    { label: "Letra minúscula", ok: /[a-z]/.test(newPassword) },
-    { label: "Caractere especial", ok: /[^a-zA-Z0-9]/.test(newPassword) },
-    { label: "Senhas coincidem", ok: newPassword && newPassword === confirmPassword },
+    { label: t("login.check.minLength"), ok: newPassword.length >= 8 },
+    { label: t("login.check.upper"), ok: /[A-Z]/.test(newPassword) },
+    { label: t("login.check.lower"), ok: /[a-z]/.test(newPassword) },
+    { label: t("login.check.special"), ok: /[^a-zA-Z0-9]/.test(newPassword) },
+    { label: t("login.check.match"), ok: newPassword && newPassword === confirmPassword },
   ];
 
   const handleSubmit = async (e) => {
@@ -277,7 +282,7 @@ function ChangePasswordStep({ tempToken, onSuccess }) {
     setErrors([]);
 
     if (newPassword !== confirmPassword) {
-      setErrors(["As senhas não coincidem."]);
+      setErrors([t("login.passwordsDontMatch")]);
       return;
     }
 
@@ -296,7 +301,7 @@ function ChangePasswordStep({ tempToken, onSuccess }) {
       } else if (typeof detail === "string") {
         setErrors([detail]);
       } else {
-        setErrors(["Erro ao alterar a senha."]);
+        setErrors([t("login.changePasswordError")]);
       }
     } finally {
       setLoading(false);
@@ -307,21 +312,21 @@ function ChangePasswordStep({ tempToken, onSuccess }) {
     <div className="animate-fade-in">
       <CardHeader className="text-center pb-2">
         <h1 className="text-2xl font-bold tracking-tight text-gray-900">
-          Alterar Senha
+          {t("login.changePasswordTitle")}
         </h1>
         <p className="text-sm text-gray-500 mt-2">
-          Sua senha precisa ser alterada antes de continuar.
+          {t("login.changePasswordSubtitle")}
         </p>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="new-password" className="text-gray-700">Nova Senha</Label>
+            <Label htmlFor="new-password" className="text-gray-700">{t("login.newPassword")}</Label>
             <div className="relative">
               <Input
                 id="new-password"
                 type={showNew ? "text" : "password"}
-                placeholder="Digite a nova senha"
+                placeholder={t("login.newPasswordPlaceholder")}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
@@ -341,12 +346,12 @@ function ChangePasswordStep({ tempToken, onSuccess }) {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="confirm-password" className="text-gray-700">Confirmar Nova Senha</Label>
+            <Label htmlFor="confirm-password" className="text-gray-700">{t("login.confirmNewPassword")}</Label>
             <div className="relative">
               <Input
                 id="confirm-password"
                 type={showConfirm ? "text" : "password"}
-                placeholder="Confirme a nova senha"
+                placeholder={t("login.confirmNewPasswordPlaceholder")}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
@@ -391,7 +396,7 @@ function ChangePasswordStep({ tempToken, onSuccess }) {
           )}
 
           <Button type="submit" className="w-full" size="lg" loading={loading}>
-            Alterar Senha
+            {t("login.changePasswordButton")}
           </Button>
         </form>
       </CardContent>
@@ -402,6 +407,7 @@ function ChangePasswordStep({ tempToken, onSuccess }) {
 export default function Login() {
   const navigate = useNavigate();
   const { user, loginUser } = useAuth();
+  const { t, adoptSystemDefault } = useI18n();
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState("");
   const [mfaCode, setMfaCode] = useState(["", "", "", "", "", ""]);
@@ -420,9 +426,14 @@ export default function Login() {
 
   useEffect(() => {
     api.get("/api/auth/config/")
-      .then((res) => setOidcEnabled(!!res.data?.oidc_enabled))
+      .then((res) => {
+        setOidcEnabled(!!res.data?.oidc_enabled);
+        // Último degrau da detecção de idioma (só aplica se nem cookie nem
+        // navegador responderam — ver lib/language.js).
+        adoptSystemDefault(res.data?.default_language);
+      })
       .catch(() => {});
-  }, []);
+  }, [adoptSystemDefault]);
 
   const handleEmailSubmit = async (e) => {
     e.preventDefault();
@@ -454,7 +465,7 @@ export default function Login() {
     }
 
     if (codeString.length !== 6) {
-      setError("Digite o código completo de 6 dígitos.");
+      setError(t("login.enterFullCode"));
       return;
     }
 
@@ -468,7 +479,7 @@ export default function Login() {
       const message =
         err.response?.data?.detail ||
         err.response?.data?.error ||
-        "Código inválido. Tente novamente.";
+        t("login.invalidCodeRetry");
       setError(message);
     } finally {
       setLoading(false);
@@ -499,7 +510,7 @@ export default function Login() {
       const message =
         err.response?.data?.detail ||
         err.response?.data?.error ||
-        "Senha incorreta. Tente novamente.";
+        t("login.wrongPasswordRetry");
       setError(message);
     } finally {
       setLoading(false);

@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from drf_spectacular.utils import extend_schema, inline_serializer
 from secmatrix.decorators import require_scope
+from secmatrix.i18n import set_language_cookie, tr
 from secmatrix.jwe_auth import create_token
 from secmatrix.models import User, PersonalAccessToken
 from secmatrix.serializers import (
@@ -92,7 +93,7 @@ class MfaStepView(APIView):
         email = request.session.get('login_email')
         if not email:
             return Response(
-                {'detail': 'Sessão inválida.'},
+                {'detail': tr(request, 'auth.invalidSession')},
                 status=400,
             )
 
@@ -105,14 +106,14 @@ class MfaStepView(APIView):
             user = User.objects.get(email=email)
         except User.DoesNotExist:
             return Response(
-                {'detail': 'Código inválido.'},
+                {'detail': tr(request, 'auth.invalidMfaCode')},
                 status=400,
             )
 
         totp = pyotp.TOTP(user.otp_key)
         if not totp.verify(code, valid_window=1):
             return Response(
-                {'detail': 'Código inválido.'},
+                {'detail': tr(request, 'auth.invalidMfaCode')},
                 status=400,
             )
 
@@ -149,13 +150,13 @@ class PasswordStepView(APIView):
         email = request.session.get('login_email')
         if not email:
             return Response(
-                {'detail': 'Sessão inválida.'},
+                {'detail': tr(request, 'auth.invalidSession')},
                 status=400,
             )
 
         if not settings.DEBUG and not request.session.get('mfa_verified'):
             return Response(
-                {'detail': 'Etapa de MFA não concluída.'},
+                {'detail': tr(request, 'auth.mfaNotCompleted')},
                 status=400,
             )
 
@@ -163,7 +164,7 @@ class PasswordStepView(APIView):
         lockout_until = request.session.get('lockout_until', 0)
         if time.time() < lockout_until:
             return Response(
-                {'detail': 'Conta temporariamente bloqueada. Tente novamente mais tarde.'},
+                {'detail': tr(request, 'auth.accountLocked')},
                 status=400,
             )
 
@@ -176,7 +177,7 @@ class PasswordStepView(APIView):
             user = User.objects.get(email=email)
         except User.DoesNotExist:
             return Response(
-                {'detail': 'Senha incorreta.'},
+                {'detail': tr(request, 'auth.wrongPassword')},
                 status=400,
             )
 
@@ -187,12 +188,12 @@ class PasswordStepView(APIView):
             if attempts >= MAX_PASSWORD_ATTEMPTS:
                 request.session['lockout_until'] = time.time() + LOCKOUT_SECONDS
                 return Response(
-                    {'detail': 'Conta temporariamente bloqueada. Tente novamente mais tarde.'},
+                    {'detail': tr(request, 'auth.accountLocked')},
                     status=400,
                 )
 
             return Response(
-                {'detail': 'Senha incorreta.'},
+                {'detail': tr(request, 'auth.wrongPassword')},
                 status=400,
             )
 
@@ -212,7 +213,7 @@ class PasswordStepView(APIView):
                 'must_change_password': True,
             })
 
-        return Response({
+        response = Response({
             'user': {
                 'email': user.email,
                 'first_name': user.first_name,
@@ -221,6 +222,10 @@ class PasswordStepView(APIView):
             },
             'token': create_token(user),
         })
+        # Carimba o idioma efetivo no cookie: a escolha sobrevive até a próxima
+        # tela de login (lida pelo frontend antes de falar com a API).
+        set_language_cookie(response, user.effective_language)
+        return response
 
 
 class ChangePasswordView(APIView):

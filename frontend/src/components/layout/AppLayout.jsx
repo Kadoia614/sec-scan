@@ -30,6 +30,7 @@ import {
 import { useAuth } from "contexts/AuthContext";
 import { useUiSettings } from "contexts/UiSettingsContext";
 import { SidebarProvider } from "contexts/SidebarContext";
+import { useI18n, LANGUAGE_OPTIONS } from "i18n";
 import { cn } from "lib/utils";
 import api from "lib/api";
 import PentestSidebar from "./PentestSidebar";
@@ -55,51 +56,53 @@ const typeBadgeColors = {
   rose: "bg-rose-400",
 };
 
+// labelKey é resolvido com t() no render (menuStructure é const de módulo, fora
+// do componente, então não pode chamar o hook aqui).
 const menuStructure = [
   {
     id: "dashboard",
     path: "/dashboard",
     icon: Home,
-    label: "Home",
+    labelKey: "nav.home",
     children: null,
   },
   {
     id: "pentests",
     icon: Swords,
-    label: "Testes",
+    labelKey: "nav.pentests",
     dynamic: true,
     children: [],
   },
   {
     id: "users",
     icon: Users,
-    label: "Usuarios",
+    labelKey: "nav.users",
     requireUserAdmin: true,
     children: [
-      { id: "users-list", path: "/users", label: "Usuarios", icon: Users },
-      { id: "users-new", path: "/users/new", label: "Adicionar Usuario", icon: UserPlus },
+      { id: "users-list", path: "/users", labelKey: "nav.usersList", icon: Users },
+      { id: "users-new", path: "/users/new", labelKey: "nav.usersNew", icon: UserPlus },
     ],
   },
   {
     id: "admin",
     icon: Shield,
-    label: "Admin",
+    labelKey: "nav.admin",
     adminOnly: true,
     children: [
-      { id: "companies", path: "/admin/companies", label: "Empresas", icon: Building2 },
-      { id: "pentest-types", path: "/admin/pentest-types", label: "Tipos de Teste", icon: ClipboardList },
-      { id: "pptx-templates", path: "/admin/pptx-templates", label: "Templates PPTX", icon: FileSliders },
-      { id: "report-themes", path: "/admin/report-themes", label: "Temas de Relatório", icon: Palette },
-      { id: "chatgpt", path: "/admin/chatgpt", label: "ChatGPT", icon: Bot },
-      { id: "backup", path: "/admin/backup", label: "Backup", icon: Database },
-      { id: "settings", path: "/admin/settings", label: "Configurações", icon: Settings },
+      { id: "companies", path: "/admin/companies", labelKey: "nav.companies", icon: Building2 },
+      { id: "pentest-types", path: "/admin/pentest-types", labelKey: "nav.pentestTypes", icon: ClipboardList },
+      { id: "pptx-templates", path: "/admin/pptx-templates", labelKey: "nav.pptxTemplates", icon: FileSliders },
+      { id: "report-themes", path: "/admin/report-themes", labelKey: "nav.reportThemes", icon: Palette },
+      { id: "chatgpt", path: "/admin/chatgpt", labelKey: "nav.chatgpt", icon: Bot },
+      { id: "backup", path: "/admin/backup", labelKey: "nav.backup", icon: Database },
+      { id: "settings", path: "/admin/settings", labelKey: "nav.settings", icon: Settings },
     ],
   },
   {
     id: "api-docs",
     path: "/admin/api-docs",
     icon: FileCode2,
-    label: "API Docs",
+    labelKey: "nav.apiDocs",
     requireAnyAdmin: true,
     children: null,
   },
@@ -107,7 +110,7 @@ const menuStructure = [
     id: "mcp-docs",
     path: "/admin/mcp-docs",
     icon: Plug,
-    label: "MCP Docs",
+    labelKey: "nav.mcpDocs",
     children: null,
   },
 ];
@@ -145,7 +148,17 @@ const getPentestId = (pathname) => {
 export default function AppLayout({ darkMode, setDarkMode }) {
   const { user, loading, logout, appVersion } = useAuth();
   const { logoUrl, logoAlignment, sidebarActiveColor } = useUiSettings();
+  const { t, lang, setLanguage } = useI18n();
   const navigate = useNavigate();
+
+  // Troca o idioma da sessão E persiste a preferência no usuário: sem o PATCH,
+  // a escolha só vivia no estado do React e sumia no reload. O backend também
+  // carimba o cookie de idioma para a escolha sobreviver até a tela de login.
+  // A UI muda na hora; o erro de rede não é bloqueante.
+  const changeLanguage = (value) => {
+    setLanguage(value);
+    api.patch("/api/auth/me/", { language: value }).catch(() => {});
+  };
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     const saved = localStorage.getItem("sidebarCollapsed");
     return saved === "true";
@@ -276,7 +289,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
           <div className="flex items-center gap-3">
             <Icon size={18} />
             {!effectiveCollapsed && (
-              <span className="font-medium text-sm">Testes</span>
+              <span className="font-medium text-sm">{t("nav.pentests")}</span>
             )}
           </div>
           {!effectiveCollapsed && hasPentests && (
@@ -307,7 +320,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
               <div className="absolute left-0 top-3 -ml-1.5 w-3 h-3 bg-[#1f1f1f] border-l border-t border-[#333] rotate-[-45deg]" style={{ zIndex: 99999 }} />
               <div className="bg-[#1f1f1f] border border-[#333] rounded-lg shadow-2xl py-2 ml-1">
                 <div className="px-3 py-2 border-b border-[#333]">
-                  <span className="font-semibold text-sm text-[#f2f2f2]">Testes</span>
+                  <span className="font-semibold text-sm text-[#f2f2f2]">{t("nav.pentests")}</span>
                 </div>
                 <div className="max-h-[300px] overflow-y-auto scrollbar-thin">
                   {pentestHistory.map((p) => (
@@ -332,7 +345,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
                     onClick={() => setHoveredMenu(null)}
                   >
                     <List size={14} />
-                    <span>Ver todos</span>
+                    <span>{t("nav.viewAll")}</span>
                   </Link>
                 </div>
               </div>
@@ -369,7 +382,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
               className="flex items-center gap-2 w-full pl-8 pr-4 py-1.5 text-[13px] transition-colors text-[#666] hover:text-[#f2f2f2] hover:bg-white/5 border-t border-[#333]/50"
             >
               <List size={12} />
-              <span>Ver todos</span>
+              <span>{t("nav.viewAll")}</span>
             </Link>
           </div>
         )}
@@ -409,7 +422,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
           >
             <Icon size={18} />
             {!effectiveCollapsed && (
-              <span className="font-medium text-sm">{item.label}</span>
+              <span className="font-medium text-sm">{t(item.labelKey)}</span>
             )}
           </Link>
         </div>
@@ -439,7 +452,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
           <div className="flex items-center gap-3">
             <Icon size={18} />
             {!effectiveCollapsed && (
-              <span className="font-medium text-sm">{item.label}</span>
+              <span className="font-medium text-sm">{t(item.labelKey)}</span>
             )}
           </div>
           {!effectiveCollapsed && (
@@ -469,7 +482,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
               <div className="absolute left-0 top-3 -ml-1.5 w-3 h-3 bg-[#1f1f1f] border-l border-t border-[#333] rotate-[-45deg]" style={{ zIndex: 99999 }} />
               <div className="bg-[#1f1f1f] border border-[#333] rounded-lg shadow-2xl py-2 ml-1">
                 <div className="px-3 py-2 border-b border-[#333]">
-                  <span className="font-semibold text-sm text-[#f2f2f2]">{item.label}</span>
+                  <span className="font-semibold text-sm text-[#f2f2f2]">{t(item.labelKey)}</span>
                 </div>
                 {item.children.map((child) => {
                   const isChildActive = child.id === activeSubMenuId;
@@ -493,7 +506,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
                       }
                       onClick={() => setHoveredMenu(null)}
                     >
-                      {child.label}
+                      {t(child.labelKey)}
                     </Link>
                   );
                 })}
@@ -518,7 +531,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
                   )}
                   style={isChildActive ? { color: sidebarActiveColor } : undefined}
                 >
-                  {child.label}
+                  {t(child.labelKey)}
                 </Link>
               );
             })}
@@ -551,7 +564,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className="p-3 text-[#999] hover:text-[#f2f2f2] transition-colors"
-              aria-label="Menu"
+              aria-label={t("nav.menu")}
             >
               {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
             </button>
@@ -583,7 +596,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
               className="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-lg text-sm text-[#999] hover:text-[#f2f2f2] hover:bg-[#292929] transition-colors"
             >
               <Home size={16} />
-              <span className="hidden sm:inline">Home</span>
+              <span className="hidden sm:inline">{t("nav.home")}</span>
             </button>
           ) : (
             <Link
@@ -596,6 +609,22 @@ export default function AppLayout({ darkMode, setDarkMode }) {
               </span>
             </Link>
           )}
+
+          <div className="h-6 w-px bg-[#333] hidden sm:block" />
+
+          {/* Idioma da sessão — inicia no idioma do usuário/empresa */}
+          <select
+            value={lang}
+            onChange={(e) => changeLanguage(e.target.value)}
+            aria-label={t("common.language")}
+            className="h-8 bg-transparent text-sm text-[#999] hover:text-[#f2f2f2] focus:outline-none cursor-pointer"
+          >
+            {LANGUAGE_OPTIONS.map((l) => (
+              <option key={l.value} value={l.value} className="bg-[#1f1f1f] text-[#f2f2f2]">
+                {l.label}
+              </option>
+            ))}
+          </select>
 
           <div className="h-6 w-px bg-[#333] hidden sm:block" />
 
@@ -615,7 +644,7 @@ export default function AppLayout({ darkMode, setDarkMode }) {
             className="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-lg text-sm text-[#999] hover:text-[#f2f2f2] hover:bg-[#292929] transition-colors"
           >
             <LogOut size={16} />
-            <span className="hidden sm:inline">Sair</span>
+            <span className="hidden sm:inline">{t("nav.logout")}</span>
           </button>
         </div>
       </header>

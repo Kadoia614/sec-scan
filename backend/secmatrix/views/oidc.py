@@ -314,11 +314,20 @@ class AuthConfigView(APIView):
         responses={200: inline_serializer('AuthConfigResponse', fields={
             'oidc_enabled': serializers.BooleanField(),
             'oidc_login_url': serializers.CharField(),
+            'default_language': serializers.CharField(),
+            'supported_languages': serializers.ListField(child=serializers.CharField()),
         })},
     )
     def get(self, request):
+        from secmatrix.i18n import SUPPORTED_LANGUAGES, system_default_language
+
         enabled = _enabled()
         return Response({
             'oidc_enabled': enabled,
             'oidc_login_url': reverse('secmatrix:oidc_login') if enabled else '',
+            # Último degrau da detecção de idioma da tela de login (cookie ->
+            # país -> navegador -> este). Configurável por deploy, então o
+            # frontend não pode assumir nada no código.
+            'default_language': system_default_language(),
+            'supported_languages': list(SUPPORTED_LANGUAGES),
         })

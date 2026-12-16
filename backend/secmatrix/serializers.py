@@ -40,6 +40,10 @@ class UserSerializer(serializers.Serializer):
     first_name = serializers.CharField()
     last_name = serializers.CharField()
     is_admin = serializers.BooleanField()
+    # Preferência individual ('' = herda da Company); e o idioma efetivo já
+    # resolvido, usado pelo frontend para adotar o idioma logo após o login.
+    language = serializers.CharField(required=False, allow_blank=True)
+    effective_language = serializers.CharField(read_only=True)
 
 
 class CompanySerializer(serializers.ModelSerializer):
