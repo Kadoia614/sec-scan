@@ -227,8 +227,10 @@ class BackupArchiveListView(APIView):
     @extend_schema(summary="Listar backups gerados")
     @require_scope(required_scope="admin")
     def get(self, request):
+        # Both full backups and per-pentest exports show here (most recent first);
+        # the UI distinguishes them by `kind` / `pentest_name`.
         qs = (BackupArchive.objects
-              .filter(enabled=True, kind="full")
+              .filter(enabled=True)
               .select_related("created_by")[:100])
         return Response({"archives": [_archive_dict(a) for a in qs]})
 

@@ -12,6 +12,7 @@ import {
   Clock,
   Trash2,
   RefreshCw,
+  Package,
 } from "lucide-react";
 import { Card, CardContent } from "components/ui/card";
 import { Button } from "components/ui/button";
@@ -356,6 +357,16 @@ export default function Backup() {
                             title="Inclui segredos (.env)"
                           />
                         )}
+                        {a.kind === "pentest" ? (
+                          <div className="text-xs text-primary mt-0.5 max-w-xs truncate"
+                               title={a.pentest_name || ""}>
+                            Exportação de teste{a.pentest_name ? `: ${a.pentest_name}` : ""}
+                          </div>
+                        ) : (
+                          <div className="text-xs text-muted-foreground mt-0.5">
+                            Backup completo
+                          </div>
+                        )}
                         {a.status === "failed" && a.error && (
                           <div className="text-xs text-red-500 mt-0.5 max-w-xs truncate" title={a.error}>
                             {a.error}
@@ -439,6 +450,18 @@ export default function Backup() {
                     ? ` em ${fmtDate(plan.manifest.created_at)}`
                     : ""}
                   .
+                </p>
+              )}
+              {plan.manifest?.kind === "pentest" && (
+                <p className="text-sm text-primary mb-2 flex items-start gap-2">
+                  <Package className="h-4 w-4 mt-0.5 shrink-0" />
+                  <span>
+                    Exportação de um único teste
+                    {plan.manifest.pentest?.name ? `: ${plan.manifest.pentest.name}` : ""}
+                    {plan.manifest.pentest?.company ? ` — ${plan.manifest.pentest.company}` : ""}.
+                    As contagens abaixo são somadas por seção (ex.: "Empresas" inclui a
+                    empresa e seus membros).
+                  </span>
                 </p>
               )}
               {(plan.warnings || []).map((w, i) => (
