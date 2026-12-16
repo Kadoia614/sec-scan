@@ -10,9 +10,11 @@ import {
 } from "lucide-react";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { useAuth } from "contexts/AuthContext";
+import { useI18n } from "i18n";
 import api from "lib/api";
 
 export default function PptxLayoutMapping() {
+  const { t, tf } = useI18n();
   const { id, componentType } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -44,16 +46,16 @@ export default function PptxLayoutMapping() {
         setLayout(layoutObj || null);
       }
 
-      const ct = typesRes.data.find((t) => t.component_type === componentType);
+      const ct = typesRes.data.find((item) => item.component_type === componentType);
       setComponentLabel(ct?.label || componentType);
       setAvailableFields(ct?.available_data_fields || []);
       setMappings(placeholdersRes.data.map((m) => ({ ...m })));
     } catch {
-      setError("Erro ao carregar dados do mapeamento.");
+      setError(t("pptx.loadMappingError"));
     } finally {
       setLoading(false);
     }
-  }, [id, componentType]);
+  }, [id, componentType, t]);
 
   useEffect(() => {
     fetchData();
@@ -87,9 +89,9 @@ export default function PptxLayoutMapping() {
         payload
       );
       setMappings(res.data.map((m) => ({ ...m })));
-      setSuccess("Mapeamentos salvos com sucesso.");
+      setSuccess(t("pptx.mappingsSaved"));
     } catch {
-      setError("Erro ao salvar mapeamentos.");
+      setError(t("pptx.mappingsSaveError"));
     } finally {
       setSaving(false);
     }
@@ -115,7 +117,7 @@ export default function PptxLayoutMapping() {
         </button>
         <div className="flex-1">
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight mb-1">
-            Mapeamento de Placeholders
+            {t("pptx.placeholderMapping")}
           </h1>
           <p className="text-sm text-muted-foreground">
             {layout ? `${layout.master_name} → ${layout.layout_name}` : ""}
@@ -134,7 +136,7 @@ export default function PptxLayoutMapping() {
           ) : (
             <Save className="h-4 w-4" />
           )}
-          {saving ? "Salvando..." : "Salvar"}
+          {saving ? t("common.saving") : t("common.save")}
         </button>
       </div>
 
@@ -156,7 +158,7 @@ export default function PptxLayoutMapping() {
         {/* Left: Thumbnail */}
         <Card>
           <CardHeader>
-            <h2 className="text-base font-semibold">Prévia do Layout</h2>
+            <h2 className="text-base font-semibold">{t("pptx.layoutPreview")}</h2>
           </CardHeader>
           <CardContent>
             <div className="aspect-video bg-muted/50 rounded-md flex items-center justify-center overflow-hidden">
@@ -170,7 +172,7 @@ export default function PptxLayoutMapping() {
                 <div className="text-center">
                   <Image className="h-12 w-12 text-muted-foreground/30 mx-auto mb-2" />
                   <p className="text-xs text-muted-foreground">
-                    Sem prévia disponível
+                    {t("pptx.noPreview")}
                   </p>
                 </div>
               )}
@@ -182,13 +184,13 @@ export default function PptxLayoutMapping() {
         <Card>
           <CardHeader>
             <h2 className="text-base font-semibold">
-              Placeholders ({mappings.length})
+              {tf("pptx.placeholdersCount", { n: mappings.length })}
             </h2>
           </CardHeader>
           <CardContent>
             {mappings.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-4">
-                Nenhum placeholder encontrado.
+                {t("pptx.noPlaceholders")}
               </p>
             ) : (
               <div className="space-y-3">
@@ -199,7 +201,7 @@ export default function PptxLayoutMapping() {
                   >
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-medium truncate">
-                        {mapping.placeholder_name || `Placeholder ${mapping.placeholder_idx}`}
+                        {mapping.placeholder_name || tf("pptx.placeholderN", { n: mapping.placeholder_idx })}
                       </div>
                       <div className="flex items-center gap-2 mt-0.5">
                         <span className="text-xs text-muted-foreground">
@@ -218,7 +220,7 @@ export default function PptxLayoutMapping() {
                         }
                         className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
                       >
-                        <option value="">(Não mapeado)</option>
+                        <option value="">{t("pptx.notMapped")}</option>
                         {availableFields.map((field) => (
                           <option key={field} value={field}>
                             {field}

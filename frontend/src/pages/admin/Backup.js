@@ -17,63 +17,64 @@ import {
 import { Card, CardContent } from "components/ui/card";
 import { Button } from "components/ui/button";
 import { useAuth } from "contexts/AuthContext";
+import { useI18n } from "i18n";
 import api from "lib/api";
 
-// Friendly Portuguese labels for each model, so the restore preview itemises a
-// section instead of collapsing it into one misleading sum (e.g. a single test
+// Catalog keys for each model, so the restore preview itemises a section
+// instead of collapsing it into one misleading sum (e.g. a single test
 // exported shows "Pentests: 1" plus its records, not "Testes: 155").
 const MODEL_LABELS = {
-  ReportTheme: "Temas de relatório",
-  Company: "Empresas",
-  User: "Usuários",
-  CompanyMember: "Membros de empresa",
-  PasswordPolicy: "Política de senha",
-  CompanyPasswordPolicy: "Política de senha (empresa)",
-  UiSettings: "Configurações de interface",
-  Framework: "Frameworks",
-  MitreTactic: "Táticas MITRE",
-  MitreTechnique: "Técnicas MITRE",
-  MitreMitigation: "Mitigações MITRE",
-  MitreGroup: "Grupos MITRE",
-  MitreSoftware: "Softwares MITRE",
-  MitreDataSource: "Fontes de dados MITRE",
-  MitreDataComponent: "Componentes de dados MITRE",
-  OwaspItem: "Itens OWASP",
-  OwaspTestGuide: "Guias de teste OWASP",
-  PentestType: "Tipos de teste",
-  Pentest: "Pentests",
-  PentestMember: "Membros do teste",
-  TacticalPosition: "Posições táticas",
-  Activity: "Apontamentos",
-  ActivityEvidence: "Evidências de apontamento",
-  ActivityShare: "Compartilhamentos de apontamento",
-  Retest: "Retestes",
-  PptxTemplate: "Templates PPTX",
-  Report: "Relatórios gerados",
-  RetestActivity: "Apontamentos de reteste",
-  RetestEvidence: "Evidências de reteste",
-  DetectionTool: "Ferramentas de detecção",
-  DetectionLog: "Detecções",
-  ResponseLog: "Respostas",
-  DetectionEvidence: "Evidências de detecção",
-  RefutedDetection: "Detecções refutadas",
-  PentestRequirement: "Requisitos do teste",
-  PentestScope: "Escopo do teste",
-  PentestScheduleItem: "Itens de cronograma",
-  ChatGPTSettings: "Configurações ChatGPT",
-  PersonalAccessToken: "Tokens de acesso pessoal",
-  PptxSlideLayout: "Layouts de slide PPTX",
-  PptxComponentMapping: "Mapeamentos de componente PPTX",
-  PptxPlaceholderMapping: "Mapeamentos de placeholder PPTX",
+  ReportTheme: "backup.model.ReportTheme",
+  Company: "backup.model.Company",
+  User: "backup.model.User",
+  CompanyMember: "backup.model.CompanyMember",
+  PasswordPolicy: "backup.model.PasswordPolicy",
+  CompanyPasswordPolicy: "backup.model.CompanyPasswordPolicy",
+  UiSettings: "backup.model.UiSettings",
+  Framework: "backup.model.Framework",
+  MitreTactic: "backup.model.MitreTactic",
+  MitreTechnique: "backup.model.MitreTechnique",
+  MitreMitigation: "backup.model.MitreMitigation",
+  MitreGroup: "backup.model.MitreGroup",
+  MitreSoftware: "backup.model.MitreSoftware",
+  MitreDataSource: "backup.model.MitreDataSource",
+  MitreDataComponent: "backup.model.MitreDataComponent",
+  OwaspItem: "backup.model.OwaspItem",
+  OwaspTestGuide: "backup.model.OwaspTestGuide",
+  PentestType: "backup.model.PentestType",
+  Pentest: "backup.model.Pentest",
+  PentestMember: "backup.model.PentestMember",
+  TacticalPosition: "backup.model.TacticalPosition",
+  Activity: "backup.model.Activity",
+  ActivityEvidence: "backup.model.ActivityEvidence",
+  ActivityShare: "backup.model.ActivityShare",
+  Retest: "backup.model.Retest",
+  PptxTemplate: "backup.model.PptxTemplate",
+  Report: "backup.model.Report",
+  RetestActivity: "backup.model.RetestActivity",
+  RetestEvidence: "backup.model.RetestEvidence",
+  DetectionTool: "backup.model.DetectionTool",
+  DetectionLog: "backup.model.DetectionLog",
+  ResponseLog: "backup.model.ResponseLog",
+  DetectionEvidence: "backup.model.DetectionEvidence",
+  RefutedDetection: "backup.model.RefutedDetection",
+  PentestRequirement: "backup.model.PentestRequirement",
+  PentestScope: "backup.model.PentestScope",
+  PentestScheduleItem: "backup.model.PentestScheduleItem",
+  ChatGPTSettings: "backup.model.ChatGPTSettings",
+  PersonalAccessToken: "backup.model.PersonalAccessToken",
+  PptxSlideLayout: "backup.model.PptxSlideLayout",
+  PptxComponentMapping: "backup.model.PptxComponentMapping",
+  PptxPlaceholderMapping: "backup.model.PptxPlaceholderMapping",
 };
 
-// Labels + ordered steps for the async import progress UI.
+// Catalog keys + ordered steps for the async import progress UI.
 const STAGE_LABELS = {
-  uploading: "Enviando arquivo",
-  extracting: "Extraindo pacote",
-  analysing: "Analisando conteúdo",
-  importing: "Importando dados",
-  finishing: "Finalizando",
+  uploading: "backup.stage.uploading",
+  extracting: "backup.stage.extracting",
+  analysing: "backup.stage.analysing",
+  importing: "backup.stage.importing",
+  finishing: "backup.stage.finishing",
 };
 const PLAN_STEPS = ["uploading", "extracting", "analysing"];
 const APPLY_STEPS = ["extracting", "importing", "finishing"];
@@ -87,6 +88,7 @@ const fmtEta = (sec) => {
 };
 
 function SectionRow({ section, checked, onToggle }) {
+  const { t } = useI18n();
   return (
     <label className="flex items-start gap-3 p-3 rounded-lg border border-border hover:bg-muted/40 cursor-pointer transition-colors">
       <input
@@ -100,7 +102,7 @@ function SectionRow({ section, checked, onToggle }) {
           <span className="font-medium text-sm">{section.label}</span>
           {section.sensitive && (
             <span className="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400 bg-amber-100 dark:bg-amber-900/30 px-1.5 py-0.5 rounded">
-              <ShieldAlert className="h-3 w-3" /> Sensível
+              <ShieldAlert className="h-3 w-3" /> {t("backup.sensitive")}
             </span>
           )}
         </div>
@@ -133,11 +135,12 @@ const fmtDate = (s) => {
 };
 
 function StatusBadge({ status }) {
+  const { t } = useI18n();
   const map = {
-    pending: { icon: Clock, text: "Na fila", cls: "text-muted-foreground" },
-    running: { icon: Loader2, text: "Gerando", cls: "text-sky-600 dark:text-sky-400", spin: true },
-    completed: { icon: CheckCircle2, text: "Concluído", cls: "text-emerald-600 dark:text-emerald-400" },
-    failed: { icon: XCircle, text: "Falhou", cls: "text-red-600 dark:text-red-400" },
+    pending: { icon: Clock, text: t("backup.status.pending"), cls: "text-muted-foreground" },
+    running: { icon: Loader2, text: t("backup.status.running"), cls: "text-sky-600 dark:text-sky-400", spin: true },
+    completed: { icon: CheckCircle2, text: t("backup.status.completed"), cls: "text-emerald-600 dark:text-emerald-400" },
+    failed: { icon: XCircle, text: t("backup.status.failed"), cls: "text-red-600 dark:text-red-400" },
   };
   const s = map[status] || map.pending;
   const Icon = s.icon;
@@ -150,6 +153,7 @@ function StatusBadge({ status }) {
 
 export default function Backup() {
   const { user } = useAuth();
+  const { t, tf } = useI18n();
   const [sections, setSections] = useState([]);
   const labelOf = useMemo(() => {
     const m = {};
@@ -209,8 +213,8 @@ export default function Backup() {
   const hasActive = archives.some((a) => a.status === "pending" || a.status === "running");
   useEffect(() => {
     if (!user?.is_admin || !hasActive) return undefined;
-    const t = setInterval(fetchArchives, 3000);
-    return () => clearInterval(t);
+    const timer = setInterval(fetchArchives, 3000);
+    return () => clearInterval(timer);
   }, [hasActive, fetchArchives, user]);
 
   const sectionTotals = useMemo(() => {
@@ -252,7 +256,7 @@ export default function Backup() {
       await api.post("/api/backup/export/", { sections: [...exportSel] });
       await fetchArchives();
     } catch {
-      setExportError("Falha ao iniciar o backup.");
+      setExportError(t("backup.exportError"));
     } finally {
       setExporting(false);
     }
@@ -322,11 +326,11 @@ export default function Backup() {
         throw e;
       }
       if (d.status === "completed") return d;
-      if (d.status === "failed") throw new Error(d.error || "Falha na operação.");
+      if (d.status === "failed") throw new Error(d.error || t("backup.operationFailed"));
       if (d.status === "running" && d.stage && onStage) onStage(d.stage);
       await new Promise((r) => setTimeout(r, DELAY_MS));
     }
-    throw new Error("A operação demorou mais que o esperado. Tente novamente.");
+    throw new Error(t("backup.operationTimeout"));
   };
 
   const handlePlan = async () => {
@@ -362,7 +366,7 @@ export default function Backup() {
       setImportError(
         e?.response?.data?.detail ||
           e?.message ||
-          "Arquivo de backup inválido ou corrompido.",
+          t("backup.invalidFile"),
       );
     } finally {
       setPlanning(false);
@@ -386,7 +390,7 @@ export default function Backup() {
       setApplySummary(done.summary || {});
     } catch (e) {
       setImportError(
-        e?.response?.data?.detail || e?.message || "Falha ao aplicar o backup.",
+        e?.response?.data?.detail || e?.message || t("backup.applyError"),
       );
     } finally {
       setApplying(false);
@@ -398,13 +402,10 @@ export default function Backup() {
     <div className="animate-fade-in">
       <div className="mb-6">
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight flex items-center gap-2">
-          <Database className="h-6 w-6" /> Backup e Restauração
+          <Database className="h-6 w-6" /> {t("backup.title")}
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Exporte e restaure todo o sistema (usuários, configurações, temas,
-          templates, empresas, testes e frameworks) em um único arquivo .tar.gz.
-          Na importação, itens iguais são atualizados e os vínculos de frameworks
-          são reconciliados pelo nome entre origem e destino.
+          {t("backup.subtitle")}
         </p>
       </div>
 
@@ -413,11 +414,10 @@ export default function Backup() {
         <CardContent className="p-5">
           <div className="flex items-center gap-2 mb-1">
             <Download className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-semibold">Gerar backup</h2>
+            <h2 className="text-lg font-semibold">{t("backup.generateBackup")}</h2>
           </div>
           <p className="text-sm text-muted-foreground mb-4">
-            Selecione o que incluir. O backup é gerado em segundo plano e fica
-            disponível na lista abaixo.
+            {t("backup.exportDesc")}
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
             {sections.map((s) => (
@@ -437,7 +437,7 @@ export default function Backup() {
               ) : (
                 <Download className="h-4 w-4 mr-2" />
               )}
-              Gerar backup
+              {t("backup.generateBackup")}
             </Button>
             <button
               type="button"
@@ -450,7 +450,7 @@ export default function Backup() {
                 )
               }
             >
-              {exportSel.size === sections.length ? "Limpar seleção" : "Selecionar tudo"}
+              {exportSel.size === sections.length ? t("backup.clearSelection") : t("backup.selectAll")}
             </button>
           </div>
         </CardContent>
@@ -460,28 +460,28 @@ export default function Backup() {
       <Card className="mb-6">
         <CardContent className="p-5">
           <div className="flex items-center justify-between gap-2 mb-4">
-            <h2 className="text-lg font-semibold">Backups gerados</h2>
+            <h2 className="text-lg font-semibold">{t("backup.archivesTitle")}</h2>
             <button
               type="button"
               onClick={fetchArchives}
               className="text-muted-foreground hover:text-foreground"
-              title="Atualizar"
+              title={t("common.refresh")}
             >
               <RefreshCw className="h-4 w-4" />
             </button>
           </div>
           {archives.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nenhum backup gerado ainda.</p>
+            <p className="text-sm text-muted-foreground">{t("backup.noArchives")}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-muted-foreground border-b border-border">
-                    <th className="py-2 pr-4 font-medium">Data</th>
-                    <th className="py-2 pr-4 font-medium">Status</th>
-                    <th className="py-2 pr-4 font-medium">Versão</th>
-                    <th className="py-2 pr-4 font-medium">Tamanho</th>
-                    <th className="py-2 pr-4 font-medium text-right">Ações</th>
+                    <th className="py-2 pr-4 font-medium">{t("backup.colDate")}</th>
+                    <th className="py-2 pr-4 font-medium">{t("common.status")}</th>
+                    <th className="py-2 pr-4 font-medium">{t("backup.colVersion")}</th>
+                    <th className="py-2 pr-4 font-medium">{t("backup.colSize")}</th>
+                    <th className="py-2 pr-4 font-medium text-right">{t("common.actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -492,17 +492,19 @@ export default function Backup() {
                         {a.includes_secrets && (
                           <ShieldAlert
                             className="inline h-3.5 w-3.5 ml-1 text-amber-500 align-text-top"
-                            title="Inclui segredos (.env)"
+                            title={t("backup.includesSecrets")}
                           />
                         )}
                         {a.kind === "pentest" ? (
                           <div className="text-xs text-primary mt-0.5 max-w-xs truncate"
                                title={a.pentest_name || ""}>
-                            Exportação de teste{a.pentest_name ? `: ${a.pentest_name}` : ""}
+                            {a.pentest_name
+                              ? tf("backup.pentestExportNamed", { name: a.pentest_name })
+                              : t("backup.pentestExport")}
                           </div>
                         ) : (
                           <div className="text-xs text-muted-foreground mt-0.5">
-                            Backup completo
+                            {t("backup.fullBackup")}
                           </div>
                         )}
                         {a.status === "failed" && a.error && (
@@ -527,7 +529,7 @@ export default function Backup() {
                               type="button"
                               onClick={() => handleDownload(a)}
                               className="p-1.5 rounded hover:bg-muted text-foreground"
-                              title="Baixar"
+                              title={t("backup.download")}
                             >
                               <Download className="h-4 w-4" />
                             </button>
@@ -536,7 +538,7 @@ export default function Backup() {
                             type="button"
                             onClick={() => setDeleting(a)}
                             className="p-1.5 rounded hover:bg-muted text-red-500"
-                            title="Excluir"
+                            title={t("common.delete")}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -556,11 +558,10 @@ export default function Backup() {
         <CardContent className="p-5">
           <div className="flex items-center gap-2 mb-1">
             <Upload className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-semibold">Importar / Restaurar</h2>
+            <h2 className="text-lg font-semibold">{t("backup.importTitle")}</h2>
           </div>
           <p className="text-sm text-muted-foreground mb-4">
-            Envie um arquivo de backup. Será mostrada uma prévia dos conflitos
-            antes de aplicar qualquer alteração.
+            {t("backup.importDesc")}
           </p>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -572,7 +573,7 @@ export default function Backup() {
             />
             <Button variant="outline" onClick={handlePlan} disabled={!importFile || planning}>
               {planning ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-              Analisar
+              {t("backup.analyze")}
             </Button>
           </div>
 
@@ -605,7 +606,7 @@ export default function Backup() {
                         ) : (
                           <span className="h-3.5 w-3.5 rounded-full border border-current inline-block" />
                         )}
-                        {STAGE_LABELS[s] || s}
+                        {t(STAGE_LABELS[s], s)}
                       </span>
                       {i < steps.length - 1 && (
                         <span className="h-px w-4 bg-border" />
@@ -616,7 +617,7 @@ export default function Backup() {
 
                 {/* Current stage line + % + ETA (upload only) */}
                 <div className="flex items-center text-sm">
-                  <span>{STAGE_LABELS[importProgress.phase] || importProgress.phase}…</span>
+                  <span>{t(STAGE_LABELS[importProgress.phase], importProgress.phase)}…</span>
                   {isUpload && importProgress.percent != null && (
                     <span className="ml-auto tabular-nums text-muted-foreground">
                       {importProgress.percent}%
@@ -646,10 +647,10 @@ export default function Backup() {
             <div className="mt-5 border-t border-border pt-5">
               {plan.manifest?.system_version && (
                 <p className="text-xs text-muted-foreground mb-2">
-                  Backup gerado pela versão{" "}
+                  {t("backup.generatedByPrefix")}{" "}
                   <strong>{plan.manifest.system_version}</strong>
                   {plan.manifest.created_at
-                    ? ` em ${fmtDate(plan.manifest.created_at)}`
+                    ? tf("backup.generatedOn", { date: fmtDate(plan.manifest.created_at) })
                     : ""}
                   .
                 </p>
@@ -658,11 +659,10 @@ export default function Backup() {
                 <p className="text-sm text-primary mb-2 flex items-start gap-2">
                   <Package className="h-4 w-4 mt-0.5 shrink-0" />
                   <span>
-                    Exportação de um único teste
+                    {t("backup.singleTestExport")}
                     {plan.manifest.pentest?.name ? `: ${plan.manifest.pentest.name}` : ""}
-                    {plan.manifest.pentest?.company ? ` — ${plan.manifest.pentest.company}` : ""}.
-                    As contagens abaixo são somadas por seção (ex.: "Empresas" inclui a
-                    empresa e seus membros).
+                    {plan.manifest.pentest?.company ? ` — ${plan.manifest.pentest.company}` : ""}.{" "}
+                    {t("backup.singleTestCounts")}
                   </span>
                 </p>
               )}
@@ -679,27 +679,27 @@ export default function Backup() {
                 >
                   <ShieldAlert className="h-4 w-4 mt-0.5 text-red-600 dark:text-red-400 shrink-0" />
                   <span className="text-red-700 dark:text-red-300">
-                    <strong>Importação bloqueada.</strong> {b.message}
+                    <strong>{t("backup.importBlocked")}</strong> {b.message}
                   </span>
                 </div>
               ))}
 
               <h3 className="font-semibold text-sm mb-3">
-                Prévia — selecione as seções a restaurar
+                {t("backup.previewTitle")}
               </h3>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-muted-foreground border-b border-border">
-                      <th className="py-2 pr-4 font-medium">Restaurar</th>
-                      <th className="py-2 pr-4 font-medium">Seção</th>
-                      <th className="py-2 pr-4 font-medium text-right">Novos</th>
-                      <th className="py-2 pr-4 font-medium text-right">Atualizações</th>
+                      <th className="py-2 pr-4 font-medium">{t("backup.colRestore")}</th>
+                      <th className="py-2 pr-4 font-medium">{t("backup.colSection")}</th>
+                      <th className="py-2 pr-4 font-medium text-right">{t("backup.colNew")}</th>
+                      <th className="py-2 pr-4 font-medium text-right">{t("backup.colUpdates")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {(plan.available_sections || []).map((key) => {
-                      const t = sectionTotals.find((x) => x.section === key) || {
+                      const tot = sectionTotals.find((x) => x.section === key) || {
                         create: 0,
                         update: 0,
                       };
@@ -728,10 +728,10 @@ export default function Backup() {
                               </span>
                             </td>
                             <td className="py-2 pr-4 text-right tabular-nums text-muted-foreground">
-                              {t.create || 0}
+                              {tot.create || 0}
                             </td>
                             <td className="py-2 pr-4 text-right tabular-nums text-muted-foreground">
-                              {t.update || 0}
+                              {tot.update || 0}
                             </td>
                           </tr>
                           {/* One row per model, so a single exported test reads
@@ -740,7 +740,7 @@ export default function Backup() {
                             <tr key={`${key}:${r.model}`} className="border-b border-border/40">
                               <td className="py-1.5 pr-4" />
                               <td className="py-1.5 pr-4 pl-6 text-muted-foreground">
-                                {MODEL_LABELS[r.model] || r.model}
+                                {t(MODEL_LABELS[r.model], r.model)}
                               </td>
                               <td className="py-1.5 pr-4 text-right tabular-nums text-emerald-600 dark:text-emerald-400">
                                 {r.create || 0}
@@ -761,16 +761,20 @@ export default function Backup() {
                 <div className="mt-4 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 text-sm flex items-start gap-2">
                   <CheckCircle2 className="h-4 w-4 mt-0.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>
-                    Restauração concluída: <strong>{applySummary.created}</strong> criados,{" "}
-                    <strong>{applySummary.updated}</strong> atualizados
-                    {applySummary.skipped ? `, ${applySummary.skipped} ignorados` : ""}.
+                    {t("backup.restoreDonePrefix")} <strong>{applySummary.created}</strong>{" "}
+                    {t("backup.createdWord")},{" "}
+                    <strong>{applySummary.updated}</strong> {t("backup.updatedWord")}
+                    {applySummary.skipped
+                      ? tf("backup.skippedCount", { n: applySummary.skipped })
+                      : ""}
+                    .
                     {applySummary.media_restored
-                      ? ` ${applySummary.media_restored} arquivo(s) de mídia.`
+                      ? tf("backup.mediaRestored", { n: applySummary.media_restored })
                       : ""}
                     {applySummary.branding_restored
-                      ? ` ${applySummary.branding_restored} arquivo(s) de branding (logo/favicon).`
+                      ? tf("backup.brandingRestored", { n: applySummary.branding_restored })
                       : ""}
-                    {applySummary.secrets_restored ? " Segredos (.env) atualizados." : ""}
+                    {applySummary.secrets_restored ? t("backup.secretsRestored") : ""}
                   </span>
                 </div>
               ) : (
@@ -780,7 +784,7 @@ export default function Backup() {
                   disabled={applying || importSel.size === 0 || blockers.length > 0}
                 >
                   {applying ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-                  Restaurar selecionados
+                  {t("backup.restoreSelected")}
                 </Button>
               )}
             </div>
@@ -796,11 +800,10 @@ export default function Backup() {
               <div className="mx-auto w-12 h-12 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center mb-4">
                 <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
               </div>
-              <h2 className="text-lg font-semibold mb-2 text-center">Restaurar backup?</h2>
+              <h2 className="text-lg font-semibold mb-2 text-center">{t("backup.confirmRestoreTitle")}</h2>
               <p className="text-sm text-muted-foreground mb-3 text-center">
-                Itens existentes com o mesmo identificador serão{" "}
-                <strong>sobrescritos</strong>. Esta ação não pode ser desfeita.
-                Faça um backup atual antes de prosseguir.
+                {t("backup.confirmRestoreText1")}{" "}
+                <strong>{t("backup.overwritten")}</strong>{t("backup.confirmRestoreText2")}
               </p>
               <ul className="text-sm mb-5 list-disc pl-5 text-muted-foreground">
                 {[...importSel].map((k) => (
@@ -809,10 +812,10 @@ export default function Backup() {
               </ul>
               <div className="flex justify-center gap-3">
                 <Button variant="outline" onClick={() => setShowConfirm(false)}>
-                  Cancelar
+                  {t("common.cancel")}
                 </Button>
                 <Button variant="destructive" onClick={handleApply}>
-                  Restaurar
+                  {t("backup.restore")}
                 </Button>
               </div>
             </div>
@@ -828,17 +831,17 @@ export default function Backup() {
               <div className="mx-auto w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-4">
                 <Trash2 className="h-5 w-5 text-red-600 dark:text-red-400" />
               </div>
-              <h2 className="text-lg font-semibold mb-2">Excluir backup?</h2>
+              <h2 className="text-lg font-semibold mb-2">{t("backup.confirmDeleteTitle")}</h2>
               <p className="text-sm text-muted-foreground mb-5">
-                O arquivo <strong>{deleting.filename}</strong> será removido
-                permanentemente.
+                {t("backup.confirmDeleteText1")} <strong>{deleting.filename}</strong>{" "}
+                {t("backup.confirmDeleteText2")}
               </p>
               <div className="flex justify-center gap-3">
                 <Button variant="outline" onClick={() => setDeleting(null)}>
-                  Cancelar
+                  {t("common.cancel")}
                 </Button>
                 <Button variant="destructive" onClick={handleDelete}>
-                  Excluir
+                  {t("common.delete")}
                 </Button>
               </div>
             </div>

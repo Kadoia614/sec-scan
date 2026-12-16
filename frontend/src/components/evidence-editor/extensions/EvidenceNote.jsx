@@ -5,6 +5,7 @@ import {
   ReactNodeViewRenderer,
 } from "@tiptap/react";
 
+import { useI18n } from "i18n";
 import BlockTitleInput from "../BlockTitleInput";
 
 /**
@@ -13,6 +14,7 @@ import BlockTitleInput from "../BlockTitleInput";
  * `name` — so the title lives in an input, not in the flow.
  */
 function EvidenceNoteView({ node, updateAttributes, selected, editor }) {
+  const { t } = useI18n();
   return (
     <NodeViewWrapper
       className={`evidence-block evidence-note my-4 ${selected ? "is-selected" : ""}`}
@@ -24,7 +26,7 @@ function EvidenceNoteView({ node, updateAttributes, selected, editor }) {
             value={node.attrs.name}
             readOnly={!editor.isEditable}
             onCommit={(next) => updateAttributes({ name: next })}
-            placeholder="Observação"
+            placeholder={t("evidence.notePlaceholder")}
             className="w-full bg-transparent text-xs font-semibold uppercase tracking-wide text-amber-500 outline-none placeholder:text-amber-500/50"
           />
         </div>

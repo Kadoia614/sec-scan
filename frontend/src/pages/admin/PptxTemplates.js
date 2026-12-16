@@ -13,9 +13,11 @@ import {
 } from "lucide-react";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { useAuth } from "contexts/AuthContext";
+import { useI18n } from "i18n";
 import api from "lib/api";
 
 export default function PptxTemplates() {
+  const { t, tf } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [templates, setTemplates] = useState([]);
@@ -39,11 +41,11 @@ export default function PptxTemplates() {
       const res = await api.get("/api/pptx-templates/");
       setTemplates(res.data);
     } catch {
-      setError("Erro ao carregar templates.");
+      setError(t("pptx.loadTemplatesError"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     fetchTemplates();
@@ -53,7 +55,7 @@ export default function PptxTemplates() {
   const pollingRef = useRef(null);
   useEffect(() => {
     const hasPending = templates.some(
-      (t) => t.enabled && !t.parsed && t.parse_stage !== "error"
+      (tpl) => tpl.enabled && !tpl.parsed && tpl.parse_stage !== "error"
     );
     if (hasPending) {
       pollingRef.current = setInterval(async () => {
@@ -61,7 +63,7 @@ export default function PptxTemplates() {
           const res = await api.get("/api/pptx-templates/");
           setTemplates(res.data);
           const stillPending = res.data.some(
-            (t) => t.enabled && !t.parsed && t.parse_stage !== "error"
+            (tpl) => tpl.enabled && !tpl.parsed && tpl.parse_stage !== "error"
           );
           if (!stillPending && pollingRef.current) {
             clearInterval(pollingRef.current);
@@ -86,7 +88,7 @@ export default function PptxTemplates() {
 
   const handleUpload = async () => {
     if (!form.file || !form.name.trim()) {
-      setError("Nome e arquivo são obrigatórios.");
+      setError(t("pptx.nameFileRequired"));
       return;
     }
     setUploading(true);
@@ -104,13 +106,13 @@ export default function PptxTemplates() {
 
       setShowUpload(false);
       setForm({ name: "", description: "", file: null });
-      setSuccess("Template enviado com sucesso! Os layouts estão sendo extraídos...");
+      setSuccess(t("pptx.uploadSuccess"));
       await fetchTemplates();
     } catch (err) {
       setError(
         err.response?.data?.detail ||
         err.response?.data?.file?.[0] ||
-        "Erro ao enviar template."
+        t("pptx.uploadError")
       );
     } finally {
       setUploading(false);
@@ -121,10 +123,10 @@ export default function PptxTemplates() {
     setError("");
     try {
       await api.post(`/api/pptx-templates/${templateId}/reparse/`);
-      setSuccess("Reprocessamento iniciado...");
+      setSuccess(t("pptx.reparseStarted"));
       await fetchTemplates();
     } catch {
-      setError("Erro ao reprocessar template.");
+      setError(t("pptx.reparseError"));
     }
   };
 
@@ -139,11 +141,11 @@ export default function PptxTemplates() {
       await api.post(`/api/pptx-templates/${templateId}/upload-file/`, formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      setSuccess("Arquivo atualizado! Reprocessando layouts...");
+      setSuccess(t("pptx.fileUpdated"));
       await fetchTemplates();
     } catch (err) {
       setError(
-        err.response?.data?.detail || "Erro ao atualizar arquivo do template."
+        err.response?.data?.detail || t("pptx.updateFileError")
       );
     } finally {
       setUpdatingFile(false);
@@ -156,10 +158,10 @@ export default function PptxTemplates() {
     try {
       await api.delete(`/api/pptx-templates/${deleteModal}/`);
       setDeleteModal(null);
-      setSuccess("Template excluído.");
+      setSuccess(t("pptx.deleted"));
       await fetchTemplates();
     } catch {
-      setError("Erro ao excluir template.");
+      setError(t("pptx.deleteError"));
     }
   };
 
@@ -171,17 +173,17 @@ export default function PptxTemplates() {
     );
   }
 
-  const activeTemplate = templates.find((t) => t.enabled);
+  const activeTemplate = templates.find((tpl) => tpl.enabled);
 
   return (
     <div className="animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight mb-1">
-            Templates PPTX
+            {t("pptx.title")}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Gerencie o template PPTX para geração de relatórios em apresentação.
+            {t("pptx.subtitle")}
           </p>
         </div>
         <button
@@ -189,7 +191,7 @@ export default function PptxTemplates() {
           className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 transition-colors"
         >
           <Upload className="h-4 w-4" />
-          Enviar Novo Template
+          {t("pptx.uploadNew")}
         </button>
       </div>
 
@@ -211,26 +213,26 @@ export default function PptxTemplates() {
       {showUpload && (
         <Card className="mb-6">
           <CardHeader>
-            <h2 className="text-lg font-semibold">Enviar Template PPTX</h2>
+            <h2 className="text-lg font-semibold">{t("pptx.uploadHeading")}</h2>
             <p className="text-sm text-muted-foreground">
-              O template anterior será desativado automaticamente ao enviar um novo.
+              {t("pptx.uploadHelp")}
             </p>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium mb-1.5">Nome</label>
+                <label className="block text-sm font-medium mb-1.5">{t("common.name")}</label>
                 <input
                   type="text"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-                  placeholder="Nome do template"
+                  placeholder={t("pptx.namePlaceholder")}
                 />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1.5">
-                  Descrição (opcional)
+                  {t("pptx.descriptionOptional")}
                 </label>
                 <textarea
                   value={form.description}
@@ -239,12 +241,12 @@ export default function PptxTemplates() {
                   }
                   rows={2}
                   className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring resize-none"
-                  placeholder="Descrição do template"
+                  placeholder={t("pptx.descriptionPlaceholder")}
                 />
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1.5">
-                  Arquivo PPTX
+                  {t("pptx.fileLabel")}
                 </label>
                 <input
                   type="file"
@@ -260,7 +262,7 @@ export default function PptxTemplates() {
                   onClick={() => setShowUpload(false)}
                   className="px-4 py-2 rounded-md text-sm font-medium border border-input hover:bg-muted transition-colors"
                 >
-                  Cancelar
+                  {t("common.cancel")}
                 </button>
                 <button
                   onClick={handleUpload}
@@ -272,7 +274,7 @@ export default function PptxTemplates() {
                   ) : (
                     <Upload className="h-4 w-4" />
                   )}
-                  {uploading ? "Enviando..." : "Enviar"}
+                  {uploading ? t("pptx.uploading") : t("pptx.upload")}
                 </button>
               </div>
             </div>
@@ -300,26 +302,26 @@ export default function PptxTemplates() {
                 {activeTemplate.parsed ? (
                   <span className="flex items-center gap-1 text-sm text-emerald-500">
                     <CheckCircle2 className="h-4 w-4" />
-                    Processado
+                    {t("pptx.processed")}
                   </span>
                 ) : activeTemplate.parse_stage === "error" ? (
                   <span className="flex items-center gap-1 text-sm text-red-500">
                     <AlertCircle className="h-4 w-4" />
-                    Erro no processamento
+                    {t("pptx.processingError")}
                   </span>
                 ) : !activeTemplate.parse_process_alive && activeTemplate.parse_pid > 0 ? (
                   <span className="flex items-center gap-1 text-sm text-red-500">
                     <AlertCircle className="h-4 w-4" />
-                    Processo interrompido
+                    {t("pptx.processInterrupted")}
                   </span>
                 ) : (
                   <span className="flex items-center gap-1 text-sm text-yellow-500">
                     <Loader2 className="h-4 w-4 animate-spin" />
                     {activeTemplate.parse_stage === "layouts" && activeTemplate.parse_total_layouts > 0
-                      ? `Extraindo layouts... ${activeTemplate.parse_current_layout}/${activeTemplate.parse_total_layouts}`
+                      ? tf("pptx.extractingLayouts", { current: activeTemplate.parse_current_layout, total: activeTemplate.parse_total_layouts })
                       : activeTemplate.parse_stage === "thumbnails" && activeTemplate.parse_total_layouts > 0
-                        ? `Gerando thumbnails... ${activeTemplate.parse_current_layout}/${activeTemplate.parse_total_layouts}`
-                        : "Processando..."}
+                        ? tf("pptx.generatingThumbnails", { current: activeTemplate.parse_current_layout, total: activeTemplate.parse_total_layouts })
+                        : t("pptx.processing")}
                   </span>
                 )}
               </div>
@@ -328,13 +330,13 @@ export default function PptxTemplates() {
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
               <div className="text-sm">
-                <span className="text-muted-foreground">Enviado por: </span>
+                <span className="text-muted-foreground">{t("pptx.uploadedBy")}</span>
                 <span className="font-medium">
                   {activeTemplate.uploaded_by_name || "-"}
                 </span>
               </div>
               <div className="text-sm">
-                <span className="text-muted-foreground">Data: </span>
+                <span className="text-muted-foreground">{t("pptx.date")}</span>
                 <span className="font-medium">
                   {new Date(activeTemplate.created).toLocaleDateString("pt-BR", {
                     day: "2-digit",
@@ -346,7 +348,7 @@ export default function PptxTemplates() {
                 </span>
               </div>
               <div className="text-sm">
-                <span className="text-muted-foreground">Dimensões: </span>
+                <span className="text-muted-foreground">{t("pptx.dimensions")}</span>
                 <span className="font-medium">
                   {activeTemplate.slide_width && activeTemplate.slide_height
                     ? `${Math.round(activeTemplate.slide_width / 914400)}" x ${Math.round(activeTemplate.slide_height / 914400)}"`
@@ -357,7 +359,7 @@ export default function PptxTemplates() {
 
             {activeTemplate.parse_error && (
               <div className="mb-4 p-3 rounded-md bg-destructive/10 border border-destructive/20 text-destructive text-sm">
-                <p className="font-medium mb-1">Erro no processamento:</p>
+                <p className="font-medium mb-1">{t("pptx.processingErrorLabel")}</p>
                 <p className="text-xs font-mono opacity-80">{activeTemplate.parse_error}</p>
               </div>
             )}
@@ -371,7 +373,7 @@ export default function PptxTemplates() {
                   className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 transition-colors"
                 >
                   <Settings className="h-4 w-4" />
-                  Configurar Layouts
+                  {t("pptx.configureLayouts")}
                 </button>
               )}
               {/* Update file */}
@@ -395,7 +397,7 @@ export default function PptxTemplates() {
                 ) : (
                   <Upload className="h-4 w-4" />
                 )}
-                {updatingFile ? "Enviando..." : "Atualizar Arquivo"}
+                {updatingFile ? t("pptx.uploading") : t("pptx.updateFile")}
               </button>
               {(activeTemplate.parse_stage === "error" || (!activeTemplate.parse_process_alive && activeTemplate.parse_pid > 0)) && (
                 <button
@@ -403,7 +405,7 @@ export default function PptxTemplates() {
                   className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium bg-yellow-500 text-black hover:bg-yellow-400 transition-colors"
                 >
                   <RefreshCw className="h-4 w-4" />
-                  Reprocessar
+                  {t("pptx.reparse")}
                 </button>
               )}
               <button
@@ -411,7 +413,7 @@ export default function PptxTemplates() {
                 className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium border border-destructive text-destructive hover:bg-destructive/10 transition-colors"
               >
                 <Trash2 className="h-4 w-4" />
-                Excluir
+                {t("common.delete")}
               </button>
             </div>
           </CardContent>
@@ -422,7 +424,7 @@ export default function PptxTemplates() {
             <div className="text-center">
               <FileSliders className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
               <p className="text-sm text-muted-foreground">
-                Nenhum template PPTX ativo. Envie um template para começar.
+                {t("pptx.noActive")}
               </p>
             </div>
           </CardContent>
@@ -433,22 +435,22 @@ export default function PptxTemplates() {
       {deleteModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
           <div className="bg-background border border-border rounded-lg p-6 max-w-sm w-full mx-4 shadow-xl">
-            <h3 className="text-lg font-semibold mb-2">Confirmar exclusão</h3>
+            <h3 className="text-lg font-semibold mb-2">{t("pptx.confirmDeleteTitle")}</h3>
             <p className="text-sm text-muted-foreground mb-6">
-              Tem certeza que deseja excluir este template? Esta ação não pode ser desfeita.
+              {t("pptx.confirmDeleteText")}
             </p>
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setDeleteModal(null)}
                 className="px-4 py-2 rounded-md text-sm font-medium border border-input hover:bg-muted transition-colors"
               >
-                Cancelar
+                {t("common.cancel")}
               </button>
               <button
                 onClick={handleDelete}
                 className="px-4 py-2 rounded-md text-sm font-medium bg-destructive text-destructive-foreground hover:bg-destructive/90 transition-colors"
               >
-                Excluir
+                {t("common.delete")}
               </button>
             </div>
           </div>

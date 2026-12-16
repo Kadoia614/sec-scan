@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { ArrowRight, Check, X } from "lucide-react";
 import { Button } from "components/ui/button";
+import { useI18n } from "i18n";
 import api from "lib/api";
 
 export default function MoveActivityModal({
@@ -11,6 +12,7 @@ export default function MoveActivityModal({
   currentOwaspItemId,
   currentTechniqueId,
 }) {
+  const { t, tf } = useI18n();
   const [owaspNav, setOwaspNav] = useState([]);
   const [mitreNav, setMitreNav] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -67,7 +69,7 @@ export default function MoveActivityModal({
         <div className="flex items-center justify-between p-4 border-b border-border">
           <div className="flex items-center gap-2">
             <ArrowRight className="h-4 w-4 text-muted-foreground" />
-            <h2 className="text-sm font-semibold">Mover cenario</h2>
+            <h2 className="text-sm font-semibold">{t("moveActivity.title")}</h2>
           </div>
           <button
             onClick={onClose}
@@ -85,14 +87,14 @@ export default function MoveActivityModal({
           ) : (
             <>
               <p className="text-xs text-muted-foreground mb-3">
-                Selecione o item de destino para mover este cenario:
+                {t("moveActivity.prompt")}
               </p>
               <select
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
                 className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
               >
-                <option value="">Selecionar destino...</option>
+                <option value="">{t("moveActivity.selectTarget")}</option>
                 {hasOwasp &&
                   owaspNav.map((fw) => (
                     <optgroup key={fw.id} label={fw.name}>
@@ -109,13 +111,13 @@ export default function MoveActivityModal({
                   mitreNav.map((tactic) => (
                     <optgroup
                       key={tactic.id}
-                      label={`MITRE: ${tactic.name}`}
+                      label={tf("moveActivity.mitreGroup", { name: tactic.name })}
                     >
                       {tactic.techniques
-                        .filter((t) => t.id !== currentTechniqueId)
-                        .map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.mitre_id} — {t.name}
+                        .filter((tech) => tech.id !== currentTechniqueId)
+                        .map((tech) => (
+                          <option key={tech.id} value={tech.id}>
+                            {tech.mitre_id} — {tech.name}
                           </option>
                         ))}
                     </optgroup>
@@ -127,7 +129,7 @@ export default function MoveActivityModal({
 
         <div className="flex justify-end gap-2 p-4 border-t border-border">
           <Button variant="outline" size="sm" onClick={onClose}>
-            Cancelar
+            {t("common.cancel")}
           </Button>
           <Button
             size="sm"
@@ -139,7 +141,7 @@ export default function MoveActivityModal({
             ) : (
               <Check className="h-4 w-4 mr-2" />
             )}
-            Mover
+            {t("moveActivity.move")}
           </Button>
         </div>
       </div>

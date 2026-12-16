@@ -2,6 +2,7 @@ import { Node } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer } from "@tiptap/react";
 import { ImageOff, Maximize2 } from "lucide-react";
 
+import { useI18n } from "i18n";
 import BlockTitleInput from "../BlockTitleInput";
 
 /**
@@ -9,6 +10,7 @@ import BlockTitleInput from "../BlockTitleInput";
  * plain input, and the file itself is never touched by the editor.
  */
 function EvidenceImageView({ node, updateAttributes, selected, editor, extension }) {
+  const { t } = useI18n();
   const { src, name, fileName } = node.attrs;
   const readOnly = !editor.isEditable;
 
@@ -28,7 +30,7 @@ function EvidenceImageView({ node, updateAttributes, selected, editor, extension
             />
             <button
               type="button"
-              title="Ampliar"
+              title={t("evidence.enlarge")}
               onClick={() => extension.options.onOpenImage?.({ src, name, fileName })}
               className="absolute right-2 top-2 hidden rounded-md bg-black/60 p-1.5 text-white group-hover:block"
             >
@@ -37,7 +39,7 @@ function EvidenceImageView({ node, updateAttributes, selected, editor, extension
           </div>
         ) : (
           <div className="flex h-32 items-center justify-center gap-2 rounded-md border border-dashed border-border text-xs text-muted-foreground">
-            <ImageOff className="h-4 w-4" /> Imagem indisponível
+            <ImageOff className="h-4 w-4" /> {t("evidence.imageUnavailable")}
           </div>
         )}
         <figcaption contentEditable={false} className="mt-1">
@@ -45,7 +47,7 @@ function EvidenceImageView({ node, updateAttributes, selected, editor, extension
             value={name}
             readOnly={readOnly}
             onCommit={(next) => updateAttributes({ name: next })}
-            placeholder="Descreva a imagem"
+            placeholder={t("evidence.describeImage")}
             className="w-full bg-transparent text-center text-xs italic text-muted-foreground outline-none placeholder:not-italic placeholder:text-muted-foreground/60"
           />
         </figcaption>

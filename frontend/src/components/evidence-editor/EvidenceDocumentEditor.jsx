@@ -23,6 +23,7 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { useI18n } from "i18n";
 import ImageViewerModal from "../ImageViewerModal";
 import FloatingToolbar from "./FloatingToolbar";
 import Menu from "./Menu";
@@ -63,13 +64,13 @@ function blockPosOf(selection) {
 }
 
 const TYPE_ITEMS = [
-  { label: "Texto", icon: Pilcrow, target: "paragraph" },
-  { label: "Título 1", icon: Heading1, target: "heading1" },
-  { label: "Título 2", icon: Heading2, target: "heading2" },
-  { label: "Lista", icon: List, target: "bulletList" },
-  { label: "Lista numerada", icon: ListOrdered, target: "orderedList" },
-  { label: "Nota", icon: StickyNote, target: "note" },
-  { label: "Código", icon: Code, target: "source_code" },
+  { labelKey: "editor.block.text", icon: Pilcrow, target: "paragraph" },
+  { labelKey: "editor.block.heading1", icon: Heading1, target: "heading1" },
+  { labelKey: "editor.block.heading2", icon: Heading2, target: "heading2" },
+  { labelKey: "editor.block.bulletList", icon: List, target: "bulletList" },
+  { labelKey: "editor.block.orderedList", icon: ListOrdered, target: "orderedList" },
+  { labelKey: "editor.block.note", icon: StickyNote, target: "note" },
+  { labelKey: "editor.block.code", icon: Code, target: "source_code" },
 ];
 
 export default function EvidenceDocumentEditor({
@@ -78,6 +79,7 @@ export default function EvidenceDocumentEditor({
   onDirtyChange,
   onSaved,
 }) {
+  const { t, tf } = useI18n();
   const containerRef = useRef(null);
   const editorRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -194,11 +196,11 @@ export default function EvidenceDocumentEditor({
           where = "after";
           markDirty();
         } catch (err) {
-          setError(err.response?.data?.detail || "Erro ao enviar a imagem.");
+          setError(err.response?.data?.detail || t("editor.errorUploadImage"));
         }
       }
     },
-    [adapter, currentBlockPos, markDirty]
+    [adapter, currentBlockPos, markDirty, t]
   );
 
   const extensions = useMemo(
@@ -212,7 +214,7 @@ export default function EvidenceDocumentEditor({
         strike: false,
       }),
       Placeholder.configure({
-        placeholder: "Comece a escrever ou clique em + para inserir um elemento",
+        placeholder: t("editor.placeholder"),
       }),
       EvidenceBlockId,
       EvidenceImage.configure({ onOpenImage: setViewingImage }),
@@ -221,7 +223,7 @@ export default function EvidenceDocumentEditor({
       EvidenceOpaque,
       QuotedLine,
     ],
-    []
+    [t]
   );
 
   const editor = useEditor(
@@ -301,11 +303,11 @@ export default function EvidenceDocumentEditor({
       onDirtyChange?.(false);
       readyRef.current = true;
     } catch (err) {
-      setError(err.response?.data?.detail || "Erro ao carregar as evidências.");
+      setError(err.response?.data?.detail || t("editor.errorLoad"));
     } finally {
       setLoading(false);
     }
-  }, [adapter, editor, onDirtyChange]);
+  }, [adapter, editor, onDirtyChange, t]);
 
   useEffect(() => {
     load();
@@ -414,13 +416,12 @@ export default function EvidenceDocumentEditor({
       setSavedAt(Date.now());
       setNotice(
         data.conflicts?.length
-          ? `${data.conflicts.length} evidência(s) foram adicionadas por outra pessoa ` +
-              "enquanto o documento estava aberto e foram anexadas ao final."
+          ? tf("editor.conflictNotice", { n: data.conflicts.length })
           : ""
       );
       onSaved?.(data);
     } catch (err) {
-      setError(err.response?.data?.detail || "Erro ao salvar o documento.");
+      setError(err.response?.data?.detail || t("editor.errorSave"));
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -429,7 +430,7 @@ export default function EvidenceDocumentEditor({
         scheduleSaveRef.current?.();
       }
     }
-  }, [adapter, applyNewIds, captureDoc, onDirtyChange, onSaved, readOnly]);
+  }, [adapter, applyNewIds, captureDoc, onDirtyChange, onSaved, readOnly, t, tf]);
 
   const saveRef = useRef(saveNow);
   saveRef.current = saveNow;
@@ -492,26 +493,26 @@ export default function EvidenceDocumentEditor({
     (pos, where = "after") => {
       const add = (build) => () => insertBlock(editor, pos, build(), where);
       return [
-        { label: "Texto", icon: Pilcrow, onSelect: add(NEW_BLOCKS.paragraph) },
-        { label: "Título 1", icon: Heading1, onSelect: add(NEW_BLOCKS.heading1) },
-        { label: "Título 2", icon: Heading2, onSelect: add(NEW_BLOCKS.heading2) },
-        { label: "Lista", icon: List, onSelect: add(NEW_BLOCKS.bulletList) },
+        { label: t("editor.block.text"), icon: Pilcrow, onSelect: add(NEW_BLOCKS.paragraph) },
+        { label: t("editor.block.heading1"), icon: Heading1, onSelect: add(NEW_BLOCKS.heading1) },
+        { label: t("editor.block.heading2"), icon: Heading2, onSelect: add(NEW_BLOCKS.heading2) },
+        { label: t("editor.block.bulletList"), icon: List, onSelect: add(NEW_BLOCKS.bulletList) },
         {
-          label: "Lista numerada",
+          label: t("editor.block.orderedList"),
           icon: ListOrdered,
           onSelect: add(NEW_BLOCKS.orderedList),
         },
         { separator: true },
-        { label: "Nota", icon: StickyNote, onSelect: add(NEW_BLOCKS.note) },
-        { label: "Código", icon: Code, onSelect: add(NEW_BLOCKS.source_code) },
+        { label: t("editor.block.note"), icon: StickyNote, onSelect: add(NEW_BLOCKS.note) },
+        { label: t("editor.block.code"), icon: Code, onSelect: add(NEW_BLOCKS.source_code) },
         {
-          label: "Imagem",
+          label: t("editor.block.image"),
           icon: ImageIcon,
           onSelect: () => pickImage(pos, where),
         },
       ];
     },
-    [editor, pickImage]
+    [editor, pickImage, t]
   );
 
   const blockItems = useCallback(
@@ -522,26 +523,26 @@ export default function EvidenceDocumentEditor({
 
       return [
         {
-          label: "Alterar tipo",
+          label: t("editor.changeType"),
           icon: Pilcrow,
           disabled: isImage || isOpaque,
           items: TYPE_ITEMS.map((item) => ({
-            label: item.label,
+            label: t(item.labelKey),
             icon: item.icon,
             onSelect: () => convertBlock(editor, pos, item.target),
           })),
         },
-        { label: "Inserir acima", icon: Plus, items: insertItems(pos, "before") },
-        { label: "Inserir abaixo", icon: Plus, items: insertItems(pos, "after") },
+        { label: t("editor.insertAbove"), icon: Plus, items: insertItems(pos, "before") },
+        { label: t("editor.insertBelow"), icon: Plus, items: insertItems(pos, "after") },
         { separator: true },
         {
-          label: "Duplicar",
+          label: t("editor.duplicate"),
           icon: Copy,
           disabled: isImage || isOpaque,
           onSelect: () => duplicateBlock(editor, pos),
         },
         {
-          label: "Excluir",
+          label: t("common.delete"),
           icon: Trash2,
           danger: true,
           disabled: isOpaque,
@@ -549,7 +550,7 @@ export default function EvidenceDocumentEditor({
         },
       ];
     },
-    [editor, insertItems]
+    [editor, insertItems, t]
   );
 
   const openBlockMenu = useCallback(
@@ -605,18 +606,18 @@ export default function EvidenceDocumentEditor({
                 }}
                 className="h-7 rounded border border-input px-2 hover:bg-muted"
               >
-                Tentar novamente
+                {t("editor.retry")}
               </button>
             </>
           ) : saving ? (
             <span className="flex items-center gap-1.5 text-muted-foreground">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Salvando…
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> {t("common.saving")}
             </span>
           ) : dirty ? (
-            <span className="text-muted-foreground">Alterações pendentes</span>
+            <span className="text-muted-foreground">{t("editor.pendingChanges")}</span>
           ) : savedAt ? (
             <span className="flex items-center gap-1.5 text-muted-foreground">
-              <Check className="h-3.5 w-3.5" /> Salvo automaticamente
+              <Check className="h-3.5 w-3.5" /> {t("editor.autosaved")}
             </span>
           ) : null}
         </div>
@@ -640,7 +641,7 @@ export default function EvidenceDocumentEditor({
           >
             <button
               type="button"
-              title="Inserir elemento"
+              title={t("editor.insertElement")}
               onClick={(e) =>
                 setMenu({
                   x: e.clientX,
@@ -654,7 +655,7 @@ export default function EvidenceDocumentEditor({
             </button>
             <button
               type="button"
-              title="Arrastar para mover"
+              title={t("editor.dragToMove")}
               draggable
               onDragStart={(e) => startBlockDrag(e, hovered.pos)}
               onDragEnd={endBlockDrag}
@@ -677,18 +678,18 @@ export default function EvidenceDocumentEditor({
             <div className="flex items-center gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-xl">
               <button
                 type="button"
-                title="Mais ações"
+                title={t("editor.moreActions")}
                 onClick={(e) => {
                   const pos = selectedBlockPos();
                   if (pos != null) openBlockMenu(e.clientX, e.clientY, pos);
                 }}
                 className="flex h-7 items-center gap-1 rounded px-2 text-xs text-foreground hover:bg-muted"
               >
-                <MoreHorizontal className="h-3.5 w-3.5" /> Ações
+                <MoreHorizontal className="h-3.5 w-3.5" /> {t("editor.actions")}
               </button>
               <button
                 type="button"
-                title="Duplicar"
+                title={t("editor.duplicate")}
                 onClick={() => {
                   const pos = selectedBlockPos();
                   if (pos != null) duplicateBlock(editor, pos);
@@ -699,7 +700,7 @@ export default function EvidenceDocumentEditor({
               </button>
               <button
                 type="button"
-                title="Excluir"
+                title={t("common.delete")}
                 onClick={() => {
                   const pos = selectedBlockPos();
                   if (pos != null) deleteBlock(editor, pos);

@@ -4,6 +4,7 @@ import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
 import { Label } from "components/ui/label";
 import { useAuth } from "contexts/AuthContext";
+import { useI18n } from "i18n";
 import api from "lib/api";
 
 /**
@@ -14,6 +15,7 @@ import api from "lib/api";
  */
 export default function SessionExpiredModal() {
   const { sessionExpired, reauthenticate, logout, user } = useAuth();
+  const { t } = useI18n();
   const [step, setStep] = useState("password"); // "password" | "mfa" | "mfa_then_password"
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -100,7 +102,7 @@ export default function SessionExpiredModal() {
       setStep("password");
       setTimeout(() => passwordRef.current?.focus(), 100);
     } catch (err) {
-      setError(err.response?.data?.detail || "Código MFA inválido.");
+      setError(err.response?.data?.detail || t("session.mfaInvalid"));
       setMfaCode(["", "", "", "", "", ""]);
       setTimeout(() => mfaRefs.current[0]?.focus(), 100);
     } finally {
@@ -118,10 +120,10 @@ export default function SessionExpiredModal() {
       if (newToken) {
         await reauthenticate(newToken);
       } else {
-        setError("Erro ao renovar sessão.");
+        setError(t("session.renewError"));
       }
     } catch (err) {
-      setError(err.response?.data?.detail || "Senha incorreta.");
+      setError(err.response?.data?.detail || t("session.wrongPassword"));
     } finally {
       setLoading(false);
     }
@@ -136,9 +138,9 @@ export default function SessionExpiredModal() {
             <AlertTriangle className="h-5 w-5 text-amber-400" />
           </div>
           <div>
-            <h2 className="text-lg font-semibold">Sessão expirada</h2>
+            <h2 className="text-lg font-semibold">{t("session.title")}</h2>
             <p className="text-xs text-muted-foreground">
-              Informe suas credenciais para continuar
+              {t("session.subtitle")}
             </p>
           </div>
         </div>
@@ -146,7 +148,7 @@ export default function SessionExpiredModal() {
         <div className="p-6">
           {/* Email display */}
           <div className="mb-4">
-            <Label className="text-xs text-muted-foreground">Usuário</Label>
+            <Label className="text-xs text-muted-foreground">{t("session.user")}</Label>
             <p className="text-sm font-medium mt-0.5">{email}</p>
           </div>
 
@@ -159,7 +161,7 @@ export default function SessionExpiredModal() {
           {/* MFA Step */}
           {step === "mfa" && (
             <div>
-              <Label className="text-xs text-muted-foreground mb-2 block">Código MFA</Label>
+              <Label className="text-xs text-muted-foreground mb-2 block">{t("session.mfaCode")}</Label>
               <div className="flex gap-2 justify-center mb-4" onPaste={handleMfaPaste}>
                 {mfaCode.map((digit, i) => (
                   <input
@@ -182,14 +184,14 @@ export default function SessionExpiredModal() {
           {/* Password Step */}
           {step === "password" && (
             <form onSubmit={handlePasswordSubmit}>
-              <Label className="text-xs text-muted-foreground mb-1.5 block">Senha</Label>
+              <Label className="text-xs text-muted-foreground mb-1.5 block">{t("common.password")}</Label>
               <div className="relative mb-4">
                 <Input
                   ref={passwordRef}
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Digite sua senha"
+                  placeholder={t("session.passwordPlaceholder")}
                   disabled={loading}
                   autoFocus
                 />
@@ -209,7 +211,7 @@ export default function SessionExpiredModal() {
                   onClick={logout}
                   disabled={loading}
                 >
-                  Sair
+                  {t("session.logout")}
                 </Button>
                 <Button
                   type="submit"
@@ -217,7 +219,7 @@ export default function SessionExpiredModal() {
                   disabled={!password || loading}
                 >
                   <Lock className="h-4 w-4 mr-2" />
-                  {loading ? "Autenticando..." : "Continuar"}
+                  {loading ? t("session.authenticating") : t("session.continue")}
                 </Button>
               </div>
             </form>

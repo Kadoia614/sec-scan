@@ -21,9 +21,11 @@ import {
 } from "lucide-react";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { useAuth } from "contexts/AuthContext";
+import { useI18n } from "i18n";
 import api from "lib/api";
 
 export default function PptxTemplateDetail() {
+  const { t, tf } = useI18n();
   const { id } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -51,11 +53,11 @@ export default function PptxTemplateDetail() {
       setTemplate(templateRes.data);
       setComponentTypes(typesRes.data);
     } catch {
-      setError("Erro ao carregar template.");
+      setError(t("pptx.loadTemplateError"));
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, t]);
 
   useEffect(() => {
     fetchData();
@@ -111,7 +113,7 @@ export default function PptxTemplateDetail() {
       const res = await api.get(`/api/pptx-templates/${id}/`);
       setTemplate(res.data);
     } catch {
-      setError("Erro ao atribuir layout.");
+      setError(t("pptx.assignLayoutError"));
     } finally {
       setSaving(false);
     }
@@ -128,7 +130,7 @@ export default function PptxTemplateDetail() {
       const res = await api.get(`/api/pptx-templates/${id}/`);
       setTemplate(res.data);
     } catch {
-      setError("Erro ao remover atribuição.");
+      setError(t("pptx.removeAssignError"));
     } finally {
       setSaving(false);
     }
@@ -157,7 +159,7 @@ export default function PptxTemplateDetail() {
       const res = await api.get(`/api/pptx-templates/${id}/`);
       setTemplate(res.data);
     } catch {
-      setError("Erro ao reordenar.");
+      setError(t("pptx.reorderError"));
     } finally {
       setSaving(false);
     }
@@ -169,7 +171,7 @@ export default function PptxTemplateDetail() {
       await api.post(`/api/pptx-templates/${id}/reparse/`);
       navigate("/admin/pptx-templates");
     } catch {
-      setError("Erro ao re-processar template.");
+      setError(t("pptx.reprocessError"));
     }
   };
 
@@ -213,9 +215,9 @@ export default function PptxTemplateDetail() {
         { mappings: phMappings.map((m) => ({ id: m.id, data_field: m.data_field || "" })) }
       );
       setPhMappings(res.data.map((m) => ({ ...m })));
-      setPhSuccess("Mapeamentos salvos com sucesso.");
+      setPhSuccess(t("pptx.mappingsSaved"));
     } catch {
-      setError("Erro ao salvar mapeamentos.");
+      setError(t("pptx.mappingsSaveError"));
     } finally {
       setPhSaving(false);
     }
@@ -232,7 +234,7 @@ export default function PptxTemplateDetail() {
   if (!template) {
     return (
       <div className="animate-fade-in text-center py-12">
-        <p className="text-sm text-muted-foreground">Template não encontrado.</p>
+        <p className="text-sm text-muted-foreground">{t("pptx.notFound")}</p>
       </div>
     );
   }
@@ -284,7 +286,7 @@ export default function PptxTemplateDetail() {
             {template.name}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Selecione um componente e atribua o layout desejado.
+            {t("pptx.detailSubtitle")}
           </p>
         </div>
         <button
@@ -292,7 +294,7 @@ export default function PptxTemplateDetail() {
           className="flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium border border-input hover:bg-muted transition-colors"
         >
           <RefreshCw className="h-4 w-4" />
-          Re-processar
+          {t("pptx.reprocess")}
         </button>
       </div>
 
@@ -309,7 +311,7 @@ export default function PptxTemplateDetail() {
             <div className="text-center">
               <FileSliders className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
               <p className="text-sm text-muted-foreground">
-                Nenhum layout encontrado. Tente re-processar o template.
+                {t("pptx.noLayouts")}
               </p>
             </div>
           </CardContent>
@@ -320,7 +322,7 @@ export default function PptxTemplateDetail() {
           <div className="w-64 shrink-0">
             <div className="sticky top-6 space-y-1">
               <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-3 px-2">
-                Componentes do Relatório
+                {t("pptx.reportComponents")}
               </p>
               {componentTypes.map((ct) => {
                 const isActive = activeComponent === ct.component_type;
@@ -362,7 +364,7 @@ export default function PptxTemplateDetail() {
               {/* Summary */}
               <div className="mt-4 pt-4 border-t border-border px-2">
                 <p className="text-[10px] text-muted-foreground">
-                  {Object.keys(assignedMap).length} de {componentTypes.length} configurados
+                  {tf("pptx.configuredCount", { done: Object.keys(assignedMap).length, total: componentTypes.length })}
                 </p>
               </div>
             </div>
@@ -380,10 +382,10 @@ export default function PptxTemplateDetail() {
                     </h2>
                     <p className="text-xs text-muted-foreground">
                       {isMultiSlide
-                        ? `${multiMappings.length} slide(s) configurado(s)`
+                        ? tf("pptx.slidesConfigured", { n: multiMappings.length })
                         : assignedLayout
-                        ? `Layout atribuído: ${assignedLayout.layout_name}`
-                        : "Nenhum layout atribuído"}
+                        ? tf("pptx.layoutAssigned", { name: assignedLayout.layout_name })
+                        : t("pptx.noLayoutAssigned")}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -394,7 +396,7 @@ export default function PptxTemplateDetail() {
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
                         >
                           <Settings className="h-3 w-3" />
-                          Placeholders
+                          {t("pptx.placeholders")}
                         </button>
                         <button
                           onClick={() => handleClearLayout()}
@@ -402,7 +404,7 @@ export default function PptxTemplateDetail() {
                           className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-destructive text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50"
                         >
                           <X className="h-3 w-3" />
-                          Remover
+                          {t("common.remove")}
                         </button>
                       </>
                     )}
@@ -413,7 +415,7 @@ export default function PptxTemplateDetail() {
                         className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium border border-destructive text-destructive hover:bg-destructive/10 transition-colors disabled:opacity-50"
                       >
                         <Trash2 className="h-3 w-3" />
-                        Remover Todos
+                        {t("pptx.removeAll")}
                       </button>
                     )}
                   </div>
@@ -458,16 +460,16 @@ export default function PptxTemplateDetail() {
                             </div>
                             <div className="flex-1 min-w-0">
                               <p className="text-sm font-medium truncate">
-                                {mm.layout?.layout_name || "Layout"}
+                                {mm.layout?.layout_name || t("pptx.layoutFallback")}
                               </p>
                               <p className="text-[10px] text-muted-foreground">
-                                {mm.layout?.placeholder_count || 0} placeholders
+                                {tf("pptx.placeholderCount", { n: mm.layout?.placeholder_count || 0 })}
                               </p>
                             </div>
                             <button
                               onClick={() => openPlaceholderModal(activeComponent)}
                               className="p-1.5 rounded-md hover:bg-muted transition-colors"
-                              title="Placeholders"
+                              title={t("pptx.placeholders")}
                             >
                               <Settings className="h-3.5 w-3.5" />
                             </button>
@@ -475,7 +477,7 @@ export default function PptxTemplateDetail() {
                               onClick={() => handleClearLayout(mm.id)}
                               disabled={saving}
                               className="p-1.5 rounded-md hover:bg-destructive/10 text-destructive transition-colors disabled:opacity-50"
-                              title="Remover"
+                              title={t("common.remove")}
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -510,7 +512,7 @@ export default function PptxTemplateDetail() {
                             </span>
                           </div>
                           <p className="text-xs text-muted-foreground">
-                            {assignedLayout.master_name} — {assignedLayout.placeholder_count} placeholders
+                            {tf("pptx.masterPlaceholders", { master: assignedLayout.master_name, n: assignedLayout.placeholder_count })}
                           </p>
                         </div>
                       </div>
@@ -521,10 +523,10 @@ export default function PptxTemplateDetail() {
                 {/* Available layouts grid */}
                 <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-3">
                   {isMultiSlide
-                    ? "Adicionar slide"
+                    ? t("pptx.addSlide")
                     : assignedLayout
-                    ? "Alterar para outro layout"
-                    : "Selecionar layout"}
+                    ? t("pptx.changeLayout")
+                    : t("pptx.selectLayout")}
                 </p>
                 <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
                   {layouts.map((layout) => {
@@ -568,19 +570,19 @@ export default function PptxTemplateDetail() {
                           {layout.layout_name}
                         </p>
                         <p className="text-[10px] text-muted-foreground truncate">
-                          {layout.master_name} — {layout.placeholder_count} ph
+                          {tf("pptx.masterPh", { master: layout.master_name, n: layout.placeholder_count })}
                         </p>
 
                         {/* Status */}
                         {isSelected && (
                           <span className="flex items-center gap-1 mt-1.5 text-[10px] text-emerald-500 font-medium">
                             <Check className="h-3 w-3" />
-                            Selecionado
+                            {t("pptx.selected")}
                           </span>
                         )}
                         {usedBy.length > 0 && (
                           <span className="mt-1.5 text-[10px] text-blue-400 block truncate">
-                            Também em: {usedBy.join(", ")}
+                            {tf("pptx.alsoIn", { list: usedBy.join(", ") })}
                           </span>
                         )}
                       </button>
@@ -591,7 +593,7 @@ export default function PptxTemplateDetail() {
                 {saving && (
                   <div className="flex items-center gap-2 mt-4 text-sm text-muted-foreground">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Salvando...
+                    {t("common.saving")}
                   </div>
                 )}
               </>
@@ -607,7 +609,7 @@ export default function PptxTemplateDetail() {
             {/* Modal header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-border">
               <div>
-                <h2 className="text-lg font-semibold">Mapeamento de Placeholders</h2>
+                <h2 className="text-lg font-semibold">{t("pptx.placeholderMapping")}</h2>
                 <p className="text-xs text-muted-foreground">
                   {phModal.layout ? `${phModal.layout.master_name} → ${phModal.layout.layout_name}` : ""}
                   <span className="ml-2 px-2 py-0.5 rounded bg-primary/10 text-primary text-xs font-medium">
@@ -631,7 +633,7 @@ export default function PptxTemplateDetail() {
                 </div>
               ) : phMappings.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-8">
-                  Nenhum placeholder encontrado.
+                  {t("pptx.noPlaceholders")}
                 </p>
               ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -656,7 +658,7 @@ export default function PptxTemplateDetail() {
                     >
                       <div className="flex-1 min-w-0">
                         <div className="text-sm font-medium truncate">
-                          {mapping.placeholder_name || `Placeholder ${mapping.placeholder_idx}`}
+                          {mapping.placeholder_name || tf("pptx.placeholderN", { n: mapping.placeholder_idx })}
                         </div>
                         <div className="flex items-center gap-2 mt-0.5">
                           <span className="text-xs text-muted-foreground">
@@ -673,7 +675,7 @@ export default function PptxTemplateDetail() {
                           onChange={(e) => handlePhFieldChange(mapping.id, e.target.value)}
                           className="w-full rounded-md border border-input bg-background px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-ring"
                         >
-                          <option value="">(Não mapeado)</option>
+                          <option value="">{t("pptx.notMapped")}</option>
                           {phFields.map((field) => (
                             <option key={field} value={field}>
                               {field}
@@ -700,7 +702,7 @@ export default function PptxTemplateDetail() {
                 onClick={() => setPhModal(null)}
                 className="px-4 py-2 rounded-md text-sm font-medium border border-input hover:bg-muted transition-colors"
               >
-                Fechar
+                {t("common.close")}
               </button>
               <button
                 onClick={handlePhSave}
@@ -712,7 +714,7 @@ export default function PptxTemplateDetail() {
                 ) : (
                   <Save className="h-4 w-4" />
                 )}
-                {phSaving ? "Salvando..." : "Salvar"}
+                {phSaving ? t("common.saving") : t("common.save")}
               </button>
             </div>
           </div>
