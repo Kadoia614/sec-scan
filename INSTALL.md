@@ -1,0 +1,251 @@
+# Instalação do SecMatrix
+
+Guia da **primeira instalação** do SecMatrix com Docker Compose, do zero até o
+primeiro login com MFA e os catálogos de referência (MITRE ATT&CK / OWASP)
+carregados.
+
+> Público: operador/administrador de infraestrutura fazendo um deploy novo.
+
+---
+
+## Pré-requisitos
+
+- **Docker** e o plugin **Docker Compose v2** (`docker compose …`).
+- **Git** para obter o código.
+- **Acesso à internet** no servidor (o build baixa imagens base e a ingestão do
+  MITRE baixa os bundles STIX oficiais).
+- Uma porta livre para HTTPS (o padrão publicado é a **10443**).
+- Banco de dados: **PostgreSQL** já vem embutido no Compose. SQLite **não** é
+  suportado.
+
+---
+
+## 1. Obter o código e subir com Docker Compose
+
+```sh
+git clone https://github.com/helviojunior/secmatrix.git
+cd secmatrix
+```
+
+A stack tem três serviços (ver `docker-compose.yml`):
+
+| Serviço               | Papel                                                            |
+| --------------------- | --------------------------------------------------------------- |
+| `secmatrix-postgres`  | Banco PostgreSQL 16 (dados em `secmatrix_data/postgres_db/`)     |
+| `secmatrix-backend`   | API Django/DRF (migra o banco e cria o super-admin no 1º boot)  |
+| `secmatrix-nginx`     | Frontend React compilado + proxy HTTPS (publica a porta `10443`)|
+
+Todos os dados persistem em **`secmatrix_data/`** (banco, uploads em `media/`,
+certificados TLS, bundles de backup e o `.env` de segredos gerado).
+
+> **Ainda não suba a stack** — configure o `.env` primeiro (passo 2). Depois:
+>
+> ```sh
+> docker compose up -d --build
+> ```
+
+---
+
+## 2. Editar o `.env`
+
+Copie o modelo e ajuste os valores:
+
+```sh
+cp .env.example .env
+nano .env     # ou o editor de sua preferência
+```
+
+Campos que você **precisa** rever antes do primeiro boot:
+
+| Variável             | Para quê                                                                 |
+| -------------------- | ------------------------------------------------------------------------ |
+| `SECRET_KEY`         | **Obrigatória.** Gere uma chave longa e aleatória e **mantenha-a fixa** (trocar invalida sessões e tokens). |
+| `COMPANY_NAME`       | Marca exibida em todo o sistema (login, relatórios, e-mails).            |
+| `SUPERADMIN_EMAIL`   | E-mail do super-admin criado no 1º boot. Padrão: `admin@example.com`.    |
+| `SUPERADMIN_PASSWORD`| Opcional. Se vazio, uma **senha forte aleatória é gerada** e impressa nos logs. |
+| `EMAIL_*`            | SMTP para convites, redefinição de senha e notificações.                |
+| `OIDC_*`             | Opcional — login via SSO (Azure AD/Entra, Keycloak, Google, etc.).       |
+| `CORS_ORIGINS`       | Origens permitidas (`*` libera todas).                                   |
+
+Gerar uma `SECRET_KEY` aleatória:
+
+```sh
+python3 -c "import secrets; print(secrets.token_urlsafe(64))"
+```
+
+Notas:
+
+- As credenciais do PostgreSQL já estão alinhadas entre o `.env` e o
+  `docker-compose.yml` — não precisa alterar para um deploy padrão.
+- Os segredos da chave JWE (`RSA_*`) **não** vão no `.env` da raiz: são gerados
+  automaticamente em `secmatrix_data/.env` no primeiro boot.
+
+Agora suba a stack:
+
+```sh
+docker compose up -d --build
+```
+
+O backend aguarda o banco, aplica as migrações, coleta os estáticos e cria o
+super-admin inicial automaticamente.
+
+---
+
+## 3. Obter o usuário admin e o MFA
+
+O super-admin é criado **apenas no primeiro boot** (quando ainda não existe
+nenhum administrador). As credenciais, a URI de MFA e um **QR Code em ASCII**
+são impressos **nos logs do backend** — veja-os com:
+
+```sh
+docker compose logs backend | grep -A 40 "SUPER ADMIN CRIADO"
+```
+
+A saída é semelhante a:
+
+```
+========================================================================
+  SecMatrix — SUPER ADMIN CRIADO (primeiro startup)
+========================================================================
+  Usuário (e-mail) : admin@example.com
+  Senha            : <senha-gerada-ou-a-sua>
+  MFA URI          : otpauth://totp/...
+========================================================================
+  Escaneie o QRCode abaixo no seu app de autenticação (MFA):
+
+  █▀▀▀▀▀█ ▀▄ █▀▄ █▀▀▀▀▀█
+  █ ███ █ ▀█▀▀▄ █ ███ █      (QR Code em ASCII)
+  ...
+========================================================================
+```
+
+1. **Guarde a senha** — esta mensagem só aparece uma vez, na criação da conta.
+2. Escaneie o QR Code com um app TOTP (Google Authenticator, Aegis, 1Password,
+   etc.) ou cadastre a `MFA URI` manualmente.
+3. Faça login e **troque a senha** no primeiro acesso.
+
+> Se as credenciais forem perdidas, o comando **não** as reimprime (ele é no-op
+> quando já existe um admin). Recupere via "esqueci minha senha" (requer SMTP
+> configurado) ou crie/ajuste a conta por outro administrador.
+
+---
+
+## 4. Ingestão dos frameworks de referência (MITRE / OWASP)
+
+Os catálogos de referência (MITRE ATT&CK e OWASP) **não** são embarcados na
+imagem — você os carrega com comandos de gestão, executados **dentro do
+container backend**. Isso é necessário para vincular técnicas/táticas e itens
+OWASP aos apontamentos.
+
+> ⚠️ **Importante:** sem frameworks cadastrados, a restauração de um pacote de
+> **exportação por teste** é bloqueada (os vínculos de framework seriam
+> perdidos). Faça a ingestão **antes** de importar pacotes de teste.
+
+### MITRE ATT&CK
+
+```sh
+# Enterprise (padrão)
+docker compose exec backend python manage.py ingest_mitre_attack --domain enterprise
+
+# Opcionais — outros domínios:
+docker compose exec backend python manage.py ingest_mitre_attack --domain ics
+docker compose exec backend python manage.py ingest_mitre_attack --domain mobile
+```
+
+Baixa o bundle STIX oficial do domínio (requer internet). Use `--file <caminho>`
+para um STIX local, ou `--url <url>` para sobrepor a origem.
+
+### OWASP Top 10
+
+```sh
+# Todos os frameworks (web, api e mobile)
+docker compose exec backend python manage.py ingest_owasp
+```
+
+Para um framework específico: `--framework web` (ou `api`, `mobile`).
+
+### OWASP Testing Guide (testes vinculados ao Top 10)
+
+```sh
+docker compose exec backend python manage.py ingest_owasp_tests
+```
+
+Também aceita `--framework web|api|mobile`.
+
+> Reexecutar os comandos é seguro: por padrão eles **atualizam no lugar** e
+> preservam os vínculos existentes. A flag `--clear` reconstrói do zero (use com
+> cuidado — veja o `--help` de cada comando).
+
+Verifique o que foi carregado:
+
+```sh
+docker compose exec backend python manage.py shell -c \
+  "from secmatrix.models import Framework; print(Framework.objects.count(), 'frameworks')"
+```
+
+---
+
+## 5. Acesso
+
+Acesse o sistema em:
+
+```
+https://SEU_SERVIDOR:10443
+```
+
+Na primeira vez o nginx **gera um certificado TLS autoassinado**
+(`secmatrix_data/tls/tls.cer` + `tls.key`), então o navegador exibirá um aviso de
+certificado — é esperado em instalação nova.
+
+### Usar um certificado próprio
+
+Coloque seus arquivos em `secmatrix_data/tls/` com estes nomes e reinicie o
+nginx:
+
+```sh
+# secmatrix_data/tls/tls.cer  (certificado, cadeia completa)
+# secmatrix_data/tls/tls.key  (chave privada)
+docker compose restart nginx
+```
+
+Se os dois arquivos existirem, o nginx usa os seus em vez de gerar o
+autoassinado.
+
+---
+
+## 6. Resumo rápido
+
+```sh
+git clone https://github.com/helviojunior/secmatrix.git && cd secmatrix
+cp .env.example .env            # edite SECRET_KEY, COMPANY_NAME, SUPERADMIN_EMAIL, SMTP...
+docker compose up -d --build
+docker compose logs backend | grep -A 40 "SUPER ADMIN CRIADO"   # pegue a senha + MFA
+docker compose exec backend python manage.py ingest_mitre_attack --domain enterprise
+docker compose exec backend python manage.py ingest_owasp
+docker compose exec backend python manage.py ingest_owasp_tests
+# Acesse: https://SEU_SERVIDOR:10443
+```
+
+---
+
+## Solução de problemas
+
+| Sintoma                                   | Causa provável / ação                                                                 |
+| ----------------------------------------- | ------------------------------------------------------------------------------------- |
+| Logs não mostram "SUPER ADMIN CRIADO"     | Já existia um admin (boot não-inicial), ou o backend ainda não subiu. Veja `docker compose logs backend`. |
+| Ingestão do MITRE falha                   | Sem acesso à internet para baixar o STIX. Use `--file`/`--url`, ou libere a saída.    |
+| Importação de pacote de teste bloqueada   | Nenhum framework cadastrado. Rode a ingestão (passo 4) antes de importar.             |
+| Aviso de certificado no navegador         | Certificado autoassinado padrão. Instale um certificado próprio (passo 5).            |
+| Backend reinicia em loop                  | `.env` inválido/ausente ou banco indisponível. Confira `docker compose logs backend`.|
+
+---
+
+## Operação
+
+- **Backups / Restauração:** Admin → Backup (apenas super-admin, em sessão de
+  navegador). Consulte as regras do projeto no `CLAUDE.md`.
+- **Versão:** o arquivo `VERSION` na raiz é a fonte única e é montado no backend;
+  a versão aparece prefixada com `v` na interface.
+- **Deploy remoto (opcional):** o `build.sh` lê `SERVER=user@host` do `.env`,
+  faz rsync do projeto e executa `docker compose up -d --build` no destino.
+</content>
