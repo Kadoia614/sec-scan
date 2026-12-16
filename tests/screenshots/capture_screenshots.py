@@ -57,7 +57,7 @@ def resolve_pentests(api, token):
 
 
 def build_pages(by_slug):
-    """Lista final de (slug, rota, descrição, action|None)."""
+    """Lista final de (slug, rota, descrição, action|None[, full_page])."""
     web = by_slug.get("demo-web") or next(iter(by_slug.values()), None)
     purple = (by_slug.get("demo-purple") or by_slug.get("demo-infra")
               or by_slug.get("demo-ics") or web)
@@ -77,6 +77,11 @@ def build_pages(by_slug):
     if purple:
         pid = purple["id"]
         pages += [
+            # Dashboard de um teste Purple Team: visão consolidada de detecção
+            # (Ferramentas vs SIEM), MTTD/MTTC e eficácia por ferramenta.
+            # Capturado em página inteira (full_page) — é a imagem principal
+            # do README e da página Blue/Purple da Wiki.
+            ("16-purple-dashboard", f"/pentests/{pid}", "Dashboard Purple Team (Detecção vs SIEM)", None, True),
             # Timeline em um teste com Blue Team: cenários detectados e não
             # detectados aparecem com marcações distintas na linha do tempo.
             ("06-timeline", f"/pentests/{pid}/timeline", "Linha do tempo (Blue Team)", None),
@@ -93,10 +98,11 @@ def build_pages(by_slug):
     return pages
 
 
-def capture(base_url, out_dir, width, height, full_page, wait_ms):
+def capture(base_url, out_dir, width, height, full_page, wait_ms, only=None):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     results = []
+    only = set(only) if only else None
 
     with sync_playwright() as p:
         api = p.request.new_context(base_url=base_url, ignore_https_errors=True)
@@ -120,7 +126,8 @@ def capture(base_url, out_dir, width, height, full_page, wait_ms):
         page = context.new_page()
 
         # 01 — tela de login (contexto separado, sem token)
-        try:
+        if only is None or "01-login" in only:
+          try:
             anon = browser.new_context(
                 viewport={"width": width, "height": height},
                 device_scale_factor=2, ignore_https_errors=True, locale="pt-BR",
@@ -133,10 +140,13 @@ def capture(base_url, out_dir, width, height, full_page, wait_ms):
             print(f"    salvo: {dest}")
             results.append(dest)
             anon.close()
-        except Exception as exc:  # noqa: BLE001
+          except Exception as exc:  # noqa: BLE001
             print(f"    (aviso: login screenshot falhou: {exc})")
 
-        for slug, route, desc, action in pages:
+        for slug, route, desc, action, *rest in pages:
+            if only is not None and slug not in only:
+                continue
+            page_full = rest[0] if rest else full_page
             url = base_url.rstrip("/") + route
             print(f"==> {desc}: {url}")
             try:
@@ -151,7 +161,7 @@ def capture(base_url, out_dir, width, height, full_page, wait_ms):
                 except Exception as exc:  # noqa: BLE001
                     print(f"    (aviso: interação falhou: {exc})")
             dest = out_dir / f"{slug}.png"
-            page.screenshot(path=str(dest), full_page=full_page)
+            page.screenshot(path=str(dest), full_page=page_full)
             print(f"    salvo: {dest}")
             results.append(dest)
 
@@ -169,11 +179,15 @@ def main():
     ap.add_argument("--height", type=int, default=1050)
     ap.add_argument("--full-page", action="store_true", help="Captura a página inteira (scroll).")
     ap.add_argument("--wait-ms", type=int, default=2000, help="Espera extra por página (ms).")
+    ap.add_argument("--only", default=None,
+                    help="Captura apenas estes slugs (separados por vírgula), ex.: 16-purple-dashboard.")
     args = ap.parse_args()
+
+    only = [s.strip() for s in args.only.split(",")] if args.only else None
 
     t0 = time.time()
     results = capture(args.base_url, args.out, args.width, args.height,
-                      args.full_page, args.wait_ms)
+                      args.full_page, args.wait_ms, only=only)
     print(f"\n✅ {len(results)} screenshots em {args.out} ({time.time()-t0:.1f}s)")
 
 

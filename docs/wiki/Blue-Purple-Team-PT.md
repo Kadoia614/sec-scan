@@ -6,6 +6,14 @@ Em testes com **Blue Team** habilitado (Red/Blue ou Purple Team), o SecMatrix
 registra o lado defensivo do exercício: **detecções** e **respostas** para cada
 cenário executado pelo Red Team.
 
+O **dashboard do teste** consolida tudo em uma visão **Ferramentas vs SIEM**:
+taxa de detecção por canal, comparativo de status, **MTTD/MTTC**, verdadeiros/
+falsos positivos e a **eficácia por ferramenta de detecção**.
+
+![Dashboard Purple Team — Detecção consolidada (Ferramentas vs SIEM)](images/16-purple-dashboard.png)
+
+A lista de **detecções** detalha, por cenário, o status da ferramenta e do SIEM:
+
 ![Blue Team — detecções](images/09-detections.png)
 
 ## O que mostra

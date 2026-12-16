@@ -51,11 +51,11 @@ in **[INSTALL.md](INSTALL.md)**.
 
 ## 📸 Screenshots
 
-![Pentests — one per test type](docs/wiki/images/03-pentests.png)
+![Purple Team dashboard — tools vs SIEM detection, MTTD/MTTC and per-tool efficacy](docs/wiki/images/16-purple-dashboard.png)
 
-| Per-test dashboard | Findings | Blue/Purple detections | Reports |
+| Pentests by type | Findings | Blue/Purple detections | Reports |
 |---|---|---|---|
-| ![Dashboard](docs/wiki/images/04-pentest-dashboard.png) | ![Findings](docs/wiki/images/05-activities.png) | ![Detections](docs/wiki/images/09-detections.png) | ![Reports](docs/wiki/images/08-reports.png) |
+| ![Pentests](docs/wiki/images/03-pentests.png) | ![Findings](docs/wiki/images/05-activities.png) | ![Detections](docs/wiki/images/09-detections.png) | ![Reports](docs/wiki/images/08-reports.png) |
 
 > More screenshots and walkthroughs are in the
 > [Wiki](https://github.com/helviojunior/secmatrix/wiki). All screens use

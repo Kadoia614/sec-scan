@@ -358,40 +358,98 @@ def build_mitre_activities(pentest, framework, analyst, domain="enterprise"):
 # ---------------------------------------------------------------------------
 # Blue/Purple Team
 # ---------------------------------------------------------------------------
+# Perfis realistas de detecção/resposta por cenário. Cada perfil descreve
+# como a atividade do Red Team foi (ou não) vista pela(s) ferramenta(s) e pelo
+# SIEM, com os tempos de detecção (MTTD) e contenção (MTTC) por canal, em horas
+# e minutos relativos ao início do cenário. O painel "Detecção Consolidada —
+# Ferramentas vs SIEM" é alimentado por status_tool/status_siem, pelos tempos
+# por canal e pela lista de ferramentas; manter variedade deixa o gráfico
+# realista (bloqueios, detecções totais/parciais e cenários não detectados).
+DETECTION_PROFILES = [
+    dict(status_tool="blocked", status_siem="detected",
+         method="edr", source="EDR endpoints", tool_names=["EDR/XDR", "SIEM", "Firewall"],
+         mttd_tool_h=2.0, mttd_siem_h=5.5, mttc_tool_m=3, mttc_siem_m=6,
+         confidence="high", respond=True, resp_status="eradicated"),
+    dict(status_tool="detected", status_siem="detected",
+         method="siem", source="SIEM corporativo", tool_names=["SIEM", "EDR/XDR"],
+         mttd_tool_h=4.0, mttd_siem_h=8.0, mttc_tool_m=5, mttc_siem_m=7,
+         confidence="high", respond=True, resp_status="contained"),
+    dict(status_tool="partial_block", status_siem="partial_detect",
+         method="waf", source="WAF perimetral", tool_names=["WAF", "EDR/XDR"],
+         mttd_tool_h=3.0, mttd_siem_h=10.0, mttc_tool_m=4, mttc_siem_m=9,
+         confidence="medium", respond=True, resp_status="recovered"),
+    dict(status_tool="detected", status_siem="not_detected",
+         method="ids_ips", source="Sensor IDS/IPS", tool_names=["IDS/IPS"],
+         mttd_tool_h=6.0, mttd_siem_h=None, mttc_tool_m=8, mttc_siem_m=None,
+         confidence="medium", respond=True, resp_status="closed"),
+    dict(status_tool="not_detected", status_siem="not_detected",
+         method="manual", source="Análise manual (pós-exercício)", tool_names=[],
+         mttd_tool_h=None, mttd_siem_h=None, mttc_tool_m=None, mttc_siem_m=None,
+         confidence="low", respond=False, resp_status=None),
+    dict(status_tool="blocked", status_siem="blocked",
+         method="siem", source="SIEM corporativo", tool_names=["Firewall", "SIEM"],
+         mttd_tool_h=1.0, mttd_siem_h=2.0, mttc_tool_m=1, mttc_siem_m=2,
+         confidence="critical", respond=True, resp_status="closed"),
+]
+
+
 def build_blue_team(pentest, activities, blue_user, tools):
-    positions = [
+    for i, n in enumerate(["SOC", "NOC", "Data Center", "Perímetro"]):
         TacticalPosition.objects.create(pentest=pentest, name=n, order=i)
-        for i, n in enumerate(["SOC", "NOC", "Data Center"])
-    ]
-    status_pool = ["detected", "blocked", "partial_detect", "not_detected"]
-    resp_status = ["contained", "eradicated", "recovered", "closed"]
-    for i, act in enumerate(activities[:4]):
+
+    # Ferramentas indexadas pelo nome "limpo" (sem o prefixo "[demo] ").
+    tool_by_name = {t.name.replace("[demo] ", ""): t for t in tools}
+    hour = timedelta(hours=1)
+    minute = timedelta(minutes=1)
+
+    for i, act in enumerate(activities):
+        prof = DETECTION_PROFILES[i % len(DETECTION_PROFILES)]
+        base = act.start_datetime or NOW
+
+        tool_det = base + prof["mttd_tool_h"] * hour if prof["mttd_tool_h"] is not None else None
+        siem_det = base + prof["mttd_siem_h"] * hour if prof["mttd_siem_h"] is not None else None
+        tool_con = tool_det + prof["mttc_tool_m"] * minute if (tool_det and prof["mttc_tool_m"]) else None
+        siem_con = siem_det + prof["mttc_siem_m"] * minute if (siem_det and prof["mttc_siem_m"]) else None
+        seen = [t for t in (tool_det, siem_det) if t]
+        first_seen = min(seen) if seen else (act.end_datetime or NOW)
+
         det = DetectionLog.objects.create(
             pentest=pentest, activity=act, detected_by=blue_user,
-            detected_at=act.end_datetime or NOW,
-            detection_method=RND.choice(["siem", "edr", "ids_ips", "waf"]),
-            detection_source=RND.choice(["SIEM corporativo", "EDR endpoints", "WAF perimetral"]),
-            is_true_positive=True,
-            confidence=RND.choice(["medium", "high", "critical"]),
-            status=status_pool[i % len(status_pool)],
+            detected_at=first_seen,
+            detection_method=prof["method"], detection_source=prof["source"],
+            is_true_positive=True, confidence=prof["confidence"],
+            status=prof["status_tool"],
+            status_tool=prof["status_tool"], status_siem=prof["status_siem"],
+            tool_detected_at=tool_det, tool_contained_at=tool_con,
+            siem_detected_at=siem_det, siem_contained_at=siem_con,
+            observations="Correlação de alertas entre EDR e SIEM; ticket aberto no SOC.",
         )
-        det.tools.set(RND.sample(tools, k=min(2, len(tools))))
-        resp = ResponseLog.objects.create(
-            detection=det, responded_by=blue_user,
-            response_started_at=(act.end_datetime or NOW) + timedelta(minutes=10),
-            response_completed_at=(act.end_datetime or NOW) + timedelta(hours=1),
-            containment_action="Host isolado da rede e sessão encerrada.",
-            eradication_action="Artefato removido e credenciais rotacionadas.",
-            recovery_action="Host reimaginado e reintegrado ao domínio.",
-            status=resp_status[i % len(resp_status)],
-        )
-        png = make_evidence_png("Alerta do SIEM — " + act.name, subtitle="rule: suspicious-auth")
-        ev = DetectionEvidence(
-            detection=det, response=resp, name="Alerta do SIEM",
-            file_name="alerta.png", file_type="image",
-        )
-        ev.file.save("alerta.png", ContentFile(png), save=True)
-        ev.thumbnail.save("alerta_thumb.png", ContentFile(png), save=True)
+        det_tools = [tool_by_name[n] for n in prof["tool_names"] if n in tool_by_name]
+        if det_tools:
+            det.tools.set(det_tools)
+
+        resp = None
+        if prof["respond"]:
+            r_start = first_seen + timedelta(minutes=10)
+            resp = ResponseLog.objects.create(
+                detection=det, responded_by=blue_user,
+                response_started_at=r_start,
+                response_completed_at=r_start + timedelta(hours=1),
+                containment_action="Host isolado da rede e sessão encerrada.",
+                eradication_action="Artefato removido e credenciais rotacionadas.",
+                recovery_action="Host reimaginado e reintegrado ao domínio.",
+                status=prof["resp_status"],
+            )
+
+        # Evidência de detecção só faz sentido quando houve alguma detecção.
+        if seen:
+            png = make_evidence_png("Alerta do SIEM — " + act.name, subtitle="rule: suspicious-auth")
+            ev = DetectionEvidence(
+                detection=det, response=resp, name="Alerta do SIEM",
+                file_name="alerta.png", file_type="image",
+            )
+            ev.file.save("alerta.png", ContentFile(png), save=True)
+            ev.thumbnail.save("alerta_thumb.png", ContentFile(png), save=True)
 
 
 # ---------------------------------------------------------------------------
