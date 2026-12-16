@@ -8,6 +8,7 @@ POST /api/backup/import/apply/     {token, sections:[...]} -> summary
 See services/backup/ and repo CLAUDE.md.
 """
 
+import json
 import logging
 import os
 import threading
@@ -66,6 +67,83 @@ def _sweep_tmp():
 def _clean_sections(raw):
     valid = {s["key"] for s in spec.SECTIONS}
     return [s for s in (raw or []) if s in valid]
+
+
+# --------------------------------------------------------------------------- #
+# Async import (analyse + apply) — large bundles must not block the request.
+# Job state is kept in JSON sidecar files next to the uploaded bundle in the
+# temp dir (no extra model), swept together with the bundle after the TTL.
+# --------------------------------------------------------------------------- #
+
+def _status_path(token, phase):
+    return os.path.join(_tmp_dir(), f"import-{token}.{phase}.json")
+
+
+def _write_status(token, phase, data):
+    """Atomically write the job status so a concurrent poll never sees half a file."""
+    p = _status_path(token, phase)
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        json.dump(data, fh)
+    os.replace(tmp, p)
+
+
+def _read_status(token, phase):
+    try:
+        with open(_status_path(token, phase), "r", encoding="utf-8") as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return None
+
+
+def _run_plan_async(token, path):
+    """Analyse an uploaded bundle in a background thread; write the plan status."""
+    close_old_connections()
+    try:
+        manifest = backup.read_manifest(path)
+        available = _clean_sections(manifest.get("sections"))
+        plan = backup.plan_import(
+            path, available,
+            progress=lambda stage: _write_status(
+                token, "plan", {"status": "running", "stage": stage}),
+        )
+        plan["token"] = token
+        plan["available_sections"] = available
+        _write_status(token, "plan", {"status": "completed", "plan": plan})
+    except Exception:
+        logger.exception("Falha ao analisar backup em background")
+        try:
+            if os.path.exists(path):
+                os.remove(path)
+        except OSError:
+            pass
+        _write_status(token, "plan", {
+            "status": "failed",
+            "error": "Arquivo de backup inválido ou corrompido."})
+    finally:
+        close_old_connections()
+
+
+def _run_apply_async(token, path, sections):
+    """Apply a restore in a background thread; write the apply status."""
+    close_old_connections()
+    try:
+        summary = backup.apply_import(
+            path, sections,
+            progress=lambda stage: _write_status(
+                token, "apply", {"status": "running", "stage": stage}),
+        )
+        _write_status(token, "apply", {"status": "completed", "summary": summary})
+    except Exception:
+        logger.exception("Falha ao aplicar backup em background")
+        _write_status(token, "apply", {
+            "status": "failed", "error": "Falha ao aplicar o backup."})
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+        close_old_connections()
 
 
 class BackupSectionsView(APIView):
@@ -377,11 +455,15 @@ class BackupArchiveDeleteView(APIView):
 
 
 class BackupImportPlanView(APIView):
-    """Upload a backup and get a conflict report (dry run). Admin only."""
+    """Upload a backup and start an async dry-run analysis. Admin only.
+
+    Returns a token immediately; poll BackupImportStatusView (phase=plan) for the
+    conflict report. Large bundles would otherwise block the request past the
+    proxy/worker timeout."""
     permission_classes = [IsAuthenticated, DenyPatToken]
     parser_classes = [MultiPartParser, FormParser]
 
-    @extend_schema(summary="Analisar backup (prévia de conflitos)")
+    @extend_schema(summary="Analisar backup (prévia de conflitos, assíncrono)")
     @require_scope(required_scope="admin")
     def post(self, request):
         _sweep_tmp()
@@ -394,26 +476,22 @@ class BackupImportPlanView(APIView):
         with open(path, "wb") as out:
             for chunk in f.chunks():
                 out.write(chunk)
-        try:
-            manifest = backup.read_manifest(path)
-            available = _clean_sections(manifest.get("sections"))
-            plan = backup.plan_import(path, available)
-        except Exception:
-            logger.exception("Falha ao analisar backup")
-            if os.path.exists(path):
-                os.remove(path)
-            return Response({"detail": "Arquivo de backup inválido ou corrompido."},
-                            status=status.HTTP_400_BAD_REQUEST)
-        plan["token"] = token
-        plan["available_sections"] = available
-        return Response(plan)
+        _write_status(token, "plan", {"status": "running"})
+        threading.Thread(
+            target=_run_plan_async, args=(token, path), daemon=True,
+        ).start()
+        return Response({"token": token, "status": "running"},
+                        status=status.HTTP_202_ACCEPTED)
 
 
 class BackupImportApplyView(APIView):
-    """Apply a previously uploaded backup. Admin only."""
+    """Start an async restore of a previously uploaded backup. Admin only.
+
+    Returns immediately with status=running; poll BackupImportStatusView
+    (phase=apply) for the summary."""
     permission_classes = [IsAuthenticated, DenyPatToken]
 
-    @extend_schema(summary="Aplicar restauração de backup")
+    @extend_schema(summary="Aplicar restauração de backup (assíncrono)")
     @require_scope(required_scope="admin")
     def post(self, request):
         _sweep_tmp()
@@ -441,15 +519,28 @@ class BackupImportApplyView(APIView):
             return Response(
                 {"detail": blockers[0]["message"], "blockers": blockers},
                 status=status.HTTP_409_CONFLICT)
-        try:
-            summary = backup.apply_import(path, sections)
-        except Exception:
-            logger.exception("Falha ao aplicar backup")
-            return Response({"detail": "Falha ao aplicar o backup."},
-                            status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-        finally:
-            try:
-                os.remove(path)
-            except OSError:
-                pass
-        return Response(summary)
+        _write_status(token, "apply", {"status": "running"})
+        threading.Thread(
+            target=_run_apply_async, args=(token, path, sections), daemon=True,
+        ).start()
+        return Response({"status": "running"}, status=status.HTTP_202_ACCEPTED)
+
+
+class BackupImportStatusView(APIView):
+    """Poll the status of an async import analysis (phase=plan) or restore
+    (phase=apply). Admin only."""
+    permission_classes = [IsAuthenticated, DenyPatToken]
+
+    @extend_schema(summary="Status da análise/restauração de backup")
+    @require_scope(required_scope="admin")
+    def get(self, request):
+        token = (request.query_params.get("token") or "").strip()
+        phase = (request.query_params.get("phase") or "plan").strip()
+        if not token.isalnum() or phase not in ("plan", "apply"):
+            return Response({"detail": "Parâmetros inválidos."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        data = _read_status(token, phase)
+        if data is None:
+            return Response({"status": "unknown"},
+                            status=status.HTTP_404_NOT_FOUND)
+        return Response(data)

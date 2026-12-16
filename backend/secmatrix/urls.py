@@ -78,7 +78,7 @@ from secmatrix.views.report_theme import (
 )
 from secmatrix.views.backup import (
     BackupSectionsView, BackupExportView,
-    BackupImportPlanView, BackupImportApplyView,
+    BackupImportPlanView, BackupImportApplyView, BackupImportStatusView,
     BackupArchiveListView, BackupArchiveDownloadView, BackupArchiveDeleteView,
     BackupArchiveDownloadTokenView, BackupDownloadView,
     PentestExportView,
@@ -171,6 +171,7 @@ urlpatterns = [
     path('api/backup/archives/<uuid:pk>/', BackupArchiveDeleteView.as_view(), name='backup-archive-delete'),
     path('api/backup/import/plan/', BackupImportPlanView.as_view(), name='backup-import-plan'),
     path('api/backup/import/apply/', BackupImportApplyView.as_view(), name='backup-import-apply'),
+    path('api/backup/import/status/', BackupImportStatusView.as_view(), name='backup-import-status'),
     path('api/report-themes/<uuid:pk>/', ReportThemeDetailView.as_view(), name='report-theme-detail'),
 
     # Password Policy

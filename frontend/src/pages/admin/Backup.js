@@ -67,6 +67,25 @@ const MODEL_LABELS = {
   PptxPlaceholderMapping: "Mapeamentos de placeholder PPTX",
 };
 
+// Labels + ordered steps for the async import progress UI.
+const STAGE_LABELS = {
+  uploading: "Enviando arquivo",
+  extracting: "Extraindo pacote",
+  analysing: "Analisando conteúdo",
+  importing: "Importando dados",
+  finishing: "Finalizando",
+};
+const PLAN_STEPS = ["uploading", "extracting", "analysing"];
+const APPLY_STEPS = ["extracting", "importing", "finishing"];
+
+const fmtEta = (sec) => {
+  if (sec == null) return "";
+  if (sec < 60) return `${sec}s`;
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}m ${String(s).padStart(2, "0")}s`;
+};
+
 function SectionRow({ section, checked, onToggle }) {
   return (
     <label className="flex items-start gap-3 p-3 rounded-lg border border-border hover:bg-muted/40 cursor-pointer transition-colors">
@@ -156,6 +175,8 @@ export default function Backup() {
   const [applySummary, setApplySummary] = useState(null);
   const [importError, setImportError] = useState("");
   const [showConfirm, setShowConfirm] = useState(false);
+  // Live progress for the async analyse/restore: {phase, percent, etaSec}.
+  const [importProgress, setImportProgress] = useState(null);
 
   const fetchSections = useCallback(async () => {
     try {
@@ -279,24 +300,73 @@ export default function Backup() {
     resetImport();
   };
 
+  // Poll an async import job (analysis or restore) until it finishes. The
+  // backend does the heavy work in a background thread so large bundles never
+  // block the request; here we just wait for the sidecar status to settle.
+  const pollImport = async (token, phase, onStage) => {
+    const DELAY_MS = 1500;
+    const MAX_ATTEMPTS = 2400; // ~1h ceiling
+    for (let i = 0; i < MAX_ATTEMPTS; i++) {
+      let d;
+      try {
+        const res = await api.get("/api/backup/import/status/", {
+          params: { token, phase },
+        });
+        d = res.data || {};
+      } catch (e) {
+        // 404 right after start = status file not written yet; keep waiting.
+        if (e?.response?.status === 404) {
+          await new Promise((r) => setTimeout(r, DELAY_MS));
+          continue;
+        }
+        throw e;
+      }
+      if (d.status === "completed") return d;
+      if (d.status === "failed") throw new Error(d.error || "Falha na operação.");
+      if (d.status === "running" && d.stage && onStage) onStage(d.stage);
+      await new Promise((r) => setTimeout(r, DELAY_MS));
+    }
+    throw new Error("A operação demorou mais que o esperado. Tente novamente.");
+  };
+
   const handlePlan = async () => {
     if (!importFile) return;
     setPlanning(true);
     resetImport();
+    setImportProgress({ phase: "uploading", percent: 0, etaSec: null });
+    const startedAt = Date.now();
     try {
       const fd = new FormData();
       fd.append("file", importFile);
-      const res = await api.post("/api/backup/import/plan/", fd, {
+      const start = await api.post("/api/backup/import/plan/", fd, {
         headers: { "Content-Type": "multipart/form-data" },
+        onUploadProgress: (ev) => {
+          if (!ev.total) return;
+          const percent = Math.round((ev.loaded / ev.total) * 100);
+          const elapsed = (Date.now() - startedAt) / 1000;
+          const rate = ev.loaded / Math.max(elapsed, 0.001);
+          const etaSec =
+            rate > 0 ? Math.max(0, Math.round((ev.total - ev.loaded) / rate)) : null;
+          setImportProgress({ phase: "uploading", percent, etaSec });
+        },
       });
-      setPlan(res.data);
-      setImportSel(new Set(res.data.available_sections || []));
+      const token = start.data?.token;
+      setImportProgress({ phase: "extracting", percent: null, etaSec: null });
+      const done = await pollImport(token, "plan", (stage) =>
+        setImportProgress({ phase: stage, percent: null, etaSec: null }),
+      );
+      const result = done.plan || {};
+      setPlan(result);
+      setImportSel(new Set(result.available_sections || []));
     } catch (e) {
       setImportError(
-        e?.response?.data?.detail || "Arquivo de backup inválido ou corrompido.",
+        e?.response?.data?.detail ||
+          e?.message ||
+          "Arquivo de backup inválido ou corrompido.",
       );
     } finally {
       setPlanning(false);
+      setImportProgress(null);
     }
   };
 
@@ -304,16 +374,23 @@ export default function Backup() {
     setShowConfirm(false);
     setApplying(true);
     setImportError("");
+    setImportProgress({ phase: "extracting", percent: null, etaSec: null });
     try {
-      const res = await api.post("/api/backup/import/apply/", {
+      await api.post("/api/backup/import/apply/", {
         token: plan.token,
         sections: [...importSel],
       });
-      setApplySummary(res.data);
+      const done = await pollImport(plan.token, "apply", (stage) =>
+        setImportProgress({ phase: stage, percent: null, etaSec: null }),
+      );
+      setApplySummary(done.summary || {});
     } catch (e) {
-      setImportError(e?.response?.data?.detail || "Falha ao aplicar o backup.");
+      setImportError(
+        e?.response?.data?.detail || e?.message || "Falha ao aplicar o backup.",
+      );
     } finally {
       setApplying(false);
+      setImportProgress(null);
     }
   };
 
@@ -500,6 +577,70 @@ export default function Backup() {
           </div>
 
           {importError && <p className="text-sm text-red-500 mt-3">{importError}</p>}
+
+          {importProgress && (() => {
+            const steps = applying ? APPLY_STEPS : PLAN_STEPS;
+            const activeIdx = steps.indexOf(importProgress.phase);
+            const isUpload = importProgress.phase === "uploading";
+            return (
+              <div className="mt-4 p-4 rounded-lg border border-border bg-muted/20">
+                {/* Step breadcrumb */}
+                <div className="flex items-center gap-2 mb-3">
+                  {steps.map((s, i) => (
+                    <React.Fragment key={s}>
+                      <span
+                        className={
+                          "inline-flex items-center gap-1.5 text-xs font-medium " +
+                          (i < activeIdx
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : i === activeIdx
+                              ? "text-primary"
+                              : "text-muted-foreground")
+                        }
+                      >
+                        {i < activeIdx ? (
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        ) : i === activeIdx ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <span className="h-3.5 w-3.5 rounded-full border border-current inline-block" />
+                        )}
+                        {STAGE_LABELS[s] || s}
+                      </span>
+                      {i < steps.length - 1 && (
+                        <span className="h-px w-4 bg-border" />
+                      )}
+                    </React.Fragment>
+                  ))}
+                </div>
+
+                {/* Current stage line + % + ETA (upload only) */}
+                <div className="flex items-center text-sm">
+                  <span>{STAGE_LABELS[importProgress.phase] || importProgress.phase}…</span>
+                  {isUpload && importProgress.percent != null && (
+                    <span className="ml-auto tabular-nums text-muted-foreground">
+                      {importProgress.percent}%
+                      {importProgress.etaSec != null
+                        ? ` · ETA ${fmtEta(importProgress.etaSec)}`
+                        : ""}
+                    </span>
+                  )}
+                </div>
+
+                {/* Progress bar: determinate for upload, indeterminate otherwise */}
+                <div className="mt-2 h-2 w-full rounded-full bg-muted overflow-hidden">
+                  {isUpload && importProgress.percent != null ? (
+                    <div
+                      className="h-full bg-primary transition-all"
+                      style={{ width: `${importProgress.percent}%` }}
+                    />
+                  ) : (
+                    <div className="h-full bg-primary/60 w-1/3 animate-pulse" />
+                  )}
+                </div>
+              </div>
+            );
+          })()}
 
           {plan && (
             <div className="mt-5 border-t border-border pt-5">

@@ -38,4 +38,4 @@ EXPOSE 8001
 
 ENTRYPOINT ["./entrypoint.sh"]
 
-CMD ["uwsgi", "--buffer-size=32768", "--http", "0.0.0.0:8001", "--http-buffer-size=32768", "--module", "matrix.wsgi", "--env", "DJANGO_SETTINGS_MODULE=matrix.settings", "--reload-mercy=1", "--worker-reload-mercy=1", "--req-logger", "file:/dev/null", "--touch-reload", "./matrix/settings.py"]
+CMD ["uwsgi", "--buffer-size=32768", "--http", "0.0.0.0:8001", "--http-buffer-size=32768", "--enable-threads", "--module", "matrix.wsgi", "--env", "DJANGO_SETTINGS_MODULE=matrix.settings", "--reload-mercy=1", "--worker-reload-mercy=1", "--req-logger", "file:/dev/null", "--touch-reload", "./matrix/settings.py"]

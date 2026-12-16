@@ -349,9 +349,18 @@ def import_blockers(manifest):
     return blockers
 
 
-def plan_import(bundle_path, sections):
+def plan_import(bundle_path, sections, progress=None):
     """Dry run: return {manifest, report, warnings} describing what an import of
-    the chosen sections would create vs. update. No DB writes."""
+    the chosen sections would create vs. update. No DB writes.
+
+    ``progress(stage)`` — optional callback invoked with the current stage
+    ("extracting", "analysing") so a caller can report sub-progress."""
+    def _emit(stage):
+        if progress:
+            try:
+                progress(stage)
+            except Exception:
+                pass
     manifest = read_manifest(bundle_path)
     available = set(manifest.get("sections", []))
     chosen = [s for s in sections if s in available]
@@ -366,7 +375,9 @@ def plan_import(bundle_path, sections):
         if s not in available:
             warnings.append(f"Seção '{s}' não está presente neste backup e será ignorada.")
     with tempfile.TemporaryDirectory() as tmp:
+        _emit("extracting")
         _extract(bundle_path, tmp)
+        _emit("analysing")
         _, report, _ = _plan(models_to_do, tmp)
     report = [r for r in report if r["incoming"]]
     return {
@@ -426,8 +437,17 @@ def _reconcile_single_default_theme(prev_default_pk, summary):
             "importação; mantido apenas um.")
 
 
-def apply_import(bundle_path, sections):
-    """Apply the import transactionally. Returns a summary dict."""
+def apply_import(bundle_path, sections, progress=None):
+    """Apply the import transactionally. Returns a summary dict.
+
+    ``progress(stage)`` — optional callback invoked with the current stage
+    ("extracting", "importing", "finishing") for sub-progress reporting."""
+    def _emit(stage):
+        if progress:
+            try:
+                progress(stage)
+            except Exception:
+                pass
     manifest = read_manifest(bundle_path)
     available = set(manifest.get("sections", []))
     chosen = [s for s in sections if s in available]
@@ -452,7 +472,9 @@ def apply_import(bundle_path, sections):
         prev_default_theme_pk = str(pk) if pk else None
 
     with tempfile.TemporaryDirectory() as tmp:
+        _emit("extracting")
         _extract(bundle_path, tmp)
+        _emit("importing")
         pk_map, report, rows_by_model = _plan(models_to_do, tmp)
 
         with transaction.atomic():
@@ -539,6 +561,7 @@ def apply_import(bundle_path, sections):
                 _reconcile_single_default_theme(prev_default_theme_pk, summary)
 
             # Media files.
+            _emit("finishing")
             media_src = os.path.join(tmp, "media")
             if os.path.isdir(media_src):
                 summary["media_restored"] = _restore_media(media_src, settings.MEDIA_ROOT)

@@ -48,6 +48,9 @@ services:
       - 0.0.0.0:8001
       - --http-buffer-size=32768
       - --buffer-size=32768
+      # Required for the backup engine's background worker threads (async
+      # export, and async import analyse/restore) to actually run under uWSGI.
+      - --enable-threads
       - --module
       - matrix.wsgi
       - --env
