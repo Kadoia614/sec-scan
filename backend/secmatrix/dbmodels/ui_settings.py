@@ -17,7 +17,7 @@ class UiSettings(Base):
     logo_url = models.CharField(
         max_length=1000,
         blank=True,
-        default='https://media.sec4us.com.br/logo/sec4us-light-mode.png',
+        default='https://media.sec4us.com.br/logo/sec4us-dark-mode.png',
         help_text='URL externa ou caminho servido pelo backend para a logo do sistema.',
     )
     logo_alignment = models.CharField(

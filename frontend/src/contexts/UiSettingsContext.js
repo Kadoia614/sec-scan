@@ -13,7 +13,7 @@ export const resolveBrandingUrl = (value) => value || "";
 
 // Defaults — must mirror the backend UiSettings model defaults.
 export const UI_DEFAULTS = {
-  logoUrl: "https://media.sec4us.com.br/logo/sec4us-light-mode.png",
+  logoUrl: "https://media.sec4us.com.br/logo/sec4us-dark-mode.png",
   logoAlignment: "center", // left | center | right
   sidebarActiveColor: "#34d399", // emerald-400
   faviconUrl: "https://media.sec4us.com.br/icon/favicon.ico",

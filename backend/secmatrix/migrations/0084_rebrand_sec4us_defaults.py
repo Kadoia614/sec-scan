@@ -4,7 +4,7 @@ still carry the old StrataSec defaults (customised values are left untouched).""
 from django.db import migrations, models
 
 OLD_LOGO = '/assets/stratasec_light.png'
-NEW_LOGO = 'https://media.sec4us.com.br/logo/sec4us-light-mode.png'
+NEW_LOGO = 'https://media.sec4us.com.br/logo/sec4us-dark-mode.png'
 OLD_FAVICON = '/favicon.png'
 NEW_FAVICON = 'https://media.sec4us.com.br/icon/favicon.ico'
 
