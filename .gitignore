@@ -146,3 +146,6 @@ node_modules/
 # Project files
 TODO.md
 
+
+# Screenshot capture scratch output (canonical copies live in docs/wiki/images/)
+tests/screenshots/out/
