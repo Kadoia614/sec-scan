@@ -312,6 +312,32 @@ def _plan(models_to_do, tmp):
     return pk_map, report, rows_by_model
 
 
+def import_blockers(manifest):
+    """Conditions that must be resolved before an import may be applied.
+
+    Reference catalogs (frameworks) are reconciled by natural key, so a scoped
+    per-pentest bundle deliberately omits them. If the bundle carries no
+    framework catalog AND the destination has none either, every framework link
+    in the imported tests would be silently dropped — block the import and tell
+    the admin to ingest the frameworks (MITRE ATT&CK / OWASP) first."""
+    blockers = []
+    sections = set(manifest.get("sections") or [])
+    if "frameworks" not in sections:
+        Framework = _model("Framework")
+        if Framework._base_manager.count() == 0:
+            blockers.append({
+                "code": "no_frameworks",
+                "message": (
+                    "Este pacote não inclui os frameworks de referência (MITRE "
+                    "ATT&CK / OWASP) e nenhum framework está cadastrado neste "
+                    "ambiente. Faça a ingestão dos frameworks antes de restaurar "
+                    "este pacote — caso contrário os vínculos de framework dos "
+                    "testes (técnicas, táticas e itens OWASP) serão perdidos."
+                ),
+            })
+    return blockers
+
+
 def plan_import(bundle_path, sections):
     """Dry run: return {manifest, report, warnings} describing what an import of
     the chosen sections would create vs. update. No DB writes."""
@@ -337,6 +363,7 @@ def plan_import(bundle_path, sections):
         "sections": chosen,
         "report": report,
         "warnings": warnings,
+        "blockers": import_blockers(manifest),
         "includes_secrets": "secrets" in chosen and manifest.get("includes_secrets"),
     }
 

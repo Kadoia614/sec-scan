@@ -19,6 +19,54 @@ import { Button } from "components/ui/button";
 import { useAuth } from "contexts/AuthContext";
 import api from "lib/api";
 
+// Friendly Portuguese labels for each model, so the restore preview itemises a
+// section instead of collapsing it into one misleading sum (e.g. a single test
+// exported shows "Pentests: 1" plus its records, not "Testes: 155").
+const MODEL_LABELS = {
+  ReportTheme: "Temas de relatório",
+  Company: "Empresas",
+  User: "Usuários",
+  CompanyMember: "Membros de empresa",
+  PasswordPolicy: "Política de senha",
+  CompanyPasswordPolicy: "Política de senha (empresa)",
+  UiSettings: "Configurações de interface",
+  Framework: "Frameworks",
+  MitreTactic: "Táticas MITRE",
+  MitreTechnique: "Técnicas MITRE",
+  MitreMitigation: "Mitigações MITRE",
+  MitreGroup: "Grupos MITRE",
+  MitreSoftware: "Softwares MITRE",
+  MitreDataSource: "Fontes de dados MITRE",
+  MitreDataComponent: "Componentes de dados MITRE",
+  OwaspItem: "Itens OWASP",
+  OwaspTestGuide: "Guias de teste OWASP",
+  PentestType: "Tipos de teste",
+  Pentest: "Pentests",
+  PentestMember: "Membros do teste",
+  TacticalPosition: "Posições táticas",
+  Activity: "Apontamentos",
+  ActivityEvidence: "Evidências de apontamento",
+  ActivityShare: "Compartilhamentos de apontamento",
+  Retest: "Retestes",
+  PptxTemplate: "Templates PPTX",
+  Report: "Relatórios gerados",
+  RetestActivity: "Apontamentos de reteste",
+  RetestEvidence: "Evidências de reteste",
+  DetectionTool: "Ferramentas de detecção",
+  DetectionLog: "Detecções",
+  ResponseLog: "Respostas",
+  DetectionEvidence: "Evidências de detecção",
+  RefutedDetection: "Detecções refutadas",
+  PentestRequirement: "Requisitos do teste",
+  PentestScope: "Escopo do teste",
+  PentestScheduleItem: "Itens de cronograma",
+  ChatGPTSettings: "Configurações ChatGPT",
+  PersonalAccessToken: "Tokens de acesso pessoal",
+  PptxSlideLayout: "Layouts de slide PPTX",
+  PptxComponentMapping: "Mapeamentos de componente PPTX",
+  PptxPlaceholderMapping: "Mapeamentos de placeholder PPTX",
+};
+
 function SectionRow({ section, checked, onToggle }) {
   return (
     <label className="flex items-start gap-3 p-3 rounded-lg border border-border hover:bg-muted/40 cursor-pointer transition-colors">
@@ -154,6 +202,19 @@ export default function Backup() {
     });
     return Object.values(by);
   }, [plan]);
+
+  // Per-model rows grouped by section, so the preview itemises each entity
+  // (e.g. "Pentests: 1" + its records) instead of one summed "Testes" count.
+  const reportBySection = useMemo(() => {
+    const by = {};
+    (plan?.report || []).forEach((r) => {
+      (by[r.section] = by[r.section] || []).push(r);
+    });
+    return by;
+  }, [plan]);
+
+  // Hard blockers returned by the dry-run (e.g. missing reference frameworks).
+  const blockers = plan?.blockers || [];
 
   if (!user?.is_admin) return <Navigate to="/dashboard" replace />;
 
@@ -470,6 +531,18 @@ export default function Backup() {
                 </p>
               ))}
 
+              {blockers.map((b, i) => (
+                <div
+                  key={b.code || i}
+                  className="mb-3 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-sm flex items-start gap-2"
+                >
+                  <ShieldAlert className="h-4 w-4 mt-0.5 text-red-600 dark:text-red-400 shrink-0" />
+                  <span className="text-red-700 dark:text-red-300">
+                    <strong>Importação bloqueada.</strong> {b.message}
+                  </span>
+                </div>
+              ))}
+
               <h3 className="font-semibold text-sm mb-3">
                 Prévia — selecione as seções a restaurar
               </h3>
@@ -490,31 +563,53 @@ export default function Backup() {
                         update: 0,
                       };
                       const sec = sections.find((s) => s.key === key);
+                      const rows = reportBySection[key] || [];
                       return (
-                        <tr key={key} className="border-b border-border/60">
-                          <td className="py-2 pr-4">
-                            <input
-                              type="checkbox"
-                              className="h-4 w-4 accent-primary"
-                              checked={importSel.has(key)}
-                              onChange={() => toggle(setImportSel, importSel, key)}
-                            />
-                          </td>
-                          <td className="py-2 pr-4">
-                            <span className="inline-flex items-center gap-2">
-                              {labelOf[key] || key}
-                              {sec?.sensitive && (
-                                <ShieldAlert className="h-3.5 w-3.5 text-amber-500" />
-                              )}
-                            </span>
-                          </td>
-                          <td className="py-2 pr-4 text-right tabular-nums text-emerald-600 dark:text-emerald-400">
-                            {t.create || 0}
-                          </td>
-                          <td className="py-2 pr-4 text-right tabular-nums text-sky-600 dark:text-sky-400">
-                            {t.update || 0}
-                          </td>
-                        </tr>
+                        <React.Fragment key={key}>
+                          {/* Section header: carries the restore checkbox and a
+                              muted subtotal; the real per-entity counts are in
+                              the rows below. */}
+                          <tr className="border-b border-border/60 bg-muted/20">
+                            <td className="py-2 pr-4">
+                              <input
+                                type="checkbox"
+                                className="h-4 w-4 accent-primary"
+                                checked={importSel.has(key)}
+                                onChange={() => toggle(setImportSel, importSel, key)}
+                              />
+                            </td>
+                            <td className="py-2 pr-4">
+                              <span className="inline-flex items-center gap-2 font-semibold">
+                                {labelOf[key] || key}
+                                {sec?.sensitive && (
+                                  <ShieldAlert className="h-3.5 w-3.5 text-amber-500" />
+                                )}
+                              </span>
+                            </td>
+                            <td className="py-2 pr-4 text-right tabular-nums text-muted-foreground">
+                              {t.create || 0}
+                            </td>
+                            <td className="py-2 pr-4 text-right tabular-nums text-muted-foreground">
+                              {t.update || 0}
+                            </td>
+                          </tr>
+                          {/* One row per model, so a single exported test reads
+                              as "Pentests: 1" plus its records, never "155". */}
+                          {rows.map((r) => (
+                            <tr key={`${key}:${r.model}`} className="border-b border-border/40">
+                              <td className="py-1.5 pr-4" />
+                              <td className="py-1.5 pr-4 pl-6 text-muted-foreground">
+                                {MODEL_LABELS[r.model] || r.model}
+                              </td>
+                              <td className="py-1.5 pr-4 text-right tabular-nums text-emerald-600 dark:text-emerald-400">
+                                {r.create || 0}
+                              </td>
+                              <td className="py-1.5 pr-4 text-right tabular-nums text-sky-600 dark:text-sky-400">
+                                {r.update || 0}
+                              </td>
+                            </tr>
+                          ))}
+                        </React.Fragment>
                       );
                     })}
                   </tbody>
@@ -538,7 +633,7 @@ export default function Backup() {
                 <Button
                   className="mt-4"
                   onClick={() => setShowConfirm(true)}
-                  disabled={applying || importSel.size === 0}
+                  disabled={applying || importSel.size === 0 || blockers.length > 0}
                 >
                   {applying ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
                   Restaurar selecionados

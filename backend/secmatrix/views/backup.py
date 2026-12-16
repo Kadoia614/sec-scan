@@ -430,6 +430,17 @@ class BackupImportApplyView(APIView):
         if not os.path.isfile(path):
             return Response({"detail": "Backup expirado. Envie o arquivo novamente."},
                             status=status.HTTP_410_GONE)
+        # Re-check hard blockers server-side (never trust the client preview):
+        # e.g. a scoped bundle with no frameworks into an install that has none.
+        try:
+            blockers = backup.import_blockers(backup.read_manifest(path))
+        except Exception:
+            logger.exception("Falha ao reavaliar restrições de importação")
+            blockers = []
+        if blockers:
+            return Response(
+                {"detail": blockers[0]["message"], "blockers": blockers},
+                status=status.HTTP_409_CONFLICT)
         try:
             summary = backup.apply_import(path, sections)
         except Exception:

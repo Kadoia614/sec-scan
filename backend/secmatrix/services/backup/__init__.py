@@ -5,6 +5,7 @@ from .engine import (
     plan_import,
     apply_import,
     read_manifest,
+    import_blockers,
     selected_models,
 )
 from .scoped import export_pentest_bundle
@@ -16,6 +17,7 @@ __all__ = [
     "plan_import",
     "apply_import",
     "read_manifest",
+    "import_blockers",
     "selected_models",
     "spec",
 ]
