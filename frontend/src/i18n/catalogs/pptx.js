@@ -34,6 +34,8 @@ const pptx = {
     "pptx.processingErrorLabel": "Processing error:",
     "pptx.configureLayouts": "Configure Layouts",
     "pptx.updateFile": "Update File",
+    "pptx.download": "Download PPTX",
+    "pptx.downloadError": "Failed to download the template file.",
     "pptx.reparse": "Reprocess",
     "pptx.noActive": "No active PPTX template. Upload a template to get started.",
 
@@ -131,6 +133,8 @@ const pptx = {
     "pptx.processingErrorLabel": "Erro no processamento:",
     "pptx.configureLayouts": "Configurar Layouts",
     "pptx.updateFile": "Atualizar Arquivo",
+    "pptx.download": "Baixar PPTX",
+    "pptx.downloadError": "Erro ao baixar arquivo do template.",
     "pptx.reparse": "Reprocessar",
     "pptx.noActive":
       "Nenhum template PPTX ativo. Envie um template para começar.",

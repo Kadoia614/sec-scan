@@ -1,14 +1,19 @@
 import logging
+import mimetypes
 import os
+import re
 import subprocess
 import sys
+
+from django.http import FileResponse
 
 from rest_framework import serializers, status
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from drf_spectacular.utils import extend_schema, inline_serializer
+from drf_spectacular.utils import extend_schema, inline_serializer, OpenApiResponse
+from drf_spectacular.types import OpenApiTypes
 
 from django.conf import settings as django_settings
 
@@ -165,6 +170,59 @@ class PptxTemplateDetailView(APIView):
         template.enabled = False
         template.save()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class PptxTemplateDownloadView(APIView):
+    """Download the original .pptx file of a template (admin only)."""
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary='Baixar o arquivo PPTX do template',
+        responses={200: OpenApiResponse(
+            response=OpenApiTypes.BINARY,
+            description='Arquivo .pptx como anexo.',
+        )},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def get(self, request, pk):
+        try:
+            template = PptxTemplate.objects.get(pk=pk, enabled=True)
+        except PptxTemplate.DoesNotExist:
+            return Response(
+                {'detail': tr(request, 'pptx.templateNotFound')},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if not template.file:
+            return Response(
+                {'detail': tr(request, 'pptx.fileNotFound')},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # Nome amigável a partir do nome do template, terminando em .pptx.
+        base = re.sub(r'[^\w\-. ]', '_', (template.name or 'template')).strip()
+        base = base or 'template'
+        if not base.lower().endswith('.pptx'):
+            base = f'{base}.pptx'
+
+        try:
+            template.file.open('rb')
+            content_type = (
+                mimetypes.guess_type(base)[0]
+                or 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+            )
+            return FileResponse(
+                template.file,
+                content_type=content_type,
+                as_attachment=True,
+                filename=base,
+            )
+        except (FileNotFoundError, OSError):
+            return Response(
+                {'detail': tr(request, 'pptx.fileAccessError')},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
 
 class PptxTemplateUploadFileView(APIView):

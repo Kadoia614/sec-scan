@@ -154,6 +154,8 @@ CATALOGS = {
         'pptx.layoutNotFound': 'Layout not found.',
         'pptx.mappingNotFound': 'Mapping not found.',
         'pptx.noActiveTemplate': 'No active PPTX template.',
+        'pptx.fileNotFound': 'This template has no PPTX file.',
+        'pptx.fileAccessError': 'Could not read the template file.',
 
         # Perfil do usuário / tokens de acesso pessoal
         'profile.currentPasswordRequired': 'The current password is required to change the password.',
@@ -347,6 +349,8 @@ CATALOGS = {
         'pptx.layoutNotFound': 'Layout não encontrado.',
         'pptx.mappingNotFound': 'Mapeamento não encontrado.',
         'pptx.noActiveTemplate': 'Nenhum template PPTX ativo.',
+        'pptx.fileNotFound': 'Este template não possui arquivo PPTX.',
+        'pptx.fileAccessError': 'Não foi possível ler o arquivo do template.',
 
         'profile.currentPasswordRequired': 'A senha atual é obrigatória para alterar a senha.',
         'profile.currentPasswordWrong': 'Senha atual incorreta.',

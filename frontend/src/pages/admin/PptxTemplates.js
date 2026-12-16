@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Clock,
   RefreshCw,
+  Download,
 } from "lucide-react";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { useAuth } from "contexts/AuthContext";
@@ -34,6 +35,7 @@ export default function PptxTemplates() {
     file: null,
   });
   const [updatingFile, setUpdatingFile] = useState(false);
+  const [downloadingId, setDownloadingId] = useState(null);
   const fileInputRef = React.useRef(null);
 
   const fetchTemplates = useCallback(async () => {
@@ -150,6 +152,35 @@ export default function PptxTemplates() {
     } finally {
       setUpdatingFile(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const handleDownload = async (template) => {
+    setDownloadingId(template.id);
+    setError("");
+    try {
+      const res = await api.get(
+        `/api/pptx-templates/${template.id}/download/`,
+        { responseType: "blob" }
+      );
+      const contentDisposition = res.headers["content-disposition"];
+      let filename = `${(template.name || "template").replace(/[^\w\-. ]/g, "_")}.pptx`;
+      if (contentDisposition) {
+        const match = contentDisposition.match(/filename="?(.+?)"?$/);
+        if (match) filename = match[1];
+      }
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", filename);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError(t("pptx.downloadError"));
+    } finally {
+      setDownloadingId(null);
     }
   };
 
@@ -402,6 +433,18 @@ export default function PptxTemplates() {
                   {t("pptx.reparse")}
                 </button>
               )}
+              <button
+                onClick={() => handleDownload(activeTemplate)}
+                disabled={downloadingId === activeTemplate.id}
+                className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium border border-input hover:bg-muted transition-colors disabled:opacity-50"
+              >
+                {downloadingId === activeTemplate.id ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4" />
+                )}
+                {t("pptx.download")}
+              </button>
               <button
                 onClick={() => setDeleteModal(activeTemplate.id)}
                 className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium border border-destructive text-destructive hover:bg-destructive/10 transition-colors"
