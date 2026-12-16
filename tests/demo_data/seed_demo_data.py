@@ -787,9 +787,17 @@ def build_full_pentest(*, tname, tslug, color, blue_enabled, ftype, framework,
 
     rt = build_retest(pentest, acts, analyst2, lang=lang) if acts else None
 
+    # The PDF renders the narrative sections from the Report's own fields (not
+    # the pentest's). Populate them per-language so the report shows authored,
+    # localized text instead of the generic default narrative — the default
+    # overview/scope embed {pentest_type_display} (the pentest type NAME), which
+    # would otherwise leak the Portuguese type name into the English report now
+    # that EN and PT tests share one pentest type.
     rpt = Report.objects.create(
         pentest=pentest, generated_by=analyst1, status="pending",
         classification="tlp_red", version="v1.0", format="pdf",
+        overview=OVERVIEW[lang], scope=SCOPE[lang], methodology=METHOD[lang],
+        observations=PENTEST_OBS[lang], final_considerations=PENTEST_FINAL[lang],
     )
     return pentest, acts, rt, rpt
 
