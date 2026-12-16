@@ -445,3 +445,52 @@ if _cors_origins.strip() == '*':
 else:
     CORS_ALLOWED_ORIGINS = [o.strip() for o in _cors_origins.split(',') if o.strip()]
 
+# -------------------------------------------------------------------------
+# Logging — sem isto, os logger.info()/debug() da aplicação (ex.: o fluxo OIDC
+# em secmatrix.views.oidc) nunca aparecem: o Python só emite WARNING+ pelo
+# handler lastResort. Aqui mandamos a aplicação para o stdout (capturado pelo
+# Docker) no nível LOG_LEVEL (padrão INFO). Ajuste LOG_LEVEL=DEBUG para mais
+# detalhe, ou WARNING para silenciar.
+# -------------------------------------------------------------------------
+LOG_LEVEL = os.environ.get('LOG_LEVEL', 'INFO').upper()
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'standard': {
+            'format': '[{asctime}] {levelname} {name}: {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'standard',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'WARNING',
+    },
+    'loggers': {
+        # Toda a aplicação (secmatrix.*) no nível configurado.
+        'secmatrix': {
+            'handlers': ['console'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
+        'django': {
+            'handlers': ['console'],
+            'level': os.environ.get('DJANGO_LOG_LEVEL', 'INFO').upper(),
+            'propagate': False,
+        },
+        # Evita o ruído de uma linha de SQL por query.
+        'django.db.backends': {
+            'handlers': ['console'],
+            'level': 'WARNING',
+            'propagate': False,
+        },
+    },
+}
+
