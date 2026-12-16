@@ -66,18 +66,6 @@ function EmailStep({ email, setEmail, onSubmit, loading, error, oidcEnabled }) {
           </div>
         )}
       </CardContent>
-      <CardFooter className="justify-center">
-        <p className="text-xs text-center text-gray-500 leading-relaxed max-w-[280px]">
-          Caso não lembre seu e-mail cadastrado entre em contato
-          através do nosso e-mail{" "}
-          <a
-            href="mailto:contato@stratasec.com.br"
-            className="text-blue-600 hover:underline font-medium"
-          >
-            contato@stratasec.com.br
-          </a>
-        </p>
-      </CardFooter>
     </div>
   );
 }

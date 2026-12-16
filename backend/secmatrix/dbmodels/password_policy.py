@@ -12,7 +12,7 @@ class PasswordPolicy(Base):
     require_special_char = models.BooleanField(default=True)
     blacklist_words = models.TextField(
         blank=True,
-        default='sec4us,stratasec,admin,123456,password,senha,qwerty,abc123',
+        default='sec4us,admin,123456,password,senha,qwerty,abc123',
         help_text='Comma-separated list of blacklisted words',
     )
 

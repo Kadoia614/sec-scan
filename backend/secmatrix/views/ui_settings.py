@@ -65,7 +65,11 @@ class UiSettingsView(APIView):
     def get(self, request):
         ui = UiSettings.get_active()
         serializer = UiSettingsSerializer(ui)
-        return Response(serializer.data)
+        data = dict(serializer.data)
+        # Brand/company name (settings-driven), so the whole UI — including the
+        # pre-login page — can render it in place of any hard-coded name.
+        data['company_name'] = getattr(django_settings, 'COMPANY_NAME', 'SecMatrix')
+        return Response(data)
 
     @extend_schema(
         summary='Atualizar configurações de aparência',

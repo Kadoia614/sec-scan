@@ -9,7 +9,7 @@
 # foi feature ou fix.
 #
 # O arquivo VERSION da raiz é a fonte autoritativa (lida por
-# stratasec.settings.VERSION). Rode ANTES de commitar e inclua o VERSION no
+# matrix.settings.VERSION). Rode ANTES de commitar e inclua o VERSION no
 # mesmo commit: a versão tem de apontar para o commit que a carrega.
 set -e
 

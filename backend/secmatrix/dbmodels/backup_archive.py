@@ -22,11 +22,25 @@ class BackupArchive(Base):
         ('failed', 'Falhou'),
     ]
 
+    KIND_CHOICES = [
+        ('full', 'Backup completo'),
+        ('pentest', 'Exportação de teste'),
+    ]
+
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
         null=True, blank=True,
         related_name='backup_archives',
+    )
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES, default='full')
+    # The pentest a scoped export covers (null for a full backup). SET_NULL so
+    # deleting the pentest leaves the generated bundle downloadable.
+    pentest = models.ForeignKey(
+        'secmatrix.Pentest',
+        on_delete=models.SET_NULL,
+        null=True, blank=True,
+        related_name='export_archives',
     )
     sections = models.JSONField(default=list)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')

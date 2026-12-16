@@ -81,6 +81,7 @@ from secmatrix.views.backup import (
     BackupImportPlanView, BackupImportApplyView,
     BackupArchiveListView, BackupArchiveDownloadView, BackupArchiveDeleteView,
     BackupArchiveDownloadTokenView, BackupDownloadView,
+    PentestExportView,
 )
 from secmatrix.views.pptx_template import (
     PptxTemplateListCreateView, PptxTemplateDetailView,
@@ -200,6 +201,7 @@ urlpatterns = [
 
     # Dashboard Stats
     path('api/pentests/<uuid:pk>/dashboard/', PentestDashboardView.as_view(), name='pentest-dashboard'),
+    path('api/pentests/<uuid:pk>/exports/', PentestExportView.as_view(), name='pentest-export'),
 
     # Activities
     path('api/pentests/<uuid:pk>/activities/', ActivityListCreateView.as_view(), name='activity-list'),

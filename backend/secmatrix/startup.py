@@ -100,7 +100,7 @@ def ensure_default_report_theme():
                 name='Default',
                 is_default=True,
                 methodology_by_framework=dict(DEFAULT_METHODOLOGY_BY_FRAMEWORK),
-                # The StrataSec cover art travels with the theme as portable
+                # The default cover art travels with the theme as portable
                 # images; hide the hardcoded default art so it is not drawn twice.
                 images=[dict(img) for img in DEFAULT_COVER_IMAGES],
                 cover_hide_default_art=True,
@@ -120,7 +120,7 @@ def bootstrap_oidc_from_azure():
     settings.OIDC_CONFIG. Executado uma única vez no startup.
 
     URL de descoberta (em ordem):
-      1. settings.OIDC_DISCOVERY_URL (qualquer provedor, ex.: Sec4US Accounts);
+      1. settings.OIDC_DISCOVERY_URL (qualquer provedor, ex.: SecMatrix Accounts);
       2. padrão Azure AD/Entra ID derivado do tenant
          (settings.OIDC_TENANT_ID ou o primeiro de OIDC_ALLOWED_TENANTS).
     """

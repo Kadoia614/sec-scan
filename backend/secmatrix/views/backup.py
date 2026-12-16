@@ -31,7 +31,7 @@ from drf_spectacular.utils import extend_schema
 
 from secmatrix.decorators import require_scope
 from secmatrix.permissions import DenyPatToken
-from secmatrix.models import BackupArchive, DownloadToken
+from secmatrix.models import BackupArchive, DownloadToken, Pentest
 from secmatrix.services import backup
 from secmatrix.services.backup import spec
 
@@ -85,6 +85,9 @@ def _archive_dict(a):
     m = a.manifest or {}
     return {
         "id": str(a.id),
+        "kind": a.kind,
+        "pentest": str(a.pentest_id) if a.pentest_id else None,
+        "pentest_name": (m.get("pentest") or {}).get("name", ""),
         "status": a.status,
         "sections": a.sections,
         "filename": a.filename,
@@ -122,6 +125,77 @@ def _run_backup_async(archive_id):
         close_old_connections()
 
 
+def _run_pentest_export_async(archive_id):
+    """Generate a scoped per-pentest bundle in a background thread."""
+    close_old_connections()
+    try:
+        archive = BackupArchive.objects.select_related("pentest__company").get(pk=archive_id)
+        archive.status = "running"
+        archive.save(update_fields=["status", "updated"])
+        if archive.pentest is None:
+            raise ValueError("Teste não encontrado para exportação.")
+        manifest = backup.export_pentest_bundle(archive.pentest, archive.file_path())
+        archive.manifest = manifest
+        archive.size_bytes = os.path.getsize(archive.file_path())
+        archive.status = "completed"
+        archive.save(update_fields=["manifest", "size_bytes", "status", "updated"])
+    except Exception as e:
+        logger.exception("Falha ao exportar teste em background")
+        try:
+            archive = BackupArchive.objects.get(pk=archive_id)
+            archive.status = "failed"
+            archive.error = str(e)[:2000]
+            archive.save(update_fields=["status", "error", "updated"])
+        except Exception:
+            pass
+    finally:
+        close_old_connections()
+
+
+class PentestExportView(APIView):
+    """Start / list scoped per-pentest exports. Super-admin + interactive only.
+
+    A scoped export reuses the backup engine but covers only one pentest (its
+    company, content, report theme, PPTX templates and generated reports), so a
+    single report can be shared between teams and re-imported to summarise the
+    work in one place. Because it is built on the backup engine, it carries the
+    same guard as full backup (Rule 4): system admins, interactive session only
+    (DenyPatToken), never via a PAT/API token or MCP."""
+    permission_classes = [IsAuthenticated, DenyPatToken]
+
+    @extend_schema(summary="Listar exportações de um teste")
+    @require_scope(required_scope="admin")
+    def get(self, request, pk):
+        qs = (BackupArchive.objects
+              .filter(enabled=True, kind="pentest", pentest_id=pk)
+              .select_related("created_by")[:50])
+        return Response({"archives": [_archive_dict(a) for a in qs]})
+
+    @extend_schema(summary="Iniciar exportação de um teste (em background)")
+    @require_scope(required_scope="admin")
+    def post(self, request, pk):
+        try:
+            pentest = Pentest.objects.select_related("company").get(pk=pk)
+        except Pentest.DoesNotExist:
+            return Response({"detail": "Teste não encontrado."},
+                            status=status.HTTP_404_NOT_FOUND)
+        stamp = timezone.localtime().strftime("%Y%m%d-%H%M%S")
+        slug = "".join(c for c in (pentest.name or "teste")
+                       if c.isalnum() or c in "-_")[:40] or "teste"
+        archive = BackupArchive.objects.create(
+            created_by=request.user,
+            kind="pentest",
+            pentest=pentest,
+            sections=["users", "themes", "pptx_templates", "companies", "settings", "tests"],
+            status="pending",
+            filename=f"secmatrix-export-{slug}-{stamp}.tar.gz",
+        )
+        threading.Thread(
+            target=_run_pentest_export_async, args=(archive.id,), daemon=True,
+        ).start()
+        return Response(_archive_dict(archive), status=status.HTTP_201_CREATED)
+
+
 class BackupExportView(APIView):
     """Start a background backup of the selected sections. Admin only."""
     permission_classes = [IsAuthenticated, DenyPatToken]
@@ -153,7 +227,9 @@ class BackupArchiveListView(APIView):
     @extend_schema(summary="Listar backups gerados")
     @require_scope(required_scope="admin")
     def get(self, request):
-        qs = BackupArchive.objects.filter(enabled=True).select_related("created_by")[:100]
+        qs = (BackupArchive.objects
+              .filter(enabled=True, kind="full")
+              .select_related("created_by")[:100])
         return Response({"archives": [_archive_dict(a) for a in qs]})
 
 
@@ -266,8 +342,18 @@ class BackupArchiveDownloadView(APIView):
 
 
 class BackupArchiveDeleteView(APIView):
-    """Delete a generated backup (file + record). Admin only."""
+    """Retrieve status of / delete a generated bundle. Admin only."""
     permission_classes = [IsAuthenticated, DenyPatToken]
+
+    @extend_schema(summary="Status de um bundle gerado")
+    @require_scope(required_scope="admin")
+    def get(self, request, pk):
+        try:
+            a = BackupArchive.objects.select_related("created_by").get(pk=pk, enabled=True)
+        except BackupArchive.DoesNotExist:
+            return Response({"detail": "Bundle não encontrado."},
+                            status=status.HTTP_404_NOT_FOUND)
+        return Response(_archive_dict(a))
 
     @extend_schema(summary="Excluir backup gerado")
     @require_scope(required_scope="admin")

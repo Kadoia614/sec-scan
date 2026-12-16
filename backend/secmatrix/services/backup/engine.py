@@ -80,10 +80,18 @@ def selected_models(sections):
 # Export
 # --------------------------------------------------------------------------- #
 
-def _serialize_model(model):
-    """Serialize every row of ``model`` into our row dicts, and yield the set of
-    media file paths referenced. Returns (rows, file_paths)."""
-    objs = list(model._base_manager.all())
+def _serialize_model(model, objs=None, sanitizer=None):
+    """Serialize rows of ``model`` into our row dicts, and yield the set of media
+    file paths referenced. Returns (rows, file_paths).
+
+    ``objs`` lets a caller restrict the rows (e.g. a scoped per-pentest export);
+    when None, every row is serialized. ``sanitizer`` is an optional
+    ``fn(row, obj) -> None`` hook that may mutate a row in place before it is
+    emitted (used to strip credentials from shared bundles)."""
+    if objs is None:
+        objs = list(model._base_manager.all())
+    else:
+        objs = list(objs)
     rows = []
     file_paths = set()
     if not objs:
@@ -125,7 +133,7 @@ def _serialize_model(model):
                 file_map[name] = val
                 file_paths.add(val)
 
-        rows.append({
+        row = {
             "pk": str(d["pk"]),
             "fields": fields,
             "natself": _nat_lookup(obj),
@@ -133,7 +141,10 @@ def _serialize_model(model):
             "m2m": m2m,
             "m2m_nat": m2m_nat,
             "files": file_map,
-        })
+        }
+        if sanitizer is not None:
+            sanitizer(row, obj)
+        rows.append(row)
     return rows, file_paths
 
 
@@ -163,18 +174,16 @@ def _export_secrets(tar):
     return True
 
 
-def export_bundle(sections, out_path):
-    """Write a .tar.gz backup of the chosen sections to ``out_path``."""
-    models_to_do = selected_models(sections)
+def _write_bundle(models_to_do, out_path, manifest,
+                  querysets=None, sanitizers=None, include_secrets=False):
+    """Serialize ``models_to_do`` (in the given order) and write the .tar.gz.
+
+    ``querysets`` maps a model name to the queryset of rows to export (any model
+    not listed exports every row); ``sanitizers`` maps a model name to a
+    ``fn(row, obj)`` hook. Both are used by the scoped per-pentest export.
+    Returns the (mutated) manifest."""
     media_root = settings.MEDIA_ROOT
-    manifest = {
-        "format_version": spec.FORMAT_VERSION,
-        "system_version": getattr(settings, "VERSION", ""),
-        "created_at": _now_iso(),
-        "sections": list(sections),
-        "models": {},
-        "includes_secrets": False,
-    }
+    manifest.setdefault("models", {})
 
     with tempfile.TemporaryDirectory() as tmp:
         data_dir = os.path.join(tmp, "data")
@@ -183,7 +192,9 @@ def export_bundle(sections, out_path):
 
         for name in models_to_do:
             model = _model(name)
-            rows, files = _serialize_model(model)
+            objs = querysets.get(name) if querysets else None
+            sanitizer = sanitizers.get(name) if sanitizers else None
+            rows, files = _serialize_model(model, objs=objs, sanitizer=sanitizer)
             all_files |= files
             payload = {"model": name, "pk_field": model._meta.pk.name, "rows": rows}
             with open(os.path.join(data_dir, f"{name}.json"), "w", encoding="utf-8") as fh:
@@ -202,7 +213,7 @@ def export_bundle(sections, out_path):
                 if os.path.isfile(src):
                     tar.add(src, arcname=os.path.join("media", rel))
             # secrets
-            if "secrets" in sections:
+            if include_secrets:
                 manifest["includes_secrets"] = _export_secrets(tar)
             # manifest last so it reflects includes_secrets
             manifest_bytes = json.dumps(manifest, cls=DjangoJSONEncoder, indent=2).encode("utf-8")
@@ -211,6 +222,22 @@ def export_bundle(sections, out_path):
             import io
             tar.addfile(info, io.BytesIO(manifest_bytes))
     return manifest
+
+
+def export_bundle(sections, out_path):
+    """Write a .tar.gz backup of the chosen sections to ``out_path``."""
+    models_to_do = selected_models(sections)
+    manifest = {
+        "format_version": spec.FORMAT_VERSION,
+        "system_version": getattr(settings, "VERSION", ""),
+        "created_at": _now_iso(),
+        "kind": "full",
+        "sections": list(sections),
+        "models": {},
+        "includes_secrets": False,
+    }
+    return _write_bundle(models_to_do, out_path, manifest,
+                         include_secrets="secrets" in sections)
 
 
 # --------------------------------------------------------------------------- #
@@ -337,8 +364,14 @@ def apply_import(bundle_path, sections):
     available = set(manifest.get("sections", []))
     chosen = [s for s in sections if s in available]
     models_to_do = selected_models(chosen)
+    # Models a (scoped/shared) bundle marks create-only: a row that already
+    # exists on this install is never overwritten — its FK is remapped to the
+    # existing row and the incoming values are dropped. Used for placeholder
+    # users in a per-pentest export so an import never clobbers a real account's
+    # password, MFA secret or admin flags.
+    create_only = set(manifest.get("create_only") or [])
 
-    summary = {"created": 0, "updated": 0, "skipped": 0,
+    summary = {"created": 0, "updated": 0, "skipped": 0, "kept": 0,
                "models": {}, "warnings": [], "media_restored": 0, "secrets_restored": False}
 
     with tempfile.TemporaryDirectory() as tmp:
@@ -354,10 +387,16 @@ def apply_import(bundle_path, sections):
                 model = _model(name)
                 fks, _m2ms, _self, _files = _relations(model)
                 fk_meta = {n: (_model(tgt), null) for (n, tgt, null) in fks}
-                created = updated = skipped = 0
+                created = updated = skipped = kept = 0
                 for row in rows:
                     dest_pk = pk_map[row["pk"]]
                     existed = model._base_manager.filter(pk=dest_pk).exists()
+                    # Create-only: keep the existing row untouched (FKs already
+                    # remapped to it via pk_map), skip writing.
+                    if existed and name in create_only:
+                        kept += 1
+                        summary["kept"] += 1
+                        continue
                     fields = dict(row["fields"])
                     bad = False
                     for fname, (tmodel, nullable) in fk_meta.items():
@@ -383,7 +422,8 @@ def apply_import(bundle_path, sections):
                     else:
                         created += 1
                         summary["created"] += 1
-                summary["models"][name] = {"created": created, "updated": updated, "skipped": skipped}
+                summary["models"][name] = {"created": created, "updated": updated,
+                                           "skipped": skipped, "kept": kept}
 
             # PASS C: many-to-many (incl. self references).
             for name in models_to_do:

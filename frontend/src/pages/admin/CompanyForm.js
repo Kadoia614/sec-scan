@@ -849,7 +849,7 @@ export default function CompanyForm() {
                     />
                     <p className="text-xs text-muted-foreground">
                       Aparece no rodapé de confidencialidade e nas partes
-                      interessadas, no lugar de StrataSec/Sec4US.
+                      interessadas, no lugar do nome padrão do sistema.
                     </p>
                   </div>
 

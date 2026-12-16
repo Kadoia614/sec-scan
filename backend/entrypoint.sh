@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -e
 
-export DJANGO_SETTINGS_MODULE="${DJANGO_SETTINGS_MODULE:-stratasec.settings}"
+export DJANGO_SETTINGS_MODULE="${DJANGO_SETTINGS_MODULE:-matrix.settings}"
 
 echo "==> Waiting for database..."
 until python -c "
 import os
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'stratasec.settings')
+os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'matrix.settings')
 import django
 django.setup()
 from django.db import connections
@@ -30,6 +30,9 @@ fi
 
 echo "==> Collecting static files..."
 python manage.py collectstatic --noinput 2>/dev/null || true
+
+echo "==> Ensuring initial super-admin..."
+python manage.py ensure_superadmin || true
 
 echo "==> Starting application..."
 exec "$@"

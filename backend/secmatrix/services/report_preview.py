@@ -11,7 +11,7 @@ from secmatrix.services.report_generator import (
 
 # Sample company / consultant used in the preview header, footer and cover.
 _SAMPLE_COMPANY = 'Empresa Exemplo Ltda'
-_SAMPLE_CONSULTANT = 'StrataSec'
+_SAMPLE_CONSULTANT = 'SecMatrix'
 _SAMPLE_PENTEST = 'Teste de Invasão — Aplicação Web'
 
 

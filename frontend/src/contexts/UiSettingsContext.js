@@ -13,10 +13,11 @@ export const resolveBrandingUrl = (value) => value || "";
 
 // Defaults — must mirror the backend UiSettings model defaults.
 export const UI_DEFAULTS = {
-  logoUrl: "/assets/stratasec_light.png",
+  logoUrl: "https://media.sec4us.com.br/logo/sec4us-light-mode.png",
   logoAlignment: "center", // left | center | right
   sidebarActiveColor: "#34d399", // emerald-400
-  faviconUrl: "/favicon.png",
+  faviconUrl: "https://media.sec4us.com.br/icon/favicon.ico",
+  companyName: "SecMatrix",
 };
 
 const UiSettingsContext = createContext(null);
@@ -52,6 +53,7 @@ export function UiSettingsProvider({ children }) {
         sidebarActiveColor:
           data.sidebar_active_color || UI_DEFAULTS.sidebarActiveColor,
         faviconUrl: resolveBrandingUrl(data.favicon_url || UI_DEFAULTS.faviconUrl),
+        companyName: data.company_name || UI_DEFAULTS.companyName,
       };
       setUiSettings(next);
       applyFavicon(next.faviconUrl);

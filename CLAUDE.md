@@ -1,7 +1,7 @@
 # Matrix / secmatrix — Project Guide
 
 Pentest management platform. Django + DRF backend (`backend/`, project package
-`stratasec`, single app `secmatrix`, models under `secmatrix/dbmodels/`), React
+`matrix`, single app `secmatrix`, models under `secmatrix/dbmodels/`), React
 (CRA) frontend (`frontend/`), WeasyPrint for PDF reports, python-pptx for PPTX,
 Postgres in prod (sqlite in dev), Docker Compose. Data lives in `secmatrix_data/`
 (mounted at `/app/data`): `media/` uploads, `.env` app secrets, `postgres_db/`.
@@ -85,7 +85,7 @@ never on the page container itself.
 ## Versioning
 
 The root `VERSION` file (numeric `MAJOR.MINOR.PATCH`, rolls each field at 999)
-is the **single source of truth**. `stratasec.settings.VERSION` reads it (env
+is the **single source of truth**. `matrix.settings.VERSION` reads it (env
 `APP_VERSION` overrides; display is prefixed with `v`). A `.githooks/pre-commit`
 hook runs `bump-version.sh` on every commit and stages `VERSION`, so the version
 always matches the commit that ships it. Activate once per clone:

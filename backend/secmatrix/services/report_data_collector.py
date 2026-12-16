@@ -414,7 +414,7 @@ def collect_report_data(report, white_label=True, theme=None):
     stakeholders_raw = []
     seen_user_ids = set()
     target_company_name = company.name
-    consultant_names = {'stratasec', 'sec4us', consultant_company_name.lower().strip()}
+    consultant_names = {'sec4us', consultant_company_name.lower().strip()}
 
     def _add_user(user, fallback):
         if user.pk in seen_user_ids:

@@ -7,10 +7,12 @@ from .engine import (
     read_manifest,
     selected_models,
 )
+from .scoped import export_pentest_bundle
 from . import spec
 
 __all__ = [
     "export_bundle",
+    "export_pentest_bundle",
     "plan_import",
     "apply_import",
     "read_manifest",

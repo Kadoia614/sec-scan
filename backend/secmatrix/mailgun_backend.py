@@ -3,7 +3,7 @@ Django email backend for Mailgun (messages.mime API).
 
 Expects settings:
     MAILGUN_TOKEN       – API key
-    MAILGUN_DOMAIN      – sending domain (default: stratasec.com.br)
+    MAILGUN_DOMAIN      – sending domain (default: example.com)
     MAILGUN_API_URL     – base URL (default: https://api.mailgun.net/v3)
 """
 
@@ -25,7 +25,7 @@ class MailgunBackend(BaseEmailBackend):
         self.api_key = getattr(conf_settings, 'MAILGUN_TOKEN', '')
         if not self.api_key:
             raise ValueError("MAILGUN_TOKEN is not configured.")
-        self.domain = getattr(conf_settings, 'MAILGUN_DOMAIN', 'stratasec.com.br')
+        self.domain = getattr(conf_settings, 'MAILGUN_DOMAIN', 'example.com')
         self.api_url = getattr(conf_settings, 'MAILGUN_API_URL', 'https://api.mailgun.net/v3')
 
     def send_messages(self, email_messages):
@@ -47,7 +47,7 @@ class MailgunBackend(BaseEmailBackend):
         url = f"{self.api_url}/{self.domain}/messages.mime"
 
         sender = msg.from_email or conf_settings.DEFAULT_FROM_EMAIL
-        mail_from_alias = getattr(conf_settings, 'DEFAULT_FROM_NAME', 'SecMatrix - StrataSec')
+        mail_from_alias = getattr(conf_settings, 'DEFAULT_FROM_NAME', 'SecMatrix')
 
         to = list(msg.to)
 

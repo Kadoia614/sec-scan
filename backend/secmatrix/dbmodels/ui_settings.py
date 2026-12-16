@@ -17,7 +17,7 @@ class UiSettings(Base):
     logo_url = models.CharField(
         max_length=1000,
         blank=True,
-        default='/assets/stratasec_light.png',
+        default='https://media.sec4us.com.br/logo/sec4us-light-mode.png',
         help_text='URL externa ou caminho servido pelo backend para a logo do sistema.',
     )
     logo_alignment = models.CharField(
@@ -33,7 +33,7 @@ class UiSettings(Base):
     favicon_url = models.CharField(
         max_length=1000,
         blank=True,
-        default='/favicon.png',
+        default='https://media.sec4us.com.br/icon/favicon.ico',
         help_text='URL externa ou caminho servido pelo backend para o favicon.',
     )
 

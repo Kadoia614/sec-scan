@@ -26,6 +26,12 @@ from django.core.mail import EmailMultiAlternatives
 from django.utils.html import escape
 from dotenv import dotenv_values
 
+
+def _matrix_from_alias():
+    """From-name for Matrix e-mails, built from the configured company name."""
+    return f'Matrix - {getattr(conf_settings, "COMPANY_NAME", "SecMatrix")}'
+
+
 _B58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
 # Custom char removing problematic chars
@@ -386,9 +392,11 @@ def send_smtp_email(email, subject, body, attachment=None, do_not_copy=False):
 
 def send_email(email, subject, body, attachment=None,
                do_not_copy=False,
-               mail_from_alias='SecShare - StrataSec',
+               mail_from_alias=None,
                unsubscribe=None
                ):
+    if mail_from_alias is None:
+        mail_from_alias = _matrix_from_alias()
     mail = build_email(email, subject, body,
                        do_not_copy=do_not_copy,
                        mail_from_alias=mail_from_alias,
@@ -400,7 +408,7 @@ def send_email(email, subject, body, attachment=None,
     else:
         to = str(email).split(',')
 
-    url = "https://api.mailgun.net/v3/stratasec.com.br/messages.mime"
+    url = f"https://api.mailgun.net/v3/{conf_settings.MAILGUN_DOMAIN}/messages.mime"
 
     data = {
         "from": formataddr((mail_from_alias, conf_settings.EMAIL_HOST_USER)),
@@ -432,9 +440,11 @@ def send_email(email, subject, body, attachment=None,
 
 def build_email(email, subject, body,
                 do_not_copy=False,
-                mail_from_alias='SecShare - StrataSec',
+                mail_from_alias=None,
                 unsubscribe=None
                 ):
+    if mail_from_alias is None:
+        mail_from_alias = _matrix_from_alias()
     if conf_settings.DEBUG:
         email = "junior.helvio@gmail.com"
 
@@ -445,7 +455,7 @@ def build_email(email, subject, body,
         to = str(email).split(',')
 
     #if not conf_settings.DEBUG and not do_not_copy:
-    #    to += ["contato@sec4us.com.br"]
+    #    to += ["contato@example.com"]
 
     if 'text/html' not in body.lower() and '<br' not in body.lower() and '<div' not in body.lower():
         # encode
@@ -456,7 +466,7 @@ def build_email(email, subject, body,
         html = body
 
     custom_headers = {
-        'List-Unsubscribe': f'<mailto:contato@stratasec.com.br?subject=unsubscribe>, <{unsubscribe}>',
+        'List-Unsubscribe': f'<mailto:contato@{conf_settings.MAILGUN_DOMAIN}?subject=unsubscribe>, <{unsubscribe}>',
         'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click'
     }
 

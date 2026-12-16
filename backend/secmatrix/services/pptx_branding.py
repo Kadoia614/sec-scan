@@ -351,7 +351,7 @@ def apply_white_label(prs, company, threshold=DEFAULT_THRESHOLD):
 
     from django.conf import settings
 
-    default_name = getattr(settings, 'CONSULTANT_COMPANY_NAME', 'StrataSec')
+    default_name = getattr(settings, 'CONSULTANT_COMPANY_NAME', 'SecMatrix')
     company_name = company.get_report_company_name(default_name)
 
     summary['applied'] = True
