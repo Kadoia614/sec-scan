@@ -17,9 +17,11 @@ import { Input } from "components/ui/input";
 import { Label } from "components/ui/label";
 import { useAuth } from "contexts/AuthContext";
 import { useUiSettings, resolveBrandingUrl } from "contexts/UiSettingsContext";
+import { useI18n } from "i18n";
 import api from "lib/api";
 
 export default function Settings() {
+  const { t, tf } = useI18n();
   const { user } = useAuth();
   const { reloadUiSettings } = useUiSettings();
   const [policy, setPolicy] = useState({
@@ -41,6 +43,7 @@ export default function Settings() {
   const [uploadingFavicon, setUploadingFavicon] = useState(false);
   const [newWord, setNewWord] = useState("");
   const [saveMsg, setSaveMsg] = useState("");
+  const [saveOk, setSaveOk] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -98,10 +101,12 @@ export default function Settings() {
       setUi(uiRes.data);
       // Apply logo/favicon/color/alignment to the interface immediately.
       reloadUiSettings();
-      setSaveMsg("Configurações salvas com sucesso.");
+      setSaveOk(true);
+      setSaveMsg(t("settings.saveSuccess"));
       setTimeout(() => setSaveMsg(""), 3000);
     } catch {
-      setSaveMsg("Erro ao salvar configurações.");
+      setSaveOk(false);
+      setSaveMsg(t("settings.saveError"));
     } finally {
       setSaving(false);
     }
@@ -127,13 +132,17 @@ export default function Settings() {
       // The backend already updated the setting; reflect it in the form and UI.
       handleUiChange(settingKey, data.url);
       reloadUiSettings();
+      setSaveOk(true);
       setSaveMsg(
-        `${kind === "logo" ? "Logo" : "Favicon"} enviado com sucesso.`
+        tf("settings.uploadSuccess", {
+          name: kind === "logo" ? "Logo" : "Favicon",
+        })
       );
       setTimeout(() => setSaveMsg(""), 3000);
     } catch (error) {
-      const msg = error.response?.data?.detail || "Erro ao enviar arquivo.";
-      setSaveMsg(typeof msg === "string" ? msg : "Erro ao enviar arquivo.");
+      const msg = error.response?.data?.detail || t("settings.uploadError");
+      setSaveOk(false);
+      setSaveMsg(typeof msg === "string" ? msg : t("settings.uploadError"));
     } finally {
       setUploading(false);
     }
@@ -144,28 +153,28 @@ export default function Settings() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-            Configurações Gerais
+            {t("settings.title")}
           </h1>
           <p className="text-muted-foreground mt-2 flex items-center gap-2">
-            Configure os parâmetros gerais do sistema
+            {t("settings.subtitle")}
             {loading && (
               <span className="flex items-center gap-1 text-xs">
                 <RefreshCw className="w-3 h-3 animate-spin" />
-                Carregando...
+                {t("settings.loading")}
               </span>
             )}
           </p>
         </div>
         <Button onClick={handleSave} disabled={saving || loading}>
           <Save className="w-4 h-4 mr-2" />
-          {saving ? "Salvando..." : "Salvar Configurações"}
+          {saving ? t("settings.saving") : t("settings.saveButton")}
         </Button>
       </div>
 
       {saveMsg && (
         <div
           className={`rounded-lg p-3 text-sm ${
-            saveMsg.includes("sucesso")
+            saveOk
               ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-400"
               : "bg-red-500/10 border border-red-500/30 text-red-400"
           }`}
@@ -180,10 +189,9 @@ export default function Settings() {
           <div className="flex items-center gap-2">
             <Palette className="w-5 h-5 text-pink-500" />
             <div>
-              <h2 className="text-lg font-semibold">Aparência</h2>
+              <h2 className="text-lg font-semibold">{t("settings.appearance")}</h2>
               <p className="text-sm text-muted-foreground">
-                Personalize a logo, o favicon, o alinhamento da logo e a cor do
-                item selecionado no menu lateral
+                {t("settings.appearanceDesc")}
               </p>
             </div>
           </div>
@@ -193,18 +201,18 @@ export default function Settings() {
           <div className="space-y-3">
             <Label className="flex items-center gap-2">
               <ImageIcon className="w-4 h-4 text-muted-foreground" />
-              Logo do sistema
+              {t("settings.logoLabel")}
             </Label>
             <div className="flex items-center gap-4">
               <div className="h-12 w-40 flex items-center justify-center rounded border border-border bg-muted/30 overflow-hidden">
                 {ui.logo_url ? (
                   <img
                     src={resolveBrandingUrl(ui.logo_url)}
-                    alt="Prévia da logo"
+                    alt={t("settings.logoPreviewAlt")}
                     className="max-h-10 max-w-full object-contain"
                   />
                 ) : (
-                  <span className="text-xs text-muted-foreground">Sem logo</span>
+                  <span className="text-xs text-muted-foreground">{t("settings.noLogo")}</span>
                 )}
               </div>
               <div className="flex-1 space-y-2">
@@ -238,10 +246,10 @@ export default function Settings() {
                     ) : (
                       <Upload className="w-4 h-4 mr-2" />
                     )}
-                    Enviar arquivo
+                    {t("settings.uploadFile")}
                   </Button>
                   <span className="text-xs text-muted-foreground">
-                    SVG, PNG, JPG, GIF ou WEBP. Salvo no servidor.
+                    {t("settings.logoFormats")}
                   </span>
                 </div>
               </div>
@@ -252,16 +260,16 @@ export default function Settings() {
           <div className="space-y-2 max-w-xs">
             <Label className="flex items-center gap-2">
               <AlignCenter className="w-4 h-4 text-muted-foreground" />
-              Alinhamento da logo
+              {t("settings.logoAlignment")}
             </Label>
             <select
               value={ui.logo_alignment}
               onChange={(e) => handleUiChange("logo_alignment", e.target.value)}
               className="flex h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
             >
-              <option value="left">Esquerda</option>
-              <option value="center">Centralizada</option>
-              <option value="right">Direita</option>
+              <option value="left">{t("settings.alignLeft")}</option>
+              <option value="center">{t("settings.alignCenter")}</option>
+              <option value="right">{t("settings.alignRight")}</option>
             </select>
           </div>
 
@@ -269,7 +277,7 @@ export default function Settings() {
           <div className="space-y-2 max-w-xs">
             <Label className="flex items-center gap-2">
               <Palette className="w-4 h-4 text-muted-foreground" />
-              Cor do item selecionado (menu lateral)
+              {t("settings.activeColor")}
             </Label>
             <div className="flex items-center gap-3">
               <input
@@ -294,7 +302,7 @@ export default function Settings() {
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              Aplica-se somente ao item selecionado da barra lateral.
+              {t("settings.activeColorHint")}
             </p>
           </div>
 
@@ -302,18 +310,18 @@ export default function Settings() {
           <div className="space-y-3">
             <Label className="flex items-center gap-2">
               <ImageIcon className="w-4 h-4 text-muted-foreground" />
-              Favicon (ícone da aba)
+              {t("settings.faviconLabel")}
             </Label>
             <div className="flex items-center gap-4">
               <div className="h-12 w-12 flex items-center justify-center rounded border border-border bg-muted/30 overflow-hidden">
                 {ui.favicon_url ? (
                   <img
                     src={resolveBrandingUrl(ui.favicon_url)}
-                    alt="Prévia do favicon"
+                    alt={t("settings.faviconPreviewAlt")}
                     className="max-h-8 max-w-full object-contain"
                   />
                 ) : (
-                  <span className="text-[10px] text-muted-foreground">Sem</span>
+                  <span className="text-[10px] text-muted-foreground">{t("settings.faviconNone")}</span>
                 )}
               </div>
               <div className="flex-1 space-y-2">
@@ -347,10 +355,10 @@ export default function Settings() {
                     ) : (
                       <Upload className="w-4 h-4 mr-2" />
                     )}
-                    Enviar arquivo
+                    {t("settings.uploadFile")}
                   </Button>
                   <span className="text-xs text-muted-foreground">
-                    ICO, PNG, SVG ou GIF. Salvo no servidor.
+                    {t("settings.faviconFormats")}
                   </span>
                 </div>
               </div>
@@ -360,20 +368,18 @@ export default function Settings() {
           <div className="rounded-lg bg-pink-500/10 border border-pink-500/30 p-4">
             <ul className="text-xs text-pink-300/80 space-y-1">
               <li>
-                • Arquivos enviados ficam em{" "}
+                {t("settings.infoFilesPrefix")}{" "}
                 <code className="bg-pink-500/20 px-1 rounded">
                   ./secmatrix_data/branding
                 </code>{" "}
-                no servidor.
+                {t("settings.infoFilesSuffix")}
               </li>
               <li>
-                • Você pode informar uma URL externa ou enviar um arquivo — o
-                upload tem precedência.
+                {t("settings.infoUrl")}
               </li>
               <li>
-                • As alterações de URL/cor/alinhamento são aplicadas ao clicar em{" "}
-                <strong>Salvar Configurações</strong>; uploads são aplicados na
-                hora.
+                {t("settings.infoApplyPrefix")}{" "}
+                <strong>{t("settings.saveButton")}</strong>{t("settings.infoApplySuffix")}
               </li>
             </ul>
           </div>
@@ -386,10 +392,9 @@ export default function Settings() {
           <div className="flex items-center gap-2">
             <Shield className="w-5 h-5 text-emerald-500" />
             <div>
-              <h2 className="text-lg font-semibold">Política de Senha</h2>
+              <h2 className="text-lg font-semibold">{t("settings.passwordPolicy")}</h2>
               <p className="text-sm text-muted-foreground">
-                Configure os requisitos mínimos de senha para todos os usuários
-                do sistema
+                {t("settings.passwordPolicyDesc")}
               </p>
             </div>
           </div>
@@ -398,7 +403,7 @@ export default function Settings() {
           <div className="grid gap-6 md:grid-cols-2">
             {/* Min Length */}
             <div className="space-y-2">
-              <Label htmlFor="min_length">Comprimento Mínimo</Label>
+              <Label htmlFor="min_length">{t("settings.minLength")}</Label>
               <Input
                 id="min_length"
                 type="number"
@@ -413,7 +418,7 @@ export default function Settings() {
                 }
               />
               <p className="text-xs text-muted-foreground">
-                Número mínimo de caracteres (8-40).
+                {t("settings.minLengthHint")}
               </p>
             </div>
           </div>
@@ -422,9 +427,9 @@ export default function Settings() {
           <div className="space-y-4">
             <div className="flex items-center justify-between rounded-lg border border-border p-4">
               <div className="space-y-0.5">
-                <Label>Exigir letra maiúscula</Label>
+                <Label>{t("settings.requireUppercase")}</Label>
                 <p className="text-xs text-muted-foreground">
-                  A senha deve conter ao menos uma letra maiúscula (A-Z).
+                  {t("settings.requireUppercaseHint")}
                 </p>
               </div>
               <button
@@ -451,9 +456,9 @@ export default function Settings() {
 
             <div className="flex items-center justify-between rounded-lg border border-border p-4">
               <div className="space-y-0.5">
-                <Label>Exigir letra minúscula</Label>
+                <Label>{t("settings.requireLowercase")}</Label>
                 <p className="text-xs text-muted-foreground">
-                  A senha deve conter ao menos uma letra minúscula (a-z).
+                  {t("settings.requireLowercaseHint")}
                 </p>
               </div>
               <button
@@ -480,9 +485,9 @@ export default function Settings() {
 
             <div className="flex items-center justify-between rounded-lg border border-border p-4">
               <div className="space-y-0.5">
-                <Label>Exigir caractere especial</Label>
+                <Label>{t("settings.requireSpecial")}</Label>
                 <p className="text-xs text-muted-foreground">
-                  A senha deve conter ao menos um caractere especial (!@#$%...).
+                  {t("settings.requireSpecialHint")}
                 </p>
               </div>
               <button
@@ -510,14 +515,13 @@ export default function Settings() {
 
           {/* Blacklist Words */}
           <div className="space-y-3">
-            <Label>Palavras Bloqueadas</Label>
+            <Label>{t("settings.blacklistWords")}</Label>
             <p className="text-xs text-muted-foreground">
-              Palavras que não podem estar contidas na senha (verificação
-              case-insensitive).
+              {t("settings.blacklistHint")}
             </p>
             <div className="flex gap-2">
               <Input
-                placeholder="Ex: admin"
+                placeholder={t("settings.blacklistPlaceholder")}
                 value={newWord}
                 onChange={(e) => setNewWord(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && addWord()}
@@ -525,7 +529,7 @@ export default function Settings() {
               />
               <Button variant="outline" onClick={addWord}>
                 <Plus className="w-4 h-4 mr-2" />
-                Adicionar
+                {t("common.add")}
               </Button>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -545,7 +549,7 @@ export default function Settings() {
               ))}
               {getBlacklistWords().length === 0 && (
                 <p className="text-sm text-muted-foreground">
-                  Nenhuma palavra bloqueada.
+                  {t("settings.noBlockedWords")}
                 </p>
               )}
             </div>
@@ -554,25 +558,13 @@ export default function Settings() {
           {/* Info Box */}
           <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/30 p-4 mt-4">
             <h4 className="text-sm font-medium text-emerald-400 mb-2">
-              Sobre a Política de Senha
+              {t("settings.aboutPolicy")}
             </h4>
             <ul className="text-xs text-emerald-300/80 space-y-1">
-              <li>
-                - Esta é a política padrão do sistema, aplicada a todos os
-                usuários.
-              </li>
-              <li>
-                - Empresas podem configurar políticas próprias que têm
-                precedência sobre esta.
-              </li>
-              <li>
-                - A verificação de blacklist é case-insensitive (admin = Admin =
-                ADMIN).
-              </li>
-              <li>
-                - Alterações se aplicam apenas a novas senhas; senhas existentes
-                não são afetadas.
-              </li>
+              <li>{t("settings.aboutPolicy1")}</li>
+              <li>{t("settings.aboutPolicy2")}</li>
+              <li>{t("settings.aboutPolicy3")}</li>
+              <li>{t("settings.aboutPolicy4")}</li>
             </ul>
           </div>
         </CardContent>

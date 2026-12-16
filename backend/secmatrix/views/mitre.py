@@ -4,6 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from secmatrix.i18n import tr
 from secmatrix.models import (
     MitreTactic, MitreTechnique, MitreMitigation,
     MitreGroup, MitreSoftware,
@@ -52,7 +53,7 @@ class MitreTacticDetailView(APIView):
             tactic = MitreTactic.objects.get(pk=pk, enabled=True)
         except MitreTactic.DoesNotExist:
             return Response(
-                {'error': 'Tatica nao encontrada.'},
+                {'error': tr(request, 'mitre.tacticNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
         serializer = MitreTacticDetailSerializer(tactic)
@@ -94,7 +95,7 @@ class MitreTechniqueDetailView(APIView):
             ).get(pk=pk, enabled=True)
         except MitreTechnique.DoesNotExist:
             return Response(
-                {'error': 'Técnica nao encontrada.'},
+                {'error': tr(request, 'mitre.techniqueNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
         serializer = MitreTechniqueDetailSerializer(technique)
@@ -125,7 +126,7 @@ class MitreMitigationDetailView(APIView):
             ).get(pk=pk, enabled=True)
         except MitreMitigation.DoesNotExist:
             return Response(
-                {'error': 'Mitigacao nao encontrada.'},
+                {'error': tr(request, 'mitre.mitigationNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
         serializer = MitreMitigationDetailSerializer(mitigation)
@@ -151,7 +152,7 @@ class MitreGroupDetailView(APIView):
             ).get(pk=pk, enabled=True)
         except MitreGroup.DoesNotExist:
             return Response(
-                {'error': 'Grupo nao encontrado.'},
+                {'error': tr(request, 'mitre.groupNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
         serializer = MitreGroupDetailSerializer(group)
@@ -182,7 +183,7 @@ class MitreSoftwareDetailView(APIView):
             ).get(pk=pk, enabled=True)
         except MitreSoftware.DoesNotExist:
             return Response(
-                {'error': 'Software nao encontrado.'},
+                {'error': tr(request, 'mitre.softwareNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
         serializer = MitreSoftwareDetailSerializer(sw)
@@ -196,7 +197,7 @@ class MitreSearchView(APIView):
         q = request.query_params.get('q', '').strip()
         if len(q) < 2:
             return Response(
-                {'error': 'Informe pelo menos 2 caracteres para busca.'},
+                {'error': tr(request, 'mitre.minSearchChars')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

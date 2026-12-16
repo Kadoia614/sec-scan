@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "contexts/AuthContext";
+import { useI18n } from "i18n";
 import api from "lib/api";
 
 export default function ApiDocs() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const containerRef = useRef(null);
   const [loading, setLoading] = useState(true);
@@ -52,20 +54,20 @@ export default function ApiDocs() {
           setLoading(false);
         };
         script.onerror = () => {
-          setError("Erro ao carregar a interface Swagger.");
+          setError(t("apiDocs.swaggerError"));
           setLoading(false);
         };
         document.head.appendChild(script);
       } catch (err) {
         setError(
-          err.response?.data?.detail || "Erro ao carregar a documentação da API."
+          err.response?.data?.detail || t("apiDocs.loadError")
         );
         setLoading(false);
       }
     };
 
     loadSwagger();
-  }, [isAdmin]);
+  }, [isAdmin, t]);
 
   if (!isAdmin) {
     return <Navigate to="/dashboard" replace />;

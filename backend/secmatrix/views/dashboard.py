@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
+from secmatrix.i18n import tr
 from secmatrix.models import Pentest, PentestMember
 from secmatrix.stats_service import get_or_compute_stats
 
@@ -51,13 +52,13 @@ class PentestDashboardView(APIView):
             ).get(pk=pk, enabled=True)
         except Pentest.DoesNotExist:
             return Response(
-                {'detail': 'Teste de invasao nao encontrado.'},
+                {'detail': tr(request, 'pentest.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         if not self._has_access(request.user, pentest):
             return Response(
-                {'detail': 'Acesso negado.'},
+                {'detail': tr(request, 'error.accessDenied')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 

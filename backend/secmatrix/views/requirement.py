@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
+from secmatrix.i18n import language_for, tr, translate
 from secmatrix.models import Pentest, PentestMember, PentestRequirement
 from secmatrix.requirement_serializers import (
     PentestRequirementListSerializer,
@@ -60,12 +61,12 @@ class RequirementBaseView(APIView):
             )
         except Pentest.DoesNotExist:
             return None, Response(
-                {'detail': 'Teste de invasao nao encontrado.'},
+                {'detail': translate('pentest.notFound', language_for(user))},
                 status=status.HTTP_404_NOT_FOUND,
             )
         if not self._can_view_pentest(user, pentest):
             return None, Response(
-                {'detail': 'Acesso negado.'},
+                {'detail': translate('error.accessDenied', language_for(user))},
                 status=status.HTTP_403_FORBIDDEN,
             )
         return pentest, None
@@ -102,7 +103,7 @@ class RequirementListCreateView(RequirementBaseView):
 
         if not self._is_admin_or_purple(request.user, pentest):
             return Response(
-                {'detail': 'Apenas administradores e Purple Team podem cadastrar requisitos.'},
+                {'detail': tr(request, 'requirement.onlyAdminPurpleCreate')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -141,7 +142,7 @@ class RequirementDetailView(RequirementBaseView):
         requirement = self._get_requirement(pentest, requirement_pk)
         if not requirement:
             return Response(
-                {'detail': 'Requisito nao encontrado.'},
+                {'detail': tr(request, 'requirement.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
         return Response(PentestRequirementListSerializer(requirement).data)
@@ -159,14 +160,14 @@ class RequirementDetailView(RequirementBaseView):
 
         if not self._is_admin_or_purple(request.user, pentest):
             return Response(
-                {'detail': 'Apenas administradores e Purple Team podem alterar requisitos.'},
+                {'detail': tr(request, 'requirement.onlyAdminPurpleUpdate')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
         requirement = self._get_requirement(pentest, requirement_pk)
         if not requirement:
             return Response(
-                {'detail': 'Requisito nao encontrado.'},
+                {'detail': tr(request, 'requirement.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -189,14 +190,14 @@ class RequirementDetailView(RequirementBaseView):
 
         if not self._is_admin_or_purple(request.user, pentest):
             return Response(
-                {'detail': 'Apenas administradores e Purple Team podem remover requisitos.'},
+                {'detail': tr(request, 'requirement.onlyAdminPurpleDelete')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
         requirement = self._get_requirement(pentest, requirement_pk)
         if not requirement:
             return Response(
-                {'detail': 'Requisito nao encontrado.'},
+                {'detail': tr(request, 'requirement.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -227,7 +228,7 @@ class RequirementFulfillView(RequirementBaseView):
         )
         if not can_fulfill:
             return Response(
-                {'detail': 'Acesso negado.'},
+                {'detail': tr(request, 'error.accessDenied')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -237,7 +238,7 @@ class RequirementFulfillView(RequirementBaseView):
             )
         except PentestRequirement.DoesNotExist:
             return Response(
-                {'detail': 'Requisito nao encontrado.'},
+                {'detail': tr(request, 'requirement.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 

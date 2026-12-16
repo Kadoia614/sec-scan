@@ -4,9 +4,11 @@ import { Plus, Pencil, Trash2, Building2 } from "lucide-react";
 import { Card, CardContent } from "components/ui/card";
 import { Button } from "components/ui/button";
 import { useAuth } from "contexts/AuthContext";
+import { useI18n } from "i18n";
 import api from "lib/api";
 
 function DeleteConfirmModal({ company, onClose, onConfirm }) {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
 
   const handleDelete = async () => {
@@ -26,20 +28,20 @@ function DeleteConfirmModal({ company, onClose, onConfirm }) {
           <div className="mx-auto w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-4">
             <Trash2 className="h-5 w-5 text-red-600 dark:text-red-400" />
           </div>
-          <h2 className="text-lg font-semibold mb-2">Excluir empresa?</h2>
+          <h2 className="text-lg font-semibold mb-2">{t("company.deleteTitle")}</h2>
           <p className="text-sm text-muted-foreground mb-6">
-            Tem certeza que deseja excluir <strong>{company.name}</strong>?
+            {t("company.deleteConfirmPrefix")}<strong>{company.name}</strong>?
           </p>
           <div className="flex justify-center gap-3">
             <Button variant="outline" onClick={onClose}>
-              Cancelar
+              {t("common.cancel")}
             </Button>
             <Button
               variant="destructive"
               onClick={handleDelete}
               loading={loading}
             >
-              Excluir
+              {t("common.delete")}
             </Button>
           </div>
         </div>
@@ -49,6 +51,7 @@ function DeleteConfirmModal({ company, onClose, onConfirm }) {
 }
 
 export default function Companies() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [companies, setCompanies] = useState([]);
@@ -83,14 +86,14 @@ export default function Companies() {
     <div className="animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Empresas</h1>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">{t("company.title")}</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Gerencie as empresas cadastradas no sistema.
+            {t("company.subtitle")}
           </p>
         </div>
         <Button onClick={() => navigate("/admin/companies/new")} className="self-start sm:self-auto">
           <Plus className="h-4 w-4 mr-2" />
-          Nova Empresa
+          {t("company.new")}
         </Button>
       </div>
 
@@ -104,7 +107,7 @@ export default function Companies() {
             <div className="text-center py-12">
               <Building2 className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
               <p className="text-sm text-muted-foreground">
-                Nenhuma empresa cadastrada.
+                {t("company.empty")}
               </p>
             </div>
           ) : (
@@ -149,16 +152,16 @@ export default function Companies() {
                 <thead>
                   <tr className="border-b border-border bg-muted/50">
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">
-                      Nome
+                      {t("common.name")}
                     </th>
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">
-                      CNPJ
+                      {t("company.cnpj")}
                     </th>
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">
-                      Criado em
+                      {t("common.createdAt")}
                     </th>
                     <th className="text-right px-4 py-3 font-medium text-muted-foreground">
-                      Ações
+                      {t("common.actions")}
                     </th>
                   </tr>
                 </thead>
@@ -189,14 +192,14 @@ export default function Companies() {
                               navigate(`/admin/companies/${company.id}/edit`)
                             }
                             className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                            title="Editar"
+                            title={t("common.edit")}
                           >
                             <Pencil className="h-4 w-4" />
                           </button>
                           <button
                             onClick={() => setDeletingCompany(company)}
                             className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors text-muted-foreground hover:text-red-600"
-                            title="Excluir"
+                            title={t("common.delete")}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>

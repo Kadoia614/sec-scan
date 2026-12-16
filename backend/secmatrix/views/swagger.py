@@ -8,6 +8,8 @@ from drf_spectacular.views import (
     SpectacularRedocView,
 )
 
+from secmatrix.i18n import tr
+
 
 class AdminSchemaPermission:
     """Mixin that restricts access to system admins and company admins."""
@@ -26,7 +28,7 @@ class ProtectedSchemaView(AdminSchemaPermission, SpectacularAPIView):
     def get(self, request, *args, **kwargs):
         if not self.check_admin_access(request):
             return Response(
-                {'detail': 'Acesso restrito a administradores.'},
+                {'detail': tr(request, 'swagger.adminOnly')},
                 status=status.HTTP_403_FORBIDDEN,
             )
         return super().get(request, *args, **kwargs)
@@ -38,7 +40,7 @@ class ProtectedSwaggerView(AdminSchemaPermission, SpectacularSwaggerView):
     def get(self, request, *args, **kwargs):
         if not self.check_admin_access(request):
             return Response(
-                {'detail': 'Acesso restrito a administradores.'},
+                {'detail': tr(request, 'swagger.adminOnly')},
                 status=status.HTTP_403_FORBIDDEN,
             )
         return super().get(request, *args, **kwargs)
@@ -50,7 +52,7 @@ class ProtectedRedocView(AdminSchemaPermission, SpectacularRedocView):
     def get(self, request, *args, **kwargs):
         if not self.check_admin_access(request):
             return Response(
-                {'detail': 'Acesso restrito a administradores.'},
+                {'detail': tr(request, 'swagger.adminOnly')},
                 status=status.HTTP_403_FORBIDDEN,
             )
         return super().get(request, *args, **kwargs)

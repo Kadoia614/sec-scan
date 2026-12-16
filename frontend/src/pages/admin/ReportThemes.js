@@ -4,9 +4,11 @@ import { Plus, Pencil, Trash2, Copy, Star, Palette } from "lucide-react";
 import { Card, CardContent } from "components/ui/card";
 import { Button } from "components/ui/button";
 import { useAuth } from "contexts/AuthContext";
+import { useI18n } from "i18n";
 import api from "lib/api";
 
 function DeleteConfirmModal({ theme, onClose, onConfirm }) {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -17,7 +19,7 @@ function DeleteConfirmModal({ theme, onClose, onConfirm }) {
       await api.delete(`/api/report-themes/${theme.id}/`);
       onConfirm();
     } catch (e) {
-      setError(e?.response?.data?.detail || "Falha ao remover o tema.");
+      setError(e?.response?.data?.detail || t("theme.deleteError"));
       setLoading(false);
     }
   };
@@ -29,18 +31,18 @@ function DeleteConfirmModal({ theme, onClose, onConfirm }) {
           <div className="mx-auto w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-4">
             <Trash2 className="h-5 w-5 text-red-600 dark:text-red-400" />
           </div>
-          <h2 className="text-lg font-semibold mb-2">Excluir tema?</h2>
+          <h2 className="text-lg font-semibold mb-2">{t("theme.deleteTitle")}</h2>
           <p className="text-sm text-muted-foreground mb-4">
-            Tem certeza que deseja excluir <strong>{theme.name}</strong>? Empresas
-            que o utilizam voltarão ao tema padrão.
+            {t("theme.deleteConfirmBefore")} <strong>{theme.name}</strong>
+            {t("theme.deleteConfirmAfter")}
           </p>
           {error && <p className="text-sm text-red-500 mb-4">{error}</p>}
           <div className="flex justify-center gap-3">
             <Button variant="outline" onClick={onClose}>
-              Cancelar
+              {t("common.cancel")}
             </Button>
             <Button variant="destructive" onClick={handleDelete} loading={loading}>
-              Excluir
+              {t("common.delete")}
             </Button>
           </div>
         </div>
@@ -50,6 +52,7 @@ function DeleteConfirmModal({ theme, onClose, onConfirm }) {
 }
 
 export default function ReportThemes() {
+  const { t, tf } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [themes, setThemes] = useState([]);
@@ -87,7 +90,7 @@ export default function ReportThemes() {
       const { id, created, updated, is_default, name, ...rest } = theme;
       await api.post("/api/report-themes/", {
         ...rest,
-        name: `${name} (cópia)`,
+        name: tf("theme.copyName", { name }),
         is_default: false,
       });
       await fetchThemes();
@@ -111,11 +114,10 @@ export default function ReportThemes() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">
-            Temas de Relatório (PDF)
+            {t("theme.pageTitle")}
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Cores, fontes, cabeçalho, rodapé e capa do relatório PDF. O tema
-            padrão é usado por empresas que não escolheram outro.
+            {t("theme.pageSubtitle")}
           </p>
         </div>
         <Button
@@ -123,7 +125,7 @@ export default function ReportThemes() {
           className="self-start sm:self-auto"
         >
           <Plus className="h-4 w-4 mr-2" />
-          Novo Tema
+          {t("theme.newTheme")}
         </Button>
       </div>
 
@@ -137,52 +139,52 @@ export default function ReportThemes() {
             <div className="text-center py-12">
               <Palette className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
               <p className="text-sm text-muted-foreground">
-                Nenhum tema cadastrado.
+                {t("theme.empty")}
               </p>
             </div>
           ) : (
             <>
               {/* Mobile card layout */}
               <div className="md:hidden divide-y divide-border">
-                {themes.map((t) => (
-                  <div key={t.id} className="p-4 flex items-center justify-between gap-3">
+                {themes.map((thm) => (
+                  <div key={thm.id} className="p-4 flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <button
-                        onClick={() => navigate(`/admin/report-themes/${t.id}/edit`)}
+                        onClick={() => navigate(`/admin/report-themes/${thm.id}/edit`)}
                         className="font-medium text-sm hover:text-primary hover:underline transition-colors text-left truncate block"
                       >
-                        {t.name}
-                        {t.is_default && (
+                        {thm.name}
+                        {thm.is_default && (
                           <Star className="inline w-3.5 h-3.5 ml-1.5 fill-current align-middle" />
                         )}
                       </button>
                       <div className="flex items-center gap-1 mt-1.5">
-                        <Swatch color={t.color_primary} />
-                        <Swatch color={t.color_cover_bg} />
-                        <Swatch color={t.color_cover_accent} />
+                        <Swatch color={thm.color_primary} />
+                        <Swatch color={thm.color_cover_bg} />
+                        <Swatch color={thm.color_cover_accent} />
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <button
-                        onClick={() => duplicate(t)}
-                        disabled={busyId === t.id}
+                        onClick={() => duplicate(thm)}
+                        disabled={busyId === thm.id}
                         className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                        title="Duplicar"
+                        title={t("theme.duplicate")}
                       >
                         <Copy className="h-4 w-4" />
                       </button>
                       <button
-                        onClick={() => navigate(`/admin/report-themes/${t.id}/edit`)}
+                        onClick={() => navigate(`/admin/report-themes/${thm.id}/edit`)}
                         className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                        title="Editar"
+                        title={t("common.edit")}
                       >
                         <Pencil className="h-4 w-4" />
                       </button>
-                      {!t.is_default && (
+                      {!thm.is_default && (
                         <button
-                          onClick={() => setDeletingTheme(t)}
+                          onClick={() => setDeletingTheme(thm)}
                           className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors text-muted-foreground hover:text-red-600"
-                          title="Excluir"
+                          title={t("common.delete")}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -197,70 +199,70 @@ export default function ReportThemes() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-border bg-muted/50">
-                      <th className="text-left px-4 py-3 font-medium text-muted-foreground">Nome</th>
-                      <th className="text-left px-4 py-3 font-medium text-muted-foreground">Cores</th>
-                      <th className="text-left px-4 py-3 font-medium text-muted-foreground">Padrão</th>
-                      <th className="text-left px-4 py-3 font-medium text-muted-foreground">Criado em</th>
-                      <th className="text-right px-4 py-3 font-medium text-muted-foreground">Ações</th>
+                      <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.name")}</th>
+                      <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("theme.colors")}</th>
+                      <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("theme.default")}</th>
+                      <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.createdAt")}</th>
+                      <th className="text-right px-4 py-3 font-medium text-muted-foreground">{t("common.actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {themes.map((t) => (
+                    {themes.map((thm) => (
                       <tr
-                        key={t.id}
+                        key={thm.id}
                         className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
                       >
                         <td className="px-4 py-3 font-medium">
                           <button
-                            onClick={() => navigate(`/admin/report-themes/${t.id}/edit`)}
+                            onClick={() => navigate(`/admin/report-themes/${thm.id}/edit`)}
                             className="hover:text-primary hover:underline transition-colors text-left"
                           >
-                            {t.name}
+                            {thm.name}
                           </button>
                         </td>
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-1">
-                            <Swatch color={t.color_primary} />
-                            <Swatch color={t.color_cover_bg} />
-                            <Swatch color={t.color_cover_accent} />
+                            <Swatch color={thm.color_primary} />
+                            <Swatch color={thm.color_cover_bg} />
+                            <Swatch color={thm.color_cover_accent} />
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          {t.is_default ? (
+                          {thm.is_default ? (
                             <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-600">
-                              <Star className="w-3.5 h-3.5 fill-current" /> Padrão
+                              <Star className="w-3.5 h-3.5 fill-current" /> {t("theme.default")}
                             </span>
                           ) : (
                             <span className="text-xs text-muted-foreground">—</span>
                           )}
                         </td>
                         <td className="px-4 py-3 text-muted-foreground">
-                          {t.created
-                            ? new Date(t.created).toLocaleDateString("pt-BR")
+                          {thm.created
+                            ? new Date(thm.created).toLocaleDateString("pt-BR")
                             : "—"}
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <button
-                              onClick={() => duplicate(t)}
-                              disabled={busyId === t.id}
+                              onClick={() => duplicate(thm)}
+                              disabled={busyId === thm.id}
                               className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground disabled:opacity-50"
-                              title="Duplicar"
+                              title={t("theme.duplicate")}
                             >
                               <Copy className="h-4 w-4" />
                             </button>
                             <button
-                              onClick={() => navigate(`/admin/report-themes/${t.id}/edit`)}
+                              onClick={() => navigate(`/admin/report-themes/${thm.id}/edit`)}
                               className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                              title="Editar"
+                              title={t("common.edit")}
                             >
                               <Pencil className="h-4 w-4" />
                             </button>
-                            {!t.is_default && (
+                            {!thm.is_default && (
                               <button
-                                onClick={() => setDeletingTheme(t)}
+                                onClick={() => setDeletingTheme(thm)}
                                 className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors text-muted-foreground hover:text-red-600"
-                                title="Excluir"
+                                title={t("common.delete")}
                               >
                                 <Trash2 className="h-4 w-4" />
                               </button>

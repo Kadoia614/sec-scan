@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
+from secmatrix.i18n import tr
 from secmatrix.dbmodels.ui_settings import UiSettings
 from secmatrix.serializers import UiSettingsSerializer
 
@@ -101,11 +102,11 @@ class BrandingUploadView(APIView):
     )
     def get(self, request, kind):
         if kind not in _BRANDING_KINDS:
-            return Response({'detail': 'Tipo inválido.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': tr(request, 'uiSettings.invalidType')}, status=status.HTTP_400_BAD_REQUEST)
 
         path = _find_branding_file(kind)
         if not path or not os.path.isfile(path):
-            return Response({'detail': 'Arquivo não encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({'detail': tr(request, 'error.fileNotFound')}, status=status.HTTP_404_NOT_FOUND)
 
         return FileResponse(open(path, 'rb'))
 
@@ -124,20 +125,20 @@ class BrandingUploadView(APIView):
     def post(self, request, kind):
         if kind not in _BRANDING_KINDS:
             return Response(
-                {'detail': "Tipo inválido. Use 'logo' ou 'favicon'."},
+                {'detail': tr(request, 'uiSettings.invalidTypeLogoFavicon')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         uploaded = request.FILES.get('file')
         if not uploaded:
             return Response(
-                {'detail': 'Nenhum arquivo enviado.'},
+                {'detail': tr(request, 'error.noFileSent')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         if uploaded.size > self.MAX_UPLOAD_BYTES:
             return Response(
-                {'detail': 'A imagem deve ter no máximo 5 MB.'},
+                {'detail': tr(request, 'image.maxSize5mb')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -151,7 +152,7 @@ class BrandingUploadView(APIView):
         if not ext:
             accepted = ', '.join(sorted(set(allowed.values())))
             return Response(
-                {'detail': f'Formato não suportado para {kind}. Aceitos: {accepted}'},
+                {'detail': tr(request, 'uiSettings.unsupportedFormat', kind=kind, accepted=accepted)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

@@ -13,8 +13,10 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "components/ui/card";
 import { useAuth } from "contexts/AuthContext";
+import { useI18n } from "i18n";
 
 function CopyButton({ text }) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     try {
@@ -30,10 +32,10 @@ function CopyButton({ text }) {
       type="button"
       onClick={copy}
       className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded border border-border hover:bg-muted transition-colors"
-      title="Copiar"
+      title={t("common.copy")}
     >
       {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
-      {copied ? "Copiado" : "Copiar"}
+      {copied ? t("mcpDocs.copied") : t("common.copy")}
     </button>
   );
 }
@@ -65,6 +67,7 @@ function Field({ label, value }) {
 }
 
 export default function McpDocs() {
+  const { t } = useI18n();
   const { user } = useAuth();
 
   const base = useMemo(() => window.location.origin, []);
@@ -79,9 +82,7 @@ export default function McpDocs() {
           <Plug className="h-6 w-6" /> MCP Docs
         </h1>
         <p className="text-sm text-muted-foreground mt-1">
-          Conecte agentes de IA (Claude, ChatGPT e outros) ao SecMatrix via MCP
-          (Model Context Protocol). O acesso é 100% autenticado e respeita
-          exatamente as permissões do seu usuário.
+          {t("mcpDocs.subtitle")}
         </p>
       </div>
 
@@ -90,24 +91,23 @@ export default function McpDocs() {
         <CardContent className="p-5">
           <div className="flex items-center gap-2 mb-1">
             <KeyRound className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-semibold">Suas credenciais</h2>
+            <h2 className="text-lg font-semibold">{t("mcpDocs.credentials")}</h2>
           </div>
           <p className="text-sm text-muted-foreground mb-4">
-            A autenticação usa as <strong>mesmas credenciais da API</strong>: o
-            <code className="mx-1">client_id</code> é o seu ID de usuário e o
-            <code className="mx-1">client_secret</code> é um Personal Access Token
-            (PAT). Crie um token na página{" "}
+            {t("mcpDocs.credDesc1")}<strong>{t("mcpDocs.credApiCreds")}</strong>{t("mcpDocs.credDesc2")}
+            <code className="mx-1">client_id</code> {t("mcpDocs.credDesc3")}
+            <code className="mx-1">client_secret</code> {t("mcpDocs.credDesc4")}{" "}
             <Link to="/profile" className="text-primary underline">
-              Perfil → Tokens de acesso
+              {t("mcpDocs.credProfileLink")}
             </Link>{" "}
-            — use um token <strong>de escrita</strong> para permitir alterações, ou
-            <strong> somente leitura</strong> para apenas consultar.
+            {t("mcpDocs.credDesc5")}<strong>{t("mcpDocs.credWrite")}</strong>{t("mcpDocs.credDesc6")}
+            <strong>{t("mcpDocs.credReadOnly")}</strong>{t("mcpDocs.credDesc7")}
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Endpoint MCP" value={mcpUrl} />
-            <Field label="Token endpoint (OAuth)" value={tokenUrl} />
-            <Field label="client_id (seu user id)" value={clientId} />
-            <Field label="client_secret" value="<seu Personal Access Token>" />
+            <Field label={t("mcpDocs.endpointMcp")} value={mcpUrl} />
+            <Field label={t("mcpDocs.tokenEndpoint")} value={tokenUrl} />
+            <Field label={t("mcpDocs.clientIdLabel")} value={clientId} />
+            <Field label="client_secret" value={t("mcpDocs.clientSecretValue")} />
           </div>
         </CardContent>
       </Card>
@@ -117,30 +117,27 @@ export default function McpDocs() {
         <CardContent className="p-5">
           <div className="flex items-center gap-2 mb-1">
             <ShieldCheck className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-semibold">Como a autenticação funciona</h2>
+            <h2 className="text-lg font-semibold">{t("mcpDocs.howAuth")}</h2>
           </div>
           <ul className="text-sm text-muted-foreground mt-2 space-y-2 list-disc pl-5">
             <li>
-              <strong>Descoberta automática:</strong> uma chamada não autenticada
-              ao endpoint MCP responde <code>401</code> com um cabeçalho
-              <code className="mx-1">WWW-Authenticate</code> apontando para os
-              metadados OAuth (<code>/.well-known/oauth-protected-resource</code> e
-              <code className="mx-1">/.well-known/oauth-authorization-server</code>).
-              Clientes compatíveis descobrem tudo sozinhos.
+              <strong>{t("mcpDocs.authDiscoveryLabel")}</strong> {t("mcpDocs.authDiscovery1")}{" "}
+              <code>401</code> {t("mcpDocs.authDiscovery2")}
+              <code className="mx-1">WWW-Authenticate</code>{t("mcpDocs.authDiscovery3")}
+              <code>/.well-known/oauth-protected-resource</code>{t("mcpDocs.authDiscovery4")}
+              <code className="mx-1">/.well-known/oauth-authorization-server</code>
+              {t("mcpDocs.authDiscovery5")}
             </li>
             <li>
-              <strong>Troca de credenciais:</strong> o cliente envia
+              <strong>{t("mcpDocs.authExchangeLabel")}</strong> {t("mcpDocs.authExchange1")}
               <code className="mx-1">client_id</code> +
               <code className="mx-1">client_secret</code> (grant
-              <code className="mx-1">client_credentials</code>) ao token endpoint e
-              recebe um <em>access token</em> Bearer. Sem necessidade de
-              pré-registro do cliente.
+              <code className="mx-1">client_credentials</code>{t("mcpDocs.authExchange3")}{" "}
+              <em>access token</em> {t("mcpDocs.authExchange4")}
             </li>
             <li>
-              <strong>Atalho (header fixo):</strong> clientes que aceitam um header
-              fixo podem enviar o próprio PAT como{" "}
-              <code>Authorization: Bearer sm_pat_…</code> diretamente, sem o passo
-              de troca.
+              <strong>{t("mcpDocs.authShortcutLabel")}</strong> {t("mcpDocs.authShortcut1")}{" "}
+              <code>Authorization: Bearer sm_pat_…</code> {t("mcpDocs.authShortcut2")}
             </li>
           </ul>
         </CardContent>
@@ -154,7 +151,7 @@ export default function McpDocs() {
             <h2 className="text-lg font-semibold">Claude Code (CLI)</h2>
           </div>
           <p className="text-sm text-muted-foreground mb-2">
-            Forma mais simples — PAT como header Bearer:
+            {t("mcpDocs.claudeCodeDesc")}
           </p>
           <Code>{`claude mcp add --transport http secmatrix ${mcpUrl} \\
   --header "Authorization: Bearer sm_pat_SEU_TOKEN"`}</Code>
@@ -169,14 +166,13 @@ export default function McpDocs() {
             <h2 className="text-lg font-semibold">Claude Desktop / claude.ai</h2>
           </div>
           <p className="text-sm text-muted-foreground mb-2">
-            Em <em>Settings → Connectors → Add custom connector</em>, informe a URL
-            do servidor MCP. Quando pedir autenticação OAuth, use o seu
-            <code className="mx-1">client_id</code> e o PAT como
+            {t("mcpDocs.desktopDesc1")} <em>Settings → Connectors → Add custom connector</em>{t("mcpDocs.desktopDesc2")}
+            <code className="mx-1">client_id</code> {t("mcpDocs.desktopDesc3")}
             <code className="mx-1">client_secret</code>.
           </p>
-          <Field label="URL do servidor MCP" value={mcpUrl} />
+          <Field label={t("mcpDocs.mcpServerUrl")} value={mcpUrl} />
           <p className="text-xs text-muted-foreground mt-3">
-            Alternativamente, para configuração manual via
+            {t("mcpDocs.desktopManual")}
             <code className="mx-1">claude_desktop_config.json</code>:
           </p>
           <Code>{`{
@@ -199,12 +195,11 @@ export default function McpDocs() {
             <h2 className="text-lg font-semibold">ChatGPT</h2>
           </div>
           <p className="text-sm text-muted-foreground mb-2">
-            Em <em>Settings → Connectors → Create</em> (modo desenvolvedor /
-            conectores personalizados), informe a URL do MCP e selecione
-            autenticação OAuth. Use o <code>client_id</code> e o PAT como
+            {t("mcpDocs.chatgptDesc1")} <em>Settings → Connectors → Create</em>{t("mcpDocs.chatgptDesc2")}{" "}
+            <code>client_id</code> {t("mcpDocs.chatgptDesc3")}
             <code className="mx-1">client_secret</code>.
           </p>
-          <Field label="URL do servidor MCP" value={mcpUrl} />
+          <Field label={t("mcpDocs.mcpServerUrl")} value={mcpUrl} />
         </CardContent>
       </Card>
 
@@ -213,20 +208,19 @@ export default function McpDocs() {
         <CardContent className="p-5">
           <div className="flex items-center gap-2 mb-3">
             <Terminal className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-semibold">Outros clientes / token manual</h2>
+            <h2 className="text-lg font-semibold">{t("mcpDocs.otherClients")}</h2>
           </div>
           <p className="text-sm text-muted-foreground mb-2">
-            Para obter um access token manualmente (grant client_credentials):
+            {t("mcpDocs.otherDesc")}
           </p>
           <Code>{`curl -s ${tokenUrl} \\
   -d grant_type=client_credentials \\
   -d client_id=${clientId} \\
   -d client_secret=sm_pat_SEU_TOKEN`}</Code>
           <p className="text-xs text-muted-foreground mt-2">
-            A resposta traz <code>access_token</code> (Bearer) e
-            <code className="mx-1">expires_in</code>. Use-o no header
-            <code className="mx-1">Authorization: Bearer …</code> das chamadas ao
-            endpoint MCP.
+            {t("mcpDocs.respDesc1")} <code>access_token</code> {t("mcpDocs.respDesc2")}
+            <code className="mx-1">expires_in</code>{t("mcpDocs.respDesc3")}
+            <code className="mx-1">Authorization: Bearer …</code>{t("mcpDocs.respDesc4")}
           </p>
         </CardContent>
       </Card>
@@ -236,20 +230,19 @@ export default function McpDocs() {
         <CardContent className="p-5">
           <div className="flex items-center gap-2 mb-1">
             <Boxes className="h-5 w-5 text-primary" />
-            <h2 className="text-lg font-semibold">O que o agente pode acessar</h2>
+            <h2 className="text-lg font-semibold">{t("mcpDocs.exposed")}</h2>
           </div>
           <p className="text-sm text-muted-foreground mb-3">
-            O MCP expõe as mesmas ações da API, limitado aos recursos abaixo e
-            sempre com as permissões do seu usuário:
+            {t("mcpDocs.exposedDesc")}
           </p>
           <div className="grid gap-2 sm:grid-cols-2 text-sm">
-            <div>✅ Empresas</div>
-            <div>✅ Testes</div>
-            <div>✅ Apontamentos (e evidências)</div>
-            <div>✅ Tipos de teste</div>
-            <div>✅ Relatórios (PDF / PPTX)</div>
-            <div>✅ Frameworks <span className="text-muted-foreground">(somente leitura)</span></div>
-            <div>✅ Temas de relatório <span className="text-muted-foreground">(somente leitura)</span></div>
+            <div>{t("mcpDocs.exposedCompanies")}</div>
+            <div>{t("mcpDocs.exposedTests")}</div>
+            <div>{t("mcpDocs.exposedActivities")}</div>
+            <div>{t("mcpDocs.exposedTestTypes")}</div>
+            <div>{t("mcpDocs.exposedReports")}</div>
+            <div>{t("mcpDocs.exposedFrameworks")} <span className="text-muted-foreground">{t("mcpDocs.readOnly")}</span></div>
+            <div>{t("mcpDocs.exposedThemes")} <span className="text-muted-foreground">{t("mcpDocs.readOnly")}</span></div>
           </div>
         </CardContent>
       </Card>
@@ -259,22 +252,19 @@ export default function McpDocs() {
         <CardContent className="p-5">
           <div className="flex items-center gap-2 mb-1">
             <Lock className="h-5 w-5 text-amber-500" />
-            <h2 className="text-lg font-semibold">Segurança</h2>
+            <h2 className="text-lg font-semibold">{t("mcpDocs.security")}</h2>
           </div>
           <ul className="text-sm text-muted-foreground mt-2 space-y-1.5 list-disc pl-5">
             <li>
-              Tokens <strong>somente leitura</strong> só enxergam ferramentas de
-              leitura; ações de escrita exigem um token de escrita.
+              {t("mcpDocs.sec1a")}<strong>{t("mcpDocs.sec1Strong")}</strong>{t("mcpDocs.sec1b")}
             </li>
             <li>
-              O agente herda <strong>exatamente</strong> as permissões do seu
-              usuário — não vê nada além do que você já vê na aplicação.
+              {t("mcpDocs.sec2a")}<strong>{t("mcpDocs.sec2Strong")}</strong>{t("mcpDocs.sec2b")}
             </li>
             <li>
-              <strong>Não</strong> é possível acessar gerenciamento de usuários,
-              configurações do ChatGPT ou o sistema de Backup via MCP.
+              <strong>{t("mcpDocs.sec3Strong")}</strong>{t("mcpDocs.sec3b")}
             </li>
-            <li>Revogue um token a qualquer momento em Perfil → Tokens de acesso.</li>
+            <li>{t("mcpDocs.sec4")}</li>
           </ul>
         </CardContent>
       </Card>

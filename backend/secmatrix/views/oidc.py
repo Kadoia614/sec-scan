@@ -33,6 +33,7 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 
 import logging
 
+from secmatrix.i18n import tr
 from secmatrix.jwe_auth import create_token
 from secmatrix.models import User
 
@@ -113,12 +114,12 @@ def _get_oidc_config():
 @require_http_methods(["GET"])
 def oidc_login(request):
     if not _enabled():
-        return HttpResponseBadRequest("OIDC desabilitado.")
+        return HttpResponseBadRequest(tr(request, 'oidc.disabled'))
 
     cfg = _get_oidc_config()
     authz_url = cfg.get('authorization_endpoint')
     if not authz_url:
-        return HttpResponseBadRequest("OIDC não inicializado (well-known não carregado).")
+        return HttpResponseBadRequest(tr(request, 'oidc.notInitializedWellKnown'))
 
     state = secrets.token_urlsafe(32)
     nonce = secrets.token_urlsafe(32)
@@ -140,7 +141,7 @@ def oidc_login(request):
 @require_http_methods(["GET"])
 def oidc_callback(request):
     if not _enabled():
-        return HttpResponseBadRequest("OIDC desabilitado.")
+        return HttpResponseBadRequest(tr(request, 'oidc.disabled'))
 
     import requests
     import jwt
@@ -151,21 +152,21 @@ def oidc_callback(request):
         desc = request.GET.get('error_description', '')
         _log("oidc_callback", success=False, error=error, description=desc)
         return HttpResponseRedirect(_frontend_redirect_with({
-            'error': f"Erro OIDC: {error}",
+            'error': tr(request, 'oidc.errorPrefix', error=error),
         }))
 
     code = request.GET.get('code')
     state = request.GET.get('state')
     if not code or not state:
         return HttpResponseRedirect(_frontend_redirect_with({
-            'error': 'Parâmetros OIDC ausentes.',
+            'error': tr(request, 'oidc.paramsMissing'),
         }))
 
     expected_state = request.session.pop('oidc_state', None)
     nonce = request.session.pop('oidc_nonce', None)
     if not expected_state or state != expected_state:
         return HttpResponseRedirect(_frontend_redirect_with({
-            'error': 'State OIDC inválido.',
+            'error': tr(request, 'oidc.invalidState'),
         }))
 
     cfg = _get_oidc_config()
@@ -174,7 +175,7 @@ def oidc_callback(request):
     issuer = cfg.get('issuer')
     if not (token_url and jwks_uri and issuer):
         return HttpResponseRedirect(_frontend_redirect_with({
-            'error': 'OIDC não inicializado (endpoints ausentes).',
+            'error': tr(request, 'oidc.notInitialized'),
         }))
 
     # Troca o code por tokens
@@ -195,13 +196,13 @@ def oidc_callback(request):
     except Exception as e:
         _log("oidc_callback", success=False, error=f"token_exchange: {e}")
         return HttpResponseRedirect(_frontend_redirect_with({
-            'error': 'Falha ao trocar código por token.',
+            'error': tr(request, 'oidc.tokenExchangeFailed'),
         }))
 
     id_token = tokens.get('id_token')
     if not id_token:
         return HttpResponseRedirect(_frontend_redirect_with({
-            'error': 'Resposta OIDC sem id_token.',
+            'error': tr(request, 'oidc.noIdToken'),
         }))
 
     # Valida o id_token (assinatura, issuer, audience, expiração)
@@ -219,13 +220,13 @@ def oidc_callback(request):
     except Exception as e:
         _log("oidc_callback", success=False, error=f"jwt_validation: {e}")
         return HttpResponseRedirect(_frontend_redirect_with({
-            'error': 'Falha na validação do id_token.',
+            'error': tr(request, 'oidc.idTokenValidationFailed'),
         }))
 
     # Valida nonce
     if nonce and claims.get('nonce') != nonce:
         return HttpResponseRedirect(_frontend_redirect_with({
-            'error': 'Nonce OIDC inválido.',
+            'error': tr(request, 'oidc.invalidNonce'),
         }))
 
     # Valida tenant
@@ -235,13 +236,13 @@ def oidc_callback(request):
         _log("oidc_callback", success=False,
              error="OIDC_ALLOWED_TENANTS não configurado")
         return HttpResponseRedirect(_frontend_redirect_with({
-            'error': 'Tenants autorizados não configurados.',
+            'error': tr(request, 'oidc.tenantsNotConfigured'),
         }))
     if not tenant_id or tenant_id not in allowed:
         _log("oidc_callback", success=False, error="Tenant não autorizado",
              tenant_id=tenant_id)
         return HttpResponseRedirect(_frontend_redirect_with({
-            'error': 'Tenant não autorizado.',
+            'error': tr(request, 'oidc.tenantNotAuthorized'),
         }))
 
     email = (
@@ -252,7 +253,7 @@ def oidc_callback(request):
     ).strip().lower()
     if not email:
         return HttpResponseRedirect(_frontend_redirect_with({
-            'error': 'Token OIDC sem e-mail do usuário.',
+            'error': tr(request, 'oidc.noEmail'),
         }))
 
     first_name = claims.get('given_name') or ''
@@ -283,7 +284,7 @@ def oidc_callback(request):
 
     if not user.is_active:
         return HttpResponseRedirect(_frontend_redirect_with({
-            'error': 'Usuário desativado.',
+            'error': tr(request, 'error.userDisabled'),
         }))
 
     if admin_groups and user.is_admin != is_admin_by_group:

@@ -26,6 +26,7 @@ from django.views.decorators.csrf import csrf_exempt
 from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
 
+from secmatrix.i18n import tr
 from secmatrix.jwe_auth import create_token, decode_token
 from secmatrix.services.mcp import server
 from secmatrix.services.pat_auth import (
@@ -76,7 +77,7 @@ def _authenticate(request):
     """
     token = _bearer(request)
     if not token:
-        raise PatError("Token ausente.", 401)
+        raise PatError(tr(request, 'mcp.tokenMissing'), 401)
 
     if token.startswith("sm_pat_"):
         user, pat = authenticate_pat_by_secret(token)
@@ -88,9 +89,9 @@ def _authenticate(request):
         payload = decode_token(token)
         user = User.objects.get(pk=payload["sub"])
     except Exception:
-        raise PatError("Token inválido ou expirado.", 401)
+        raise PatError(tr(request, 'mcp.tokenInvalid'), 401)
     if not user.is_active:
-        raise PatError("Usuário desativado.", 401)
+        raise PatError(tr(request, 'error.userDisabled'), 401)
     return user, payload.get("scope", "read")
 
 
@@ -159,7 +160,7 @@ class MCPTokenView(APIView):
         grant_type = data.get("grant_type")
         if grant_type and grant_type != "client_credentials":
             return _oauth_error("unsupported_grant_type", 400,
-                                "Apenas client_credentials é suportado.")
+                                tr(request, 'mcp.onlyClientCredentials'))
 
         client_id = data.get("client_id")
         client_secret = data.get("client_secret")

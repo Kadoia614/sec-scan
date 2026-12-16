@@ -13,6 +13,7 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 from django.conf import settings as django_settings
 
 from secmatrix.decorators import require_scope
+from secmatrix.i18n import tr
 from secmatrix.models import (
     PptxTemplate, PptxSlideLayout, PptxComponentMapping, PptxPlaceholderMapping,
     PentestType,
@@ -104,7 +105,7 @@ class PptxTemplateDetailView(APIView):
             ).get(pk=pk, enabled=True)
         except PptxTemplate.DoesNotExist:
             return Response(
-                {'detail': 'Template não encontrado.'},
+                {'detail': tr(request, 'pptx.templateNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
         serializer = PptxTemplateDetailSerializer(
@@ -131,7 +132,7 @@ class PptxTemplateDetailView(APIView):
             template = PptxTemplate.objects.get(pk=pk, enabled=True)
         except PptxTemplate.DoesNotExist:
             return Response(
-                {'detail': 'Template não encontrado.'},
+                {'detail': tr(request, 'pptx.templateNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -157,7 +158,7 @@ class PptxTemplateDetailView(APIView):
             template = PptxTemplate.objects.get(pk=pk, enabled=True)
         except PptxTemplate.DoesNotExist:
             return Response(
-                {'detail': 'Template não encontrado.'},
+                {'detail': tr(request, 'pptx.templateNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -187,19 +188,19 @@ class PptxTemplateUploadFileView(APIView):
             template = PptxTemplate.objects.get(pk=pk, enabled=True)
         except PptxTemplate.DoesNotExist:
             return Response(
-                {'detail': 'Template não encontrado.'},
+                {'detail': tr(request, 'pptx.templateNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         new_file = request.FILES.get('file')
         if not new_file:
             return Response(
-                {'detail': 'Arquivo PPTX é obrigatório.'},
+                {'detail': tr(request, 'pptx.fileRequired')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if not new_file.name.lower().endswith('.pptx'):
             return Response(
-                {'detail': 'O arquivo deve ser um PPTX válido (.pptx).'},
+                {'detail': tr(request, 'pptx.invalidFile')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -236,7 +237,7 @@ class PptxTemplateReparseView(APIView):
             template = PptxTemplate.objects.get(pk=pk, enabled=True)
         except PptxTemplate.DoesNotExist:
             return Response(
-                {'detail': 'Template não encontrado.'},
+                {'detail': tr(request, 'pptx.templateNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -282,7 +283,7 @@ class PptxTemplateActiveView(APIView):
 
         if not template:
             return Response(
-                {'detail': 'Nenhum template PPTX ativo.'},
+                {'detail': tr(request, 'pptx.noActiveTemplate')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -304,7 +305,7 @@ class PptxLayoutListView(APIView):
             template = PptxTemplate.objects.get(pk=pk, enabled=True)
         except PptxTemplate.DoesNotExist:
             return Response(
-                {'detail': 'Template não encontrado.'},
+                {'detail': tr(request, 'pptx.templateNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -335,7 +336,7 @@ class PptxLayoutDetailView(APIView):
             ).get(pk=layout_pk, template_id=pk, enabled=True)
         except PptxSlideLayout.DoesNotExist:
             return Response(
-                {'detail': 'Layout não encontrado.'},
+                {'detail': tr(request, 'pptx.layoutNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -359,7 +360,7 @@ class PptxLayoutDetailView(APIView):
             )
         except PptxSlideLayout.DoesNotExist:
             return Response(
-                {'detail': 'Layout não encontrado.'},
+                {'detail': tr(request, 'pptx.layoutNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -390,7 +391,7 @@ class PptxLayoutMappingsView(APIView):
             )
         except PptxSlideLayout.DoesNotExist:
             return Response(
-                {'detail': 'Layout não encontrado.'},
+                {'detail': tr(request, 'pptx.layoutNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -415,7 +416,7 @@ class PptxLayoutMappingsView(APIView):
             )
         except PptxSlideLayout.DoesNotExist:
             return Response(
-                {'detail': 'Layout não encontrado.'},
+                {'detail': tr(request, 'pptx.layoutNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -459,7 +460,7 @@ class PptxComponentMappingView(APIView):
             template = PptxTemplate.objects.get(pk=pk, enabled=True)
         except PptxTemplate.DoesNotExist:
             return Response(
-                {'detail': 'Template não encontrado.'},
+                {'detail': tr(request, 'pptx.templateNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
         mappings = PptxComponentMapping.objects.filter(
@@ -479,7 +480,7 @@ class PptxComponentMappingView(APIView):
             template = PptxTemplate.objects.get(pk=pk, enabled=True)
         except PptxTemplate.DoesNotExist:
             return Response(
-                {'detail': 'Template não encontrado.'},
+                {'detail': tr(request, 'pptx.templateNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -496,7 +497,7 @@ class PptxComponentMappingView(APIView):
             )
         except PptxSlideLayout.DoesNotExist:
             return Response(
-                {'detail': 'Layout não encontrado.'},
+                {'detail': tr(request, 'pptx.layoutNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -569,7 +570,7 @@ class PptxComponentMappingDeleteView(APIView):
             template = PptxTemplate.objects.get(pk=pk, enabled=True)
         except PptxTemplate.DoesNotExist:
             return Response(
-                {'detail': 'Template não encontrado.'},
+                {'detail': tr(request, 'pptx.templateNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -586,7 +587,7 @@ class PptxComponentMappingDeleteView(APIView):
 
         if not deleted:
             return Response(
-                {'detail': 'Mapeamento não encontrado.'},
+                {'detail': tr(request, 'pptx.mappingNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -610,7 +611,7 @@ class PptxComponentMappingPlaceholdersView(APIView):
             )
         except PptxComponentMapping.DoesNotExist:
             return Response(
-                {'detail': 'Mapeamento não encontrado.'},
+                {'detail': tr(request, 'pptx.mappingNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -631,7 +632,7 @@ class PptxComponentMappingPlaceholdersView(APIView):
             )
         except PptxComponentMapping.DoesNotExist:
             return Response(
-                {'detail': 'Mapeamento não encontrado.'},
+                {'detail': tr(request, 'pptx.mappingNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 

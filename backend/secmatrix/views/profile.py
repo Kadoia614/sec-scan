@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
+from secmatrix.i18n import tr
 from secmatrix.models import PersonalAccessToken
 
 logger = logging.getLogger(__name__)
@@ -64,23 +65,23 @@ class ProfileUpdateView(APIView):
             current_password = data.get('current_password', '').strip()
             if not current_password:
                 return Response(
-                    {'detail': 'A senha atual é obrigatória para alterar a senha.'},
+                    {'detail': tr(request, 'profile.currentPasswordRequired')},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             if not user.check_password(current_password):
                 return Response(
-                    {'detail': 'Senha atual incorreta.'},
+                    {'detail': tr(request, 'profile.currentPasswordWrong')},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             confirm_password = data.get('confirm_password', '').strip()
             if new_password != confirm_password:
                 return Response(
-                    {'detail': 'A nova senha e a confirmação não conferem.'},
+                    {'detail': tr(request, 'profile.newPasswordMismatch')},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             if len(new_password) < 8:
                 return Response(
-                    {'detail': 'A nova senha deve ter pelo menos 8 caracteres.'},
+                    {'detail': tr(request, 'profile.passwordTooShort')},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             user.set_password(new_password)
@@ -177,14 +178,14 @@ class PersonalAccessTokenListCreateView(APIView):
         name = (request.data.get('name') or '').strip()
         if not name:
             return Response(
-                {'detail': 'O nome do token é obrigatório.'},
+                {'detail': tr(request, 'profile.tokenNameRequired')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         expires_at = request.data.get('expires_at')
         if not expires_at:
             return Response(
-                {'detail': 'A data de validade é obrigatória.'},
+                {'detail': tr(request, 'profile.tokenExpiryRequired')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -244,11 +245,11 @@ class PersonalAccessTokenRevokeView(APIView):
             )
         except PersonalAccessToken.DoesNotExist:
             return Response(
-                {'detail': 'Token não encontrado.'},
+                {'detail': tr(request, 'profile.tokenNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         pat.revoked = True
         pat.save(update_fields=['revoked', 'updated'])
 
-        return Response({'detail': 'Token revogado com sucesso.'})
+        return Response({'detail': tr(request, 'profile.tokenRevoked')})

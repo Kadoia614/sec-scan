@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
+from secmatrix.i18n import language_for, tr, translate
 from secmatrix.models import Pentest, Activity, Retest, RetestActivity, RetestEvidence
 from secmatrix.retest_serializers import (
     RetestListSerializer,
@@ -44,19 +45,19 @@ class RetestBaseView(APIView):
             pentest = Pentest.objects.visible_to(user).select_related('company').get(pk=pk, enabled=True)
         except Pentest.DoesNotExist:
             return None, Response(
-                {'detail': 'Teste de invasao nao encontrado.'},
+                {'detail': translate('pentest.notFound', language_for(user))},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         if write and pentest.closed:
             return None, Response(
-                {'detail': 'Este teste está encerrado e não pode ser alterado.'},
+                {'detail': translate('pentest.closed', language_for(user))},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
         if not self._can_view_pentest(user, pentest):
             return None, Response(
-                {'detail': 'Acesso negado.'},
+                {'detail': translate('error.accessDenied', language_for(user))},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -78,7 +79,7 @@ class RetestBaseView(APIView):
             )
         except RetestActivity.DoesNotExist:
             return None, None, Response(
-                {'detail': 'Apontamento do reteste nao encontrado.'},
+                {'detail': tr(request, 'retest.activityNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -152,7 +153,7 @@ class RetestDetailView(RetestBaseView):
             )
         except Retest.DoesNotExist:
             return Response(
-                {'detail': 'Reteste nao encontrado.'},
+                {'detail': tr(request, 'retest.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -176,7 +177,7 @@ class RetestDetailView(RetestBaseView):
             )
         except Retest.DoesNotExist:
             return Response(
-                {'detail': 'Reteste nao encontrado.'},
+                {'detail': tr(request, 'retest.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -203,7 +204,7 @@ class RetestDetailView(RetestBaseView):
             )
         except Retest.DoesNotExist:
             return Response(
-                {'detail': 'Reteste nao encontrado.'},
+                {'detail': tr(request, 'retest.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -287,7 +288,7 @@ class RetestEvidenceListCreateView(RetestBaseView):
         uploaded_file = request.FILES.get('file')
         if not uploaded_file:
             return Response(
-                {'detail': 'Nenhum arquivo enviado.'},
+                {'detail': tr(request, 'error.noFileSent')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -382,7 +383,7 @@ class RetestEvidenceDetailView(RetestBaseView):
             )
         except RetestEvidence.DoesNotExist:
             return None, Response(
-                {'detail': 'Evidência não encontrada.'},
+                {'detail': tr(request, 'activity.evidenceNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -409,7 +410,7 @@ class RetestEvidenceDetailView(RetestBaseView):
 
         if not evidence.file or not default_storage.exists(evidence.file.name):
             return Response(
-                {'detail': 'Arquivo não encontrado.'},
+                {'detail': tr(request, 'error.fileNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 

@@ -5,6 +5,7 @@ import { Card, CardHeader, CardContent } from "components/ui/card";
 import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
 import { Label } from "components/ui/label";
+import { useI18n } from "i18n";
 import api from "lib/api";
 
 const formatCnpj = (value) => {
@@ -64,6 +65,7 @@ function Toggle({ checked, onChange, label, description }) {
 }
 
 export default function CompanyForm() {
+  const { t } = useI18n();
   const { id } = useParams();
   const navigate = useNavigate();
   const isEditing = !!id;
@@ -132,11 +134,11 @@ export default function CompanyForm() {
           setPolicy(policyRes.data);
         })
         .catch(() => {
-          setError("Erro ao carregar empresa.");
+          setError(t("company.loadError"));
         })
         .finally(() => setFetching(false));
     }
-  }, [id, isEditing]);
+  }, [id, isEditing, t]);
 
   useEffect(() => {
     api
@@ -150,7 +152,7 @@ export default function CompanyForm() {
     setError("");
 
     if (cnpj && !validateCnpj(cnpj)) {
-      setError("CNPJ inválido.");
+      setError(t("company.cnpjInvalid"));
       return;
     }
 
@@ -175,7 +177,7 @@ export default function CompanyForm() {
         const messages = Object.values(detail).flat().join(" ");
         setError(messages);
       } else {
-        setError("Erro ao salvar empresa.");
+        setError(t("company.saveError"));
       }
     } finally {
       setLoading(false);
@@ -261,10 +263,10 @@ export default function CompanyForm() {
           setWhiteLabel(res.data);
           if (res.data.has_logo) loadLogoPreview();
         })
-        .catch(() => setWlError("Erro ao carregar configuração de white-label."))
+        .catch(() => setWlError(t("company.wlLoadError")))
         .finally(() => setWlLoading(false));
     }
-  }, [activeTab, id, isEditing, loadLogoPreview]);
+  }, [activeTab, id, isEditing, loadLogoPreview, t]);
 
   // Release the object URL when leaving the page
   useEffect(() => clearLogoPreview, [clearLogoPreview]);
@@ -295,10 +297,10 @@ export default function CompanyForm() {
       );
       setWhiteLabel(res.data);
       await loadLogoPreview();
-      setWlMsg("Logo enviada e ajustada com sucesso.");
+      setWlMsg(t("company.logoUploadSuccess"));
       setTimeout(() => setWlMsg(""), 3000);
     } catch (err) {
-      setWlError(wlApiError(err, "Erro ao enviar a logo."));
+      setWlError(wlApiError(err, t("company.logoUploadError")));
     } finally {
       setWlUploading(false);
     }
@@ -313,7 +315,7 @@ export default function CompanyForm() {
       setWhiteLabel(res.data);
       clearLogoPreview();
     } catch (err) {
-      setWlError(wlApiError(err, "Erro ao remover a logo."));
+      setWlError(wlApiError(err, t("company.logoRemoveError")));
     } finally {
       setWlUploading(false);
     }
@@ -329,10 +331,10 @@ export default function CompanyForm() {
         report_company_name: whiteLabel.report_company_name,
       });
       setWhiteLabel(res.data);
-      setWlMsg("Configuração de white-label salva com sucesso.");
+      setWlMsg(t("company.wlSaveSuccess"));
       setTimeout(() => setWlMsg(""), 3000);
     } catch (err) {
-      setWlError(wlApiError(err, "Erro ao salvar configuração de white-label."));
+      setWlError(wlApiError(err, t("company.wlSaveError")));
     } finally {
       setWlSaving(false);
     }
@@ -350,10 +352,10 @@ export default function CompanyForm() {
         blacklist_words: policy.blacklist_words,
       });
       setPolicy(res.data);
-      setPolicyMsg("Política de senha salva com sucesso.");
+      setPolicyMsg(t("company.policySaveSuccess"));
       setTimeout(() => setPolicyMsg(""), 3000);
     } catch {
-      setPolicyMsg("Erro ao salvar política de senha.");
+      setPolicyMsg(t("company.policySaveError"));
     } finally {
       setPolicySaving(false);
     }
@@ -367,11 +369,11 @@ export default function CompanyForm() {
     );
   }
 
-  const tabs = [{ id: "dados", label: "Dados" }];
+  const tabs = [{ id: "dados", label: t("company.tabData") }];
   if (isEditing) {
-    tabs.push({ id: "pentests", label: "Testes" });
-    tabs.push({ id: "white_label", label: "White-Label" });
-    tabs.push({ id: "password_policy", label: "Política de Senha" });
+    tabs.push({ id: "pentests", label: t("company.tabPentests") });
+    tabs.push({ id: "white_label", label: t("company.tabWhiteLabel") });
+    tabs.push({ id: "password_policy", label: t("company.tabPasswordPolicy") });
   }
 
   return (
@@ -381,16 +383,16 @@ export default function CompanyForm() {
         className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-4 transition-colors"
       >
         <ArrowLeft className="h-4 w-4" />
-        Voltar
+        {t("common.back")}
       </button>
 
       <h1 className="text-xl sm:text-2xl font-bold tracking-tight mb-1">
-        {isEditing ? "Editar Empresa" : "Nova Empresa"}
+        {isEditing ? t("company.editTitle") : t("company.new")}
       </h1>
       <p className="text-sm text-muted-foreground mb-6">
         {isEditing
-          ? "Altere os dados e configurações da empresa."
-          : "Preencha os dados para cadastrar uma nova empresa."}
+          ? t("company.editSubtitle")
+          : t("company.newSubtitle")}
       </p>
 
       {/* Tabs */}
@@ -419,18 +421,18 @@ export default function CompanyForm() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="company-name">Nome</Label>
+                  <Label htmlFor="company-name">{t("common.name")}</Label>
                   <Input
                     id="company-name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Nome da empresa"
+                    placeholder={t("company.namePlaceholder")}
                     required
                     autoFocus
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="company-cnpj">CNPJ</Label>
+                  <Label htmlFor="company-cnpj">{t("company.cnpj")}</Label>
                   <Input
                     id="company-cnpj"
                     value={cnpj}
@@ -439,7 +441,7 @@ export default function CompanyForm() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="company-report-language">Idioma do relatório</Label>
+                  <Label htmlFor="company-report-language">{t("company.reportLanguage")}</Label>
                   <select
                     id="company-report-language"
                     value={reportLanguage}
@@ -450,28 +452,27 @@ export default function CompanyForm() {
                     <option value="en">English</option>
                   </select>
                   <p className="text-xs text-muted-foreground">
-                    Idioma dos textos fixos do relatório e da geração de textos por IA.
+                    {t("company.reportLanguageHelp")}
                   </p>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="company-report-theme">Tema do relatório (PDF)</Label>
+                  <Label htmlFor="company-report-theme">{t("company.reportTheme")}</Label>
                   <select
                     id="company-report-theme"
                     value={reportTheme}
                     onChange={(e) => setReportTheme(e.target.value)}
                     className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                   >
-                    <option value="">Tema padrão do sistema</option>
-                    {themeOptions.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                        {t.is_default ? " (padrão)" : ""}
+                    <option value="">{t("company.reportThemeDefault")}</option>
+                    {themeOptions.map((theme) => (
+                      <option key={theme.id} value={theme.id}>
+                        {theme.name}
+                        {theme.is_default ? t("company.themeDefaultSuffix") : ""}
                       </option>
                     ))}
                   </select>
                   <p className="text-xs text-muted-foreground">
-                    Aparência (cores, capa, cabeçalho) do PDF. Em branco usa o
-                    tema padrão do sistema.
+                    {t("company.reportThemeHelp")}
                   </p>
                 </div>
               </div>
@@ -482,10 +483,10 @@ export default function CompanyForm() {
                   variant="outline"
                   onClick={() => navigate("/admin/companies")}
                 >
-                  Cancelar
+                  {t("common.cancel")}
                 </Button>
                 <Button type="submit" loading={loading}>
-                  {isEditing ? "Salvar" : "Criar"}
+                  {isEditing ? t("common.save") : t("common.create")}
                 </Button>
               </div>
             </form>
@@ -505,7 +506,7 @@ export default function CompanyForm() {
               <div className="text-center py-12">
                 <Swords className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
                 <p className="text-sm text-muted-foreground">
-                  Nenhum teste de invasão cadastrado para esta empresa.
+                  {t("company.noPentests")}
                 </p>
               </div>
             ) : (
@@ -514,22 +515,22 @@ export default function CompanyForm() {
                   <thead>
                     <tr className="border-b border-border bg-muted/50">
                       <th className="text-left px-4 py-3 font-medium text-muted-foreground">
-                        Nome
+                        {t("common.name")}
                       </th>
                       <th className="text-left px-4 py-3 font-medium text-muted-foreground">
-                        Tipo
+                        {t("company.pentestType")}
                       </th>
                       <th className="text-left px-4 py-3 font-medium text-muted-foreground">
-                        Período
+                        {t("company.period")}
                       </th>
                       <th className="text-center px-4 py-3 font-medium text-muted-foreground">
-                        Membros
+                        {t("company.members")}
                       </th>
                       <th className="text-center px-4 py-3 font-medium text-muted-foreground">
-                        Blue Team
+                        {t("company.blueTeam")}
                       </th>
                       <th className="text-right px-4 py-3 font-medium text-muted-foreground">
-                        Ações
+                        {t("common.actions")}
                       </th>
                     </tr>
                   </thead>
@@ -569,7 +570,7 @@ export default function CompanyForm() {
                                   : "bg-muted text-muted-foreground"
                               }`}
                             >
-                              {pentest.blue_team_enabled ? "Ativo" : "Inativo"}
+                              {pentest.blue_team_enabled ? t("company.active") : t("company.inactive")}
                             </span>
                           ) : (
                             <span className="text-muted-foreground text-xs">-</span>
@@ -580,7 +581,7 @@ export default function CompanyForm() {
                             <button
                               onClick={() => navigate(`/pentests/${pentest.id}`)}
                               className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                              title="Abrir"
+                              title={t("company.open")}
                             >
                               <Eye className="h-4 w-4" />
                             </button>
@@ -589,7 +590,7 @@ export default function CompanyForm() {
                                 navigate(`/pentests/${pentest.id}/edit`)
                               }
                               className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                              title="Editar"
+                              title={t("common.edit")}
                             >
                               <Pencil className="h-4 w-4" />
                             </button>
@@ -599,14 +600,14 @@ export default function CompanyForm() {
                                 api.get("/api/pentests/").then((res) => setAllPentests(res.data)).catch(() => {});
                               }}
                               className="p-1.5 rounded hover:bg-muted transition-colors text-blue-500"
-                              title="Merge"
+                              title={t("company.merge")}
                             >
                               <Layers className="h-4 w-4" />
                             </button>
                             <button
                               onClick={() => setDeletePentest(pentest)}
                               className="p-1.5 rounded hover:bg-muted transition-colors text-red-500"
-                              title="Excluir"
+                              title={t("common.delete")}
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -632,19 +633,19 @@ export default function CompanyForm() {
                   <Layers className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-semibold">Merge de testes</h2>
-                  <p className="text-xs text-muted-foreground">Destino: <strong>{mergePentest.name}</strong></p>
+                  <h2 className="text-lg font-semibold">{t("company.mergeTitle")}</h2>
+                  <p className="text-xs text-muted-foreground">{t("company.mergeDestination")}<strong>{mergePentest.name}</strong></p>
                 </div>
               </div>
               <p className="text-sm text-muted-foreground mb-4">
-                Selecione o teste de <strong>origem</strong>. Todos os dados serão migrados para este teste e o teste de origem será excluído.
+                {t("company.mergeSelectSource")}
               </p>
               <select
                 value={mergeSourceId}
                 onChange={(e) => setMergeSourceId(e.target.value)}
                 className="w-full h-9 rounded-md border border-input bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring mb-4"
               >
-                <option value="">Selecionar teste de origem...</option>
+                <option value="">{t("company.mergeSelectPlaceholder")}</option>
                 {allPentests.filter((p) => p.id !== mergePentest.id && p.enabled !== false).map((p) => (
                   <option key={p.id} value={p.id}>{p.name} — {p.company_name}</option>
                 ))}
@@ -652,12 +653,12 @@ export default function CompanyForm() {
               {mergeSourceId && (
                 <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 mb-4">
                   <p className="text-xs text-amber-400">
-                    O teste <strong>{allPentests.find((p) => p.id === mergeSourceId)?.name}</strong> será excluído após o merge. Esta ação não pode ser desfeita.
+                    {t("company.mergeWarningPrefix")}<strong>{allPentests.find((p) => p.id === mergeSourceId)?.name}</strong>{t("company.mergeWarningSuffix")}
                   </p>
                 </div>
               )}
               <div className="flex justify-end gap-3">
-                <Button variant="outline" onClick={() => { setMergePentest(null); setMergeSourceId(""); }} disabled={mergeLoading}>Cancelar</Button>
+                <Button variant="outline" onClick={() => { setMergePentest(null); setMergeSourceId(""); }} disabled={mergeLoading}>{t("common.cancel")}</Button>
                 <Button
                   disabled={!mergeSourceId || mergeLoading}
                   onClick={async () => {
@@ -675,7 +676,7 @@ export default function CompanyForm() {
                     }
                   }}
                 >
-                  {mergeLoading ? "Mesclando..." : "Confirmar merge"}
+                  {mergeLoading ? t("company.merging") : t("company.mergeConfirm")}
                 </Button>
               </div>
             </div>
@@ -691,12 +692,12 @@ export default function CompanyForm() {
               <div className="mx-auto w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-4">
                 <Trash2 className="h-5 w-5 text-red-600 dark:text-red-400" />
               </div>
-              <h2 className="text-lg font-semibold mb-2">Excluir teste?</h2>
+              <h2 className="text-lg font-semibold mb-2">{t("company.deletePentestTitle")}</h2>
               <p className="text-sm text-muted-foreground mb-6">
-                Tem certeza que deseja excluir <strong>{deletePentest.name}</strong>? Esta ação não pode ser desfeita.
+                {t("company.deleteConfirmPrefix")}<strong>{deletePentest.name}</strong>{t("company.deletePentestSuffix")}
               </p>
               <div className="flex justify-center gap-3">
-                <Button variant="outline" onClick={() => setDeletePentest(null)} disabled={deleteLoading}>Cancelar</Button>
+                <Button variant="outline" onClick={() => setDeletePentest(null)} disabled={deleteLoading}>{t("common.cancel")}</Button>
                 <Button
                   variant="destructive"
                   disabled={deleteLoading}
@@ -712,7 +713,7 @@ export default function CompanyForm() {
                     }
                   }}
                 >
-                  {deleteLoading ? "Excluindo..." : "Excluir"}
+                  {deleteLoading ? t("company.deleting") : t("common.delete")}
                 </Button>
               </div>
             </div>
@@ -739,9 +740,9 @@ export default function CompanyForm() {
               <div className="flex items-center gap-2">
                 <ImageIcon className="w-5 h-5 text-emerald-500" />
                 <div>
-                  <h2 className="text-lg font-semibold">White-Label</h2>
+                  <h2 className="text-lg font-semibold">{t("company.whiteLabel")}</h2>
                   <p className="text-sm text-muted-foreground">
-                    Substitui a logo e o nome da consultoria no PDF do relatório.
+                    {t("company.whiteLabelSubtitle")}
                   </p>
                 </div>
               </div>
@@ -755,11 +756,9 @@ export default function CompanyForm() {
                 <>
                   {/* Logo */}
                   <div className="space-y-3">
-                    <Label>Logo do relatório</Label>
+                    <Label>{t("company.reportLogo")}</Label>
                     <p className="text-xs text-muted-foreground">
-                      A imagem é recortada, redimensionada e convertida em PNG com
-                      fundo transparente no tamanho adequado para a capa. Formatos
-                      aceitos: PNG, JPG, GIF, BMP ou WEBP, até 5 MB.
+                      {t("company.logoHelp")}
                     </p>
 
                     <div className="flex flex-wrap items-center gap-4">
@@ -773,12 +772,12 @@ export default function CompanyForm() {
                         {logoPreview ? (
                           <img
                             src={logoPreview}
-                            alt="Logo do relatório"
+                            alt={t("company.reportLogo")}
                             className="max-h-[80px] max-w-[190px] object-contain"
                           />
                         ) : (
                           <span className="text-xs text-muted-foreground">
-                            Nenhuma logo enviada
+                            {t("company.noLogo")}
                           </span>
                         )}
                       </div>
@@ -804,7 +803,7 @@ export default function CompanyForm() {
                             }
                           >
                             <Upload className="w-4 h-4 mr-2" />
-                            {whiteLabel.has_logo ? "Substituir" : "Enviar logo"}
+                            {whiteLabel.has_logo ? t("company.replaceLogo") : t("company.uploadLogo")}
                           </Button>
                           {whiteLabel.has_logo && (
                             <Button
@@ -814,7 +813,7 @@ export default function CompanyForm() {
                               onClick={handleRemoveLogo}
                             >
                               <Trash2 className="w-4 h-4 mr-2" />
-                              Remover
+                              {t("common.remove")}
                             </Button>
                           )}
                         </div>
@@ -826,7 +825,7 @@ export default function CompanyForm() {
                         )}
                         {wlUploading && (
                           <p className="text-xs text-muted-foreground">
-                            Processando imagem...
+                            {t("company.processingImage")}
                           </p>
                         )}
                       </div>
@@ -835,7 +834,7 @@ export default function CompanyForm() {
 
                   {/* Nome no relatório */}
                   <div className="space-y-2 max-w-md">
-                    <Label htmlFor="white-label-name">Nome no relatório</Label>
+                    <Label htmlFor="white-label-name">{t("company.reportName")}</Label>
                     <Input
                       id="white-label-name"
                       value={whiteLabel.report_company_name || ""}
@@ -845,11 +844,10 @@ export default function CompanyForm() {
                           report_company_name: e.target.value,
                         })
                       }
-                      placeholder="Nome da consultoria"
+                      placeholder={t("company.consultancyNamePlaceholder")}
                     />
                     <p className="text-xs text-muted-foreground">
-                      Aparece no rodapé de confidencialidade e nas partes
-                      interessadas, no lugar do nome padrão do sistema.
+                      {t("company.reportNameHelp")}
                     </p>
                   </div>
 
@@ -858,29 +856,24 @@ export default function CompanyForm() {
                     onChange={(v) =>
                       setWhiteLabel({ ...whiteLabel, white_label_enabled: v })
                     }
-                    label="Ativar white-label"
-                    description="Exige uma logo enviada e um nome preenchido."
+                    label={t("company.enableWhiteLabel")}
+                    description={t("company.enableWhiteLabelDesc")}
                   />
 
                   <div className="flex justify-end pt-2">
                     <Button onClick={handleSaveWhiteLabel} loading={wlSaving}>
-                      Salvar White-Label
+                      {t("company.saveWhiteLabel")}
                     </Button>
                   </div>
 
                   <div className="rounded-lg bg-blue-500/10 border border-blue-500/30 p-4">
                     <h4 className="text-sm font-medium text-blue-400 mb-2">
-                      Sobre o White-Label
+                      {t("company.aboutWhiteLabel")}
                     </h4>
                     <ul className="text-xs text-blue-300/80 space-y-1">
-                      <li>- Aplica-se somente ao PDF gerado para esta empresa.</li>
-                      <li>
-                        - A logo enviada entra no rodapé da capa; o escudo e a marca
-                        d'água padrão deixam de ser exibidos.
-                      </li>
-                      <li>
-                        - Se desativado, o relatório volta a usar a marca padrão.
-                      </li>
+                      <li>{t("company.wlInfo1")}</li>
+                      <li>{t("company.wlInfo2")}</li>
+                      <li>{t("company.wlInfo3")}</li>
                     </ul>
                   </div>
                 </>
@@ -896,7 +889,7 @@ export default function CompanyForm() {
           {policyMsg && (
             <div
               className={`rounded-lg p-3 text-sm ${
-                policyMsg.includes("sucesso")
+                policyMsg === t("company.policySaveSuccess")
                   ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-400"
                   : "bg-red-500/10 border border-red-500/30 text-red-400"
               }`}
@@ -910,10 +903,9 @@ export default function CompanyForm() {
               <div className="flex items-center gap-2">
                 <Shield className="w-5 h-5 text-emerald-500" />
                 <div>
-                  <h2 className="text-lg font-semibold">Política de Senha</h2>
+                  <h2 className="text-lg font-semibold">{t("company.passwordPolicy")}</h2>
                   <p className="text-sm text-muted-foreground">
-                    Configuração específica para esta empresa. Tem precedência
-                    sobre a política do sistema.
+                    {t("company.passwordPolicySubtitle")}
                   </p>
                 </div>
               </div>
@@ -921,7 +913,7 @@ export default function CompanyForm() {
             <CardContent className="space-y-6">
               <div className="grid gap-6 md:grid-cols-2">
                 <div className="space-y-2">
-                  <Label htmlFor="policy-min-length">Comprimento Mínimo</Label>
+                  <Label htmlFor="policy-min-length">{t("company.minLength")}</Label>
                   <Input
                     id="policy-min-length"
                     type="number"
@@ -936,7 +928,7 @@ export default function CompanyForm() {
                     }
                   />
                   <p className="text-xs text-muted-foreground">
-                    Número mínimo de caracteres (8-40).
+                    {t("company.minLengthHelp")}
                   </p>
                 </div>
               </div>
@@ -947,36 +939,36 @@ export default function CompanyForm() {
                   onChange={(v) =>
                     setPolicy({ ...policy, require_uppercase: v })
                   }
-                  label="Exigir letra maiúscula"
-                  description="A senha deve conter ao menos uma letra maiúscula (A-Z)."
+                  label={t("company.requireUppercase")}
+                  description={t("company.requireUppercaseDesc")}
                 />
                 <Toggle
                   checked={policy.require_lowercase}
                   onChange={(v) =>
                     setPolicy({ ...policy, require_lowercase: v })
                   }
-                  label="Exigir letra minúscula"
-                  description="A senha deve conter ao menos uma letra minúscula (a-z)."
+                  label={t("company.requireLowercase")}
+                  description={t("company.requireLowercaseDesc")}
                 />
                 <Toggle
                   checked={policy.require_special_char}
                   onChange={(v) =>
                     setPolicy({ ...policy, require_special_char: v })
                   }
-                  label="Exigir caractere especial"
-                  description="A senha deve conter ao menos um caractere especial (!@#$%...)."
+                  label={t("company.requireSpecial")}
+                  description={t("company.requireSpecialDesc")}
                 />
               </div>
 
               {/* Blacklist Words */}
               <div className="space-y-3">
-                <Label>Palavras Bloqueadas</Label>
+                <Label>{t("company.blacklistWords")}</Label>
                 <p className="text-xs text-muted-foreground">
-                  Palavras que não podem estar contidas na senha.
+                  {t("company.blacklistWordsHelp")}
                 </p>
                 <div className="flex gap-2">
                   <Input
-                    placeholder="Ex: admin"
+                    placeholder={t("company.blacklistPlaceholder")}
                     value={newWord}
                     onChange={(e) => setNewWord(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && addWord()}
@@ -984,7 +976,7 @@ export default function CompanyForm() {
                   />
                   <Button variant="outline" onClick={addWord}>
                     <Plus className="w-4 h-4 mr-2" />
-                    Adicionar
+                    {t("common.add")}
                   </Button>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -1004,7 +996,7 @@ export default function CompanyForm() {
                   ))}
                   {getBlacklistWords().length === 0 && (
                     <p className="text-sm text-muted-foreground">
-                      Nenhuma palavra bloqueada.
+                      {t("company.noBlacklist")}
                     </p>
                   )}
                 </div>
@@ -1016,26 +1008,19 @@ export default function CompanyForm() {
                   loading={policySaving}
                   disabled={policyLoading}
                 >
-                  Salvar Política
+                  {t("company.savePolicy")}
                 </Button>
               </div>
 
               {/* Info */}
               <div className="rounded-lg bg-blue-500/10 border border-blue-500/30 p-4 mt-4">
                 <h4 className="text-sm font-medium text-blue-400 mb-2">
-                  Sobre a Política da Empresa
+                  {t("company.aboutPolicy")}
                 </h4>
                 <ul className="text-xs text-blue-300/80 space-y-1">
-                  <li>
-                    - Esta política se aplica apenas a usuários vinculados a esta
-                    empresa.
-                  </li>
-                  <li>
-                    - Tem precedência sobre a política geral do sistema.
-                  </li>
-                  <li>
-                    - Se não configurada, a política do sistema será utilizada.
-                  </li>
+                  <li>{t("company.policyInfo1")}</li>
+                  <li>{t("company.policyInfo2")}</li>
+                  <li>{t("company.policyInfo3")}</li>
                 </ul>
               </div>
             </CardContent>

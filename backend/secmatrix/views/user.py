@@ -8,6 +8,7 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 import pyotp
 
 from secmatrix.decorators import require_scope
+from secmatrix.i18n import language_for, tr, translate
 from secmatrix.mail import generate_random_password, send_new_user_email, send_password_reset_email
 from secmatrix.models import User, CompanyMember
 from secmatrix.serializers import UserManagementSerializer, UserCreateSerializer
@@ -57,7 +58,7 @@ class UserListCreateView(UserBaseView):
     def get(self, request):
         if not self._can_manage(request.user):
             return Response(
-                {'detail': 'Acesso negado.'},
+                {'detail': tr(request, 'error.accessDenied')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -79,7 +80,7 @@ class UserListCreateView(UserBaseView):
     def post(self, request):
         if not self._can_manage(request.user):
             return Response(
-                {'detail': 'Acesso negado.'},
+                {'detail': tr(request, 'error.accessDenied')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -91,7 +92,7 @@ class UserListCreateView(UserBaseView):
         is_admin_flag = data.get('is_admin', False)
         if is_admin_flag and not request.user.is_admin:
             return Response(
-                {'detail': 'Apenas administradores do sistema podem criar administradores.'},
+                {'detail': tr(request, 'user.onlyAdminCreateAdmin')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -150,7 +151,7 @@ class UserDetailView(UserBaseView):
             target = User.objects.get(pk=pk)
         except User.DoesNotExist:
             return None, Response(
-                {'detail': 'Usuário não encontrado.'},
+                {'detail': translate('error.userNotFound', language_for(requester))},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -158,7 +159,7 @@ class UserDetailView(UserBaseView):
         managed = self._get_managed_users(requester)
         if not managed.filter(pk=pk).exists():
             return None, Response(
-                {'detail': 'Acesso negado.'},
+                {'detail': translate('error.accessDenied', language_for(requester))},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -213,7 +214,7 @@ class UserDetailView(UserBaseView):
         # Only system admin can toggle is_admin
         if 'is_admin' in data and not request.user.is_admin:
             return Response(
-                {'detail': 'Apenas administradores do sistema podem alterar este campo.'},
+                {'detail': tr(request, 'user.onlyAdminChangeField')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -255,7 +256,7 @@ class UserDetailView(UserBaseView):
         # Prevent self-deletion
         if target.pk == request.user.pk:
             return Response(
-                {'detail': 'Você não pode excluir sua própria conta.'},
+                {'detail': tr(request, 'user.cannotDeleteSelf')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -284,7 +285,7 @@ class UserToggleActiveView(UserBaseView):
     def patch(self, request, pk):
         if not self._can_manage(request.user):
             return Response(
-                {'detail': 'Acesso negado.'},
+                {'detail': tr(request, 'error.accessDenied')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -292,7 +293,7 @@ class UserToggleActiveView(UserBaseView):
             target = User.objects.get(pk=pk)
         except User.DoesNotExist:
             return Response(
-                {'detail': 'Usuário não encontrado.'},
+                {'detail': tr(request, 'error.userNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -300,14 +301,14 @@ class UserToggleActiveView(UserBaseView):
         managed = self._get_managed_users(request.user)
         if not managed.filter(pk=pk).exists():
             return Response(
-                {'detail': 'Acesso negado.'},
+                {'detail': tr(request, 'error.accessDenied')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
         # Prevent self-blocking
         if target.pk == request.user.pk:
             return Response(
-                {'detail': 'Você não pode bloquear sua própria conta.'},
+                {'detail': tr(request, 'user.cannotBlockSelf')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -338,7 +339,7 @@ class UserResetPasswordView(UserBaseView):
     def post(self, request, pk):
         if not self._can_manage(request.user):
             return Response(
-                {'detail': 'Acesso negado.'},
+                {'detail': tr(request, 'error.accessDenied')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -346,14 +347,14 @@ class UserResetPasswordView(UserBaseView):
             target = User.objects.get(pk=pk)
         except User.DoesNotExist:
             return Response(
-                {'detail': 'Usuário não encontrado.'},
+                {'detail': tr(request, 'error.userNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         managed = self._get_managed_users(request.user)
         if not managed.filter(pk=pk).exists():
             return Response(
-                {'detail': 'Acesso negado.'},
+                {'detail': tr(request, 'error.accessDenied')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -366,4 +367,4 @@ class UserResetPasswordView(UserBaseView):
 
         send_password_reset_email(target, plain_password)
 
-        return Response({'detail': 'Senha redefinida e e-mail enviado com sucesso.'})
+        return Response({'detail': tr(request, 'user.passwordResetSuccess')})

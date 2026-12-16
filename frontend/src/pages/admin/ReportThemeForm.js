@@ -24,6 +24,7 @@ import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
 import { Label } from "components/ui/label";
 import { useAuth } from "contexts/AuthContext";
+import { useI18n } from "i18n";
 import api from "lib/api";
 
 const HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
@@ -146,6 +147,7 @@ const THEME_TABS = [
 // A collapsible textarea row (Markdown/HTML) matching the report-content
 // accordion style, used for the per-methodology default text.
 function MethodologyField({ label, value, onChange, defaultOpen }) {
+  const { t } = useI18n();
   const [open, setOpen] = useState(!!defaultOpen);
   const filled = !!(value && value.trim());
   return (
@@ -170,18 +172,11 @@ function MethodologyField({ label, value, onChange, defaultOpen }) {
             onChange={(e) => onChange(e.target.value)}
             rows={14}
             spellCheck={false}
-            placeholder={
-              "Texto padrão da metodologia (Markdown e/ou HTML)...\n\n" +
-              "## 2.1 Abordagem\nTexto...\n\n" +
-              "<table style=\"width:100%\">...</table>\n\n" +
-              "<img src=\"https://.../kill-chain.png\" style=\"width:100%\">"
-            }
+            placeholder={t("theme.methodologyPlaceholder")}
             className="w-full rounded-md border border-border bg-transparent px-2 py-1.5 text-sm font-mono"
           />
           <p className="text-xs text-muted-foreground">
-            Suporta Markdown e HTML. Use HTML para subitens, imagens
-            (&lt;img src="https://..." /&gt; ou data URI) e tabelas com layout
-            personalizado. Veja o resultado na pré-visualização ao lado.
+            {t("theme.methodologyFieldHelp")}
           </p>
         </div>
       )}
@@ -242,6 +237,7 @@ function Section({ icon: Icon, title, children }) {
 /* ---------- form page ---------- */
 
 export default function ReportThemeForm() {
+  const { t, tf } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
   const { id } = useParams();
@@ -269,9 +265,9 @@ export default function ReportThemeForm() {
     api
       .get(`/api/report-themes/${id}/`)
       .then((res) => setForm({ ...EMPTY_THEME, ...res.data }))
-      .catch(() => setErr("Falha ao carregar o tema."))
+      .catch(() => setErr(t("theme.loadError")))
       .finally(() => setFetching(false));
-  }, [id, isEditing]);
+  }, [id, isEditing, t]);
 
   useEffect(() => {
     api
@@ -298,7 +294,7 @@ export default function ReportThemeForm() {
   const addImage = (file) => {
     if (!file) return;
     if (file.size > MAX_IMAGE_BYTES) {
-      setErr("A imagem deve ter no máximo 4 MB.");
+      setErr(t("theme.imageTooLarge"));
       return;
     }
     const reader = new FileReader();
@@ -377,7 +373,7 @@ export default function ReportThemeForm() {
       window.open(url, "_blank");
       setTimeout(() => URL.revokeObjectURL(url), 60000);
     } catch {
-      setErr("Falha ao gerar o PDF de amostra.");
+      setErr(t("theme.pdfError"));
     } finally {
       setPdfLoading(false);
     }
@@ -416,13 +412,13 @@ export default function ReportThemeForm() {
         // Keep the current name and never import the default flag.
         setForm((f) => ({ ...f, ...next, is_default: f.is_default }));
         setErr("");
-        setMsg("Tema importado do arquivo. Revise e salve para aplicar.");
+        setMsg(t("theme.imported"));
       } catch {
-        setErr("Arquivo JSON inválido.");
+        setErr(t("theme.invalidJson"));
       }
     };
     reader.readAsText(file);
-  }, []);
+  }, [t]);
 
   const onImportChange = (e) => {
     const file = e.target.files?.[0];
@@ -449,7 +445,7 @@ export default function ReportThemeForm() {
           ? Object.entries(data)
               .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(" ") : v}`)
               .join(" | ")
-          : "Falha ao salvar o tema."
+          : t("theme.saveError")
       );
       setSaving(false);
     }
@@ -459,7 +455,7 @@ export default function ReportThemeForm() {
 
   if (!user?.is_admin) return <Navigate to="/dashboard" replace />;
   if (fetching)
-    return <div className="p-6 text-muted-foreground">Carregando…</div>;
+    return <div className="p-6 text-muted-foreground">{t("common.loading")}</div>;
 
   return (
     <div className="animate-fade-in space-y-4">
@@ -469,19 +465,19 @@ export default function ReportThemeForm() {
           <button
             onClick={() => navigate("/admin/report-themes")}
             className="p-1.5 rounded hover:bg-muted text-muted-foreground"
-            title="Voltar"
+            title={t("common.back")}
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
           <div className="min-w-0">
             <h1 className="text-xl font-bold tracking-tight truncate">
-              {isEditing ? "Editar tema" : "Novo tema"}
+              {isEditing ? t("theme.editTitle") : t("theme.newTitle")}
               {form.is_default && (
                 <Star className="inline w-4 h-4 ml-2 fill-current align-middle" />
               )}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Aparência do relatório PDF: cores, fontes, cabeçalho, rodapé e capa.
+              {t("theme.formSubtitle")}
             </p>
           </div>
         </div>
@@ -499,13 +495,13 @@ export default function ReportThemeForm() {
             onClick={() => fileInputRef.current?.click()}
             className="gap-2"
           >
-            <Upload className="w-4 h-4" /> Importar JSON
+            <Upload className="w-4 h-4" /> {t("theme.importJson")}
           </Button>
           <Button variant="outline" size="sm" onClick={exportJson} className="gap-2">
-            <FileDown className="w-4 h-4" /> Exportar JSON
+            <FileDown className="w-4 h-4" /> {t("theme.exportJson")}
           </Button>
           <Button onClick={save} loading={saving} className="gap-2">
-            <Save className="w-4 h-4" /> Salvar
+            <Save className="w-4 h-4" /> {t("common.save")}
           </Button>
         </div>
       </div>
@@ -527,27 +523,27 @@ export default function ReportThemeForm() {
         <div className="space-y-3">
           {/* Editing tabs */}
           <div className="flex flex-wrap gap-1 border-b border-border pb-2">
-            {THEME_TABS.map((t) => (
+            {THEME_TABS.map((tab) => (
               <button
-                key={t.id}
+                key={tab.id}
                 type="button"
-                onClick={() => setActiveThemeTab(t.id)}
+                onClick={() => setActiveThemeTab(tab.id)}
                 className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
-                  activeThemeTab === t.id
+                  activeThemeTab === tab.id
                     ? "bg-primary text-primary-foreground"
                     : "text-muted-foreground hover:bg-muted"
                 }`}
               >
-                {t.label}
+                {t(`theme.tab.${tab.id}`)}
               </button>
             ))}
           </div>
 
           {activeThemeTab === "design" && (
           <>
-          <Section icon={FileText} title="Geral">
+          <Section icon={FileText} title={t("theme.sectionGeneral")}>
             <div className="space-y-2">
-              <Label className="text-sm">Nome do tema</Label>
+              <Label className="text-sm">{t("theme.themeName")}</Label>
               <Input
                 value={form.name}
                 onChange={(e) => update("name", e.target.value)}
@@ -556,46 +552,46 @@ export default function ReportThemeForm() {
             {!form.is_default && (
               <div className="pt-2">
                 <Button variant="outline" size="sm" onClick={makeDefault} className="gap-2">
-                  <Star className="w-4 h-4" /> Definir como padrão do sistema
+                  <Star className="w-4 h-4" /> {t("theme.setDefault")}
                 </Button>
               </div>
             )}
             {form.is_default && (
               <p className="text-xs text-muted-foreground pt-1">
-                Este é o tema padrão do sistema.
+                {t("theme.isDefaultNote")}
               </p>
             )}
           </Section>
 
-          <Section icon={Palette} title="Cores">
+          <Section icon={Palette} title={t("theme.sectionColors")}>
             <ColorRow
-              label="Destaque (títulos, separadores)"
+              label={t("theme.colorPrimary")}
               value={form.color_primary}
               onChange={(v) => update("color_primary", v)}
             />
             <ColorRow
-              label="Texto do corpo"
+              label={t("theme.colorText")}
               value={form.color_text}
               onChange={(v) => update("color_text", v)}
             />
             <ColorRow
-              label="Cabeçalho da tabela (fundo)"
+              label={t("theme.colorTableHeaderBg")}
               value={form.color_table_header_bg}
               onChange={(v) => update("color_table_header_bg", v)}
             />
             <ColorRow
-              label="Cabeçalho da tabela (texto)"
+              label={t("theme.colorTableHeaderText")}
               value={form.color_table_header_text}
               onChange={(v) => update("color_table_header_text", v)}
             />
             <div className="pt-2 mt-1 border-t border-border">
               <p className="text-xs font-medium text-muted-foreground mb-1">
-                Paleta de severidade
+                {t("theme.severityPalette")}
               </p>
-              {RISK_KEYS.map(([k, label]) => (
+              {RISK_KEYS.map(([k]) => (
                 <ColorRow
                   key={k}
-                  label={label}
+                  label={t(`theme.risk.${k}`)}
                   value={form.risk_colors?.[k] || "#000000"}
                   onChange={(v) => updateRisk(k, v)}
                 />
@@ -603,15 +599,15 @@ export default function ReportThemeForm() {
             </div>
           </Section>
 
-          <Section icon={Type} title="Fontes">
+          <Section icon={Type} title={t("theme.sectionFonts")}>
             <div className="space-y-2">
-              <Label className="text-sm">Família (CSS font-family)</Label>
+              <Label className="text-sm">{t("theme.fontFamily")}</Label>
               <Input
                 value={form.font_family}
                 onChange={(e) => update("font_family", e.target.value)}
                 className="font-mono text-xs"
               />
-              <Label className="text-sm">Tamanho base (pt)</Label>
+              <Label className="text-sm">{t("theme.fontSizeBase")}</Label>
               <Input
                 type="number"
                 min={6}
@@ -631,60 +627,62 @@ export default function ReportThemeForm() {
 
           {activeThemeTab === "header_footer" && (
           <>
-          <Section icon={PanelTop} title="Cabeçalho">
+          <Section icon={PanelTop} title={t("theme.sectionHeader")}>
             <ToggleRow
-              label="Exibir cabeçalho"
+              label={t("theme.showHeader")}
               checked={form.header_enabled}
               onChange={(v) => update("header_enabled", v)}
             />
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
-                Texto (tags: {"{company}"}, {"{consultant}"}, {"{year}"}, {"{date}"}; vazio = padrão)
+                {t("theme.headerTextLabel")}
               </Label>
               <Input
                 value={form.header_text}
                 onChange={(e) => update("header_text", e.target.value)}
-                placeholder="Relatório técnico – **{company}**"
+                placeholder={t("theme.headerTextPlaceholder")}
               />
               <p className="text-[11px] text-muted-foreground">
-                Aceita <strong>**negrito**</strong> (usa a cor de Destaque) e{" "}
-                <em>*itálico*</em>.
+                {t("theme.mdHintBefore")}{" "}
+                <strong>{t("theme.mdBold")}</strong> {t("theme.mdHintMid")}{" "}
+                <em>{t("theme.mdItalic")}</em>.
               </p>
             </div>
             <ColorRow
-              label="Cor do cabeçalho"
+              label={t("theme.headerColor")}
               value={form.header_color}
               onChange={(v) => update("header_color", v)}
             />
             <ToggleRow
-              label="Linha divisória"
+              label={t("theme.rule")}
               checked={form.header_show_rule}
               onChange={(v) => update("header_show_rule", v)}
             />
           </Section>
 
-          <Section icon={PanelBottom} title="Rodapé">
+          <Section icon={PanelBottom} title={t("theme.sectionFooter")}>
             <ToggleRow
-              label="Exibir rodapé"
+              label={t("theme.showFooter")}
               checked={form.footer_enabled}
               onChange={(v) => update("footer_enabled", v)}
             />
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
-                Texto à esquerda (tags: {"{company}"}, {"{consultant}"}, {"{year}"}, {"{date}"}; vazio = padrão)
+                {t("theme.footerTextLabel")}
               </Label>
               <Input
                 value={form.footer_left_text}
                 onChange={(e) => update("footer_left_text", e.target.value)}
-                placeholder="© {year} {consultant}"
+                placeholder={t("theme.footerTextPlaceholder")}
               />
               <p className="text-[11px] text-muted-foreground">
-                Aceita <strong>**negrito**</strong> (usa a cor de Destaque) e{" "}
-                <em>*itálico*</em>.
+                {t("theme.mdHintBefore")}{" "}
+                <strong>{t("theme.mdBold")}</strong> {t("theme.mdHintMid")}{" "}
+                <em>{t("theme.mdItalic")}</em>.
               </p>
             </div>
             <ToggleRow
-              label="Numeração de páginas"
+              label={t("theme.pageNumbers")}
               checked={form.footer_show_page_numbers}
               onChange={(v) => update("footer_show_page_numbers", v)}
             />
@@ -695,26 +693,25 @@ export default function ReportThemeForm() {
 
           {activeThemeTab === "cover" && (
           <>
-          <Section icon={ImageIcon} title="Capa">
+          <Section icon={ImageIcon} title={t("theme.sectionCover")}>
             <ColorRow
-              label="Fundo da capa"
+              label={t("theme.coverBg")}
               value={form.color_cover_bg}
               onChange={(v) => update("color_cover_bg", v)}
             />
             <ColorRow
-              label="Título da capa"
+              label={t("theme.coverTitle")}
               value={form.color_cover_title}
               onChange={(v) => update("color_cover_title", v)}
             />
             <ColorRow
-              label="Destaque da capa"
+              label={t("theme.coverAccent")}
               value={form.color_cover_accent}
               onChange={(v) => update("color_cover_accent", v)}
             />
             <div className="space-y-1 pt-1">
               <Label className="text-xs text-muted-foreground">
-                Título customizado (vazio = padrão por idioma; use Enter para
-                quebrar linhas)
+                {t("theme.coverTitleOverride")}
               </Label>
               <textarea
                 value={form.cover_title_override}
@@ -724,73 +721,73 @@ export default function ReportThemeForm() {
               />
             </div>
             <div className="space-y-1 pt-1">
-              <Label className="text-xs text-muted-foreground">Layout da capa</Label>
+              <Label className="text-xs text-muted-foreground">{t("theme.coverLayoutLabel")}</Label>
               <select
                 value={form.cover_layout}
                 onChange={(e) => update("cover_layout", e.target.value)}
                 className="w-full h-9 rounded-md border border-border bg-transparent px-2 text-sm"
               >
-                {COVER_LAYOUTS.map(([v, l]) => (
+                {COVER_LAYOUTS.map(([v]) => (
                   <option key={v} value={v}>
-                    {l}
+                    {t(`theme.coverLayout.${v}`)}
                   </option>
                 ))}
               </select>
             </div>
             <div className="space-y-1 pt-1">
-              <Label className="text-xs text-muted-foreground">Posição do logo</Label>
+              <Label className="text-xs text-muted-foreground">{t("theme.logoPosLabel")}</Label>
               <select
                 value={form.cover_logo_position}
                 onChange={(e) => update("cover_logo_position", e.target.value)}
                 className="w-full h-9 rounded-md border border-border bg-transparent px-2 text-sm"
               >
-                {LOGO_POSITIONS.map(([v, l]) => (
+                {LOGO_POSITIONS.map(([v]) => (
                   <option key={v} value={v}>
-                    {l}
+                    {t(`theme.logoPos.${v}`)}
                   </option>
                 ))}
               </select>
             </div>
             <ToggleRow
-              label="Marca d'água"
+              label={t("theme.watermark")}
               checked={form.cover_show_watermark}
               onChange={(v) => update("cover_show_watermark", v)}
             />
 
             <div className="pt-2 mt-1 border-t border-border">
               <p className="text-xs font-medium text-muted-foreground mb-1">
-                Capa banner
+                {t("theme.coverBanner")}
               </p>
               <ToggleRow
-                label="Ocultar subtítulo/tipo (só título, cliente e data)"
+                label={t("theme.hideSubtitle")}
                 checked={form.cover_hide_subtitle}
                 onChange={(v) => update("cover_hide_subtitle", v)}
               />
               <ToggleRow
-                label="Nome do cliente em cor de destaque"
+                label={t("theme.clientAccent")}
                 checked={form.cover_client_accent}
                 onChange={(v) => update("cover_client_accent", v)}
               />
               <ToggleRow
-                label="Exibir data na capa"
+                label={t("theme.showDate")}
                 checked={form.cover_show_date}
                 onChange={(v) => update("cover_show_date", v)}
               />
               {form.cover_show_date && (
                 <div className="space-y-1 pt-1">
                   <Label className="text-xs text-muted-foreground">
-                    Data da capa (vazio = data do relatório)
+                    {t("theme.coverDateLabel")}
                   </Label>
                   <Input
                     value={form.cover_date_override}
                     onChange={(e) => update("cover_date_override", e.target.value)}
-                    placeholder="22/10/2026"
+                    placeholder={t("theme.coverDatePlaceholder")}
                   />
                 </div>
               )}
               <div className="space-y-1 pt-1">
                 <Label className="text-xs text-muted-foreground">
-                  Início do texto a partir do topo (mm; 0 = automático)
+                  {t("theme.coverContentTop")}
                 </Label>
                 <Input
                   type="number"
@@ -808,14 +805,14 @@ export default function ReportThemeForm() {
 
             <div className="pt-2 mt-1 border-t border-border">
               <ToggleRow
-                label="Linha divisória na capa (sob logo)"
+                label={t("theme.coverRule")}
                 checked={form.cover_header_rule}
                 onChange={(v) => update("cover_header_rule", v)}
               />
               {form.cover_header_rule && (
                 <div className="grid grid-cols-2 gap-2 pt-1">
                   <label className="text-xs text-muted-foreground">
-                    Posição (mm do topo)
+                    {t("theme.coverRuleMm")}
                     <Input
                       type="number"
                       value={form.cover_header_rule_mm}
@@ -830,7 +827,7 @@ export default function ReportThemeForm() {
                   </label>
                   <div className="self-end">
                     <ColorRow
-                      label="Cor"
+                      label={t("theme.color")}
                       value={form.cover_header_rule_color}
                       onChange={(v) => update("cover_header_rule_color", v)}
                     />
@@ -845,10 +842,10 @@ export default function ReportThemeForm() {
 
           {activeThemeTab === "severity" && (
           <>
-          <Section icon={Table2} title="Tabela de classificação por severidade">
+          <Section icon={Table2} title={t("theme.sectionSeverity")}>
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
-                Texto antes da tabela (opcional; use Enter para quebrar linhas)
+                {t("theme.sevIntro")}
               </Label>
               <textarea
                 value={form.severity_table_intro}
@@ -859,24 +856,24 @@ export default function ReportThemeForm() {
             </div>
 
             <ToggleRow
-              label="Com borda"
+              label={t("theme.sevBordered")}
               checked={form.severity_table_bordered}
               onChange={(v) => update("severity_table_bordered", v)}
             />
             <ToggleRow
-              label="Mostrar título das colunas"
+              label={t("theme.sevShowHeader")}
               checked={form.severity_table_show_header}
               onChange={(v) => update("severity_table_show_header", v)}
             />
             <ToggleRow
-              label="Mostrar range numérico (ex.: 9.0 – 10)"
+              label={t("theme.sevShowRange")}
               checked={form.severity_table_show_range}
               onChange={(v) => update("severity_table_show_range", v)}
             />
 
             <div className="space-y-1 pt-1">
               <Label className="text-xs text-muted-foreground">
-                Aplicação da cor da severidade
+                {t("theme.sevColorMode")}
               </Label>
               <select
                 value={form.severity_table_color_mode}
@@ -885,14 +882,14 @@ export default function ReportThemeForm() {
                 }
                 className="w-full h-9 rounded-md border border-border bg-transparent px-2 text-sm"
               >
-                <option value="background">Cor no fundo da célula</option>
-                <option value="text">Cor no texto</option>
+                <option value="background">{t("theme.sevColorModeBg")}</option>
+                <option value="text">{t("theme.sevColorModeText")}</option>
               </select>
             </div>
 
             <div className="space-y-1 pt-1">
               <Label className="text-xs text-muted-foreground">
-                Orientação do texto da severidade
+                {t("theme.sevOrientation")}
               </Label>
               <select
                 value={form.severity_table_orientation}
@@ -901,28 +898,24 @@ export default function ReportThemeForm() {
                 }
                 className="w-full h-9 rounded-md border border-border bg-transparent px-2 text-sm"
               >
-                <option value="horizontal">Horizontal</option>
-                <option value="vertical">Vertical</option>
+                <option value="horizontal">{t("theme.sevHorizontal")}</option>
+                <option value="vertical">{t("theme.sevVertical")}</option>
               </select>
             </div>
 
             {form.severity_table_show_range && (
               <div className="space-y-1 pt-2">
                 <Label className="text-xs text-muted-foreground">
-                  Ranges numéricos (vazio = padrão CVSS)
+                  {t("theme.sevRanges")}
                 </Label>
-                {[
-                  ["critical", "Crítica"],
-                  ["high", "Alta"],
-                  ["medium", "Média"],
-                  ["low", "Baixa"],
-                  ["info", "Informacional"],
-                ].map(([key, label]) => (
+                {["critical", "high", "medium", "low", "info"].map((key) => (
                   <div
                     key={key}
                     className="flex items-center justify-between gap-3 py-0.5"
                   >
-                    <span className="text-sm text-muted-foreground">{label}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {t(`theme.severity.${key}`)}
+                    </span>
                     <Input
                       value={(form.severity_table_ranges || {})[key] || ""}
                       onChange={(e) =>
@@ -931,7 +924,7 @@ export default function ReportThemeForm() {
                           [key]: e.target.value,
                         })
                       }
-                      placeholder="padrão"
+                      placeholder={t("theme.sevRangeDefaultPlaceholder")}
                       className="w-32 h-8"
                     />
                   </div>
@@ -945,16 +938,14 @@ export default function ReportThemeForm() {
 
           {activeThemeTab === "cover" && (
           <>
-          <Section icon={ImagePlus} title="Imagens da capa">
+          <Section icon={ImagePlus} title={t("theme.sectionCoverImages")}>
             <ToggleRow
-              label="Ocultar arte padrão da capa"
+              label={t("theme.hideDefaultArt")}
               checked={form.cover_hide_default_art}
               onChange={(v) => update("cover_hide_default_art", v)}
             />
             <p className="text-xs text-muted-foreground pb-1">
-              Imagens ficam embutidas no tema (viajam no export/import JSON).
-              Use “fundo” para preencher a capa inteira, ou “ancorado” para
-              posicionar (logo, marca d'água) por canto, deslocamento e tamanho.
+              {t("theme.imagesHelp")}
             </p>
 
             {(form.images || []).map((im, idx) => (
@@ -972,7 +963,7 @@ export default function ReportThemeForm() {
                     <Input
                       value={im.name || ""}
                       onChange={(e) => updateImage(idx, "name", e.target.value)}
-                      placeholder="Nome da imagem"
+                      placeholder={t("theme.imageName")}
                       className="h-8"
                     />
                     <div className="flex items-center gap-2">
@@ -981,9 +972,9 @@ export default function ReportThemeForm() {
                         onChange={(e) => updateImage(idx, "mode", e.target.value)}
                         className="h-8 rounded-md border border-border bg-transparent px-2 text-xs flex-1"
                       >
-                        <option value="anchored">Ancorado</option>
-                        <option value="background">Fundo (capa inteira)</option>
-                        <option value="band">Faixa (largura total)</option>
+                        <option value="anchored">{t("theme.imgMode.anchored")}</option>
+                        <option value="background">{t("theme.imgMode.background")}</option>
+                        <option value="band">{t("theme.imgMode.band")}</option>
                       </select>
                       <label className="flex items-center gap-1 text-xs text-muted-foreground">
                         <input
@@ -994,12 +985,12 @@ export default function ReportThemeForm() {
                           }
                           className="h-3.5 w-3.5"
                         />
-                        Ativa
+                        {t("theme.imgEnabled")}
                       </label>
                       <button
                         onClick={() => removeImage(idx)}
                         className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-900/20 text-muted-foreground hover:text-red-600"
-                        title="Remover"
+                        title={t("common.remove")}
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
@@ -1010,18 +1001,18 @@ export default function ReportThemeForm() {
                 {im.mode === "band" && (
                   <div className="grid grid-cols-2 gap-2">
                     <label className="text-xs text-muted-foreground">
-                      Borda
+                      {t("theme.bandEdge")}
                       <select
                         value={im.band_edge || "bottom"}
                         onChange={(e) => updateImage(idx, "band_edge", e.target.value)}
                         className="mt-0.5 w-full h-8 rounded-md border border-border bg-transparent px-2 text-xs"
                       >
-                        <option value="bottom">Inferior</option>
-                        <option value="top">Superior</option>
+                        <option value="bottom">{t("theme.bandBottom")}</option>
+                        <option value="top">{t("theme.bandTop")}</option>
                       </select>
                     </label>
                     <label className="text-xs text-muted-foreground">
-                      Altura (mm)
+                      {t("theme.heightMm")}
                       <Input
                         type="number"
                         value={im.height_mm}
@@ -1032,7 +1023,7 @@ export default function ReportThemeForm() {
                       />
                     </label>
                     <label className="text-xs text-muted-foreground col-span-2">
-                      Afastamento da borda (mm)
+                      {t("theme.bandOffset")}
                       <Input
                         type="number"
                         value={im.offset_y_mm}
@@ -1048,21 +1039,21 @@ export default function ReportThemeForm() {
                 {im.mode === "anchored" && (
                   <div className="grid grid-cols-2 gap-2">
                     <label className="text-xs text-muted-foreground col-span-2">
-                      Âncora
+                      {t("theme.anchorLabel")}
                       <select
                         value={im.anchor}
                         onChange={(e) => updateImage(idx, "anchor", e.target.value)}
                         className="mt-0.5 w-full h-8 rounded-md border border-border bg-transparent px-2 text-xs"
                       >
-                        {IMAGE_ANCHORS.map(([v, l]) => (
+                        {IMAGE_ANCHORS.map(([v]) => (
                           <option key={v} value={v}>
-                            {l}
+                            {t(`theme.anchor.${v}`)}
                           </option>
                         ))}
                       </select>
                     </label>
                     <label className="text-xs text-muted-foreground">
-                      Desloc. X (mm)
+                      {t("theme.offsetXMm")}
                       <Input
                         type="number"
                         value={im.offset_x_mm}
@@ -1073,7 +1064,7 @@ export default function ReportThemeForm() {
                       />
                     </label>
                     <label className="text-xs text-muted-foreground">
-                      Desloc. Y (mm)
+                      {t("theme.offsetYMm")}
                       <Input
                         type="number"
                         value={im.offset_y_mm}
@@ -1084,7 +1075,7 @@ export default function ReportThemeForm() {
                       />
                     </label>
                     <label className="text-xs text-muted-foreground">
-                      Largura (mm, 0=auto)
+                      {t("theme.widthMmAuto")}
                       <Input
                         type="number"
                         value={im.width_mm}
@@ -1095,7 +1086,7 @@ export default function ReportThemeForm() {
                       />
                     </label>
                     <label className="text-xs text-muted-foreground">
-                      Altura (mm, 0=auto)
+                      {t("theme.heightMmAuto")}
                       <Input
                         type="number"
                         value={im.height_mm}
@@ -1109,7 +1100,7 @@ export default function ReportThemeForm() {
                 )}
 
                 <label className="block text-xs text-muted-foreground">
-                  Opacidade: {im.opacity}%
+                  {tf("theme.opacity", { value: im.opacity })}
                   <input
                     type="range"
                     min={0}
@@ -1141,26 +1132,21 @@ export default function ReportThemeForm() {
               onClick={() => imageInputRef.current?.click()}
               className="gap-2 w-full"
             >
-              <ImagePlus className="w-4 h-4" /> Adicionar imagem
+              <ImagePlus className="w-4 h-4" /> {t("theme.addImage")}
             </Button>
           </Section>
           </>
           )}
 
           {activeThemeTab === "methodology" && (
-            <Section icon={FileText} title="Metodologia por framework">
+            <Section icon={FileText} title={t("theme.sectionMethodology")}>
               <p className="text-xs text-muted-foreground">
-                Defina o texto padrão da seção "Metodologia" do relatório para
-                cada framework. Ele é usado quando o teste utiliza o framework
-                correspondente e não possui um texto de metodologia próprio (aba
-                Conteúdo do teste). Quando o teste tem mais de um framework, é
-                usado o de maior prioridade com conteúdo preenchido. A
-                pré-visualização ao lado mostra o primeiro framework preenchido.
+                {t("theme.methodologyHelp")}
               </p>
               <div className="space-y-2">
                 {frameworks.length === 0 && (
                   <p className="text-xs text-muted-foreground">
-                    Nenhum framework disponível.
+                    {t("theme.noFrameworks")}
                   </p>
                 )}
                 {frameworks.map((fw, i) => (
@@ -1181,7 +1167,7 @@ export default function ReportThemeForm() {
         <div className="space-y-2 lg:sticky lg:top-4 self-start">
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium flex items-center gap-2">
-              Pré-visualização
+              {t("theme.preview")}
               {previewing && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
             </span>
             <Button
@@ -1192,13 +1178,13 @@ export default function ReportThemeForm() {
               className="gap-2"
             >
               <Download className="w-4 h-4" />
-              {pdfLoading ? "Gerando…" : "Gerar PDF"}
+              {pdfLoading ? t("theme.generating") : t("theme.generatePdf")}
             </Button>
           </div>
           <div className="relative border border-border rounded-md overflow-hidden bg-white">
             {previewPdfUrl ? (
               <iframe
-                title="Pré-visualização do tema"
+                title={t("theme.previewTitle")}
                 src={`${previewPdfUrl}#toolbar=0&navpanes=0&view=FitH`}
                 className="w-full"
                 style={{ height: "80vh", border: "none" }}
@@ -1209,8 +1195,8 @@ export default function ReportThemeForm() {
                 style={{ height: "80vh" }}
               >
                 {previewError
-                  ? "Falha ao gerar a pré-visualização."
-                  : "Gerando pré-visualização…"}
+                  ? t("theme.previewError")
+                  : t("theme.previewing")}
               </div>
             )}
             {previewing && previewPdfUrl && (
@@ -1220,9 +1206,7 @@ export default function ReportThemeForm() {
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            A pré-visualização é o PDF real, gerado a cada alteração (com um
-            pequeno atraso), então cabeçalho, rodapé, capa, numeração e quebras
-            de página aparecem exatamente como no relatório final.
+            {t("theme.previewHelp")}
           </p>
         </div>
       </div>

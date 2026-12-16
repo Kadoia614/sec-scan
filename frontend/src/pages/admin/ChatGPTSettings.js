@@ -15,6 +15,7 @@ import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
 import { Label } from "components/ui/label";
 import { useAuth } from "contexts/AuthContext";
+import { useI18n } from "i18n";
 import api from "lib/api";
 
 const modelOptions = [
@@ -26,6 +27,7 @@ const modelOptions = [
 ];
 
 export default function ChatGPTSettings() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const [settings, setSettings] = useState({
     api_key: "",
@@ -37,6 +39,7 @@ export default function ChatGPTSettings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState("");
+  const [saveOk, setSaveOk] = useState(false);
   const [showApiKey, setShowApiKey] = useState(false);
 
   useEffect(() => {
@@ -57,10 +60,12 @@ export default function ChatGPTSettings() {
     try {
       const res = await api.put("/api/chatgpt-settings/", settings);
       setSettings(res.data);
-      setSaveMsg("Configurações salvas com sucesso.");
+      setSaveOk(true);
+      setSaveMsg(t("chatgpt.saveSuccess"));
       setTimeout(() => setSaveMsg(""), 3000);
     } catch {
-      setSaveMsg("Erro ao salvar configurações.");
+      setSaveOk(false);
+      setSaveMsg(t("chatgpt.saveError"));
     } finally {
       setSaving(false);
     }
@@ -72,25 +77,25 @@ export default function ChatGPTSettings() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">ChatGPT</h1>
           <p className="text-muted-foreground mt-2 flex items-center gap-2">
-            Configure a integração com a API do ChatGPT para geração de textos
+            {t("chatgpt.subtitle")}
             {loading && (
               <span className="flex items-center gap-1 text-xs">
                 <RefreshCw className="w-3 h-3 animate-spin" />
-                Carregando...
+                {t("chatgpt.loading")}
               </span>
             )}
           </p>
         </div>
         <Button onClick={handleSave} disabled={saving || loading}>
           <Save className="w-4 h-4 mr-2" />
-          {saving ? "Salvando..." : "Salvar Configurações"}
+          {saving ? t("chatgpt.saving") : t("chatgpt.saveButton")}
         </Button>
       </div>
 
       {saveMsg && (
         <div
           className={`rounded-lg p-3 text-sm ${
-            saveMsg.includes("sucesso")
+            saveOk
               ? "bg-emerald-500/10 border border-emerald-500/30 text-emerald-400"
               : "bg-red-500/10 border border-red-500/30 text-red-400"
           }`}
@@ -105,9 +110,9 @@ export default function ChatGPTSettings() {
           <div className="flex items-center gap-2">
             <Key className="w-5 h-5 text-emerald-500" />
             <div>
-              <h2 className="text-lg font-semibold">Configuração da API</h2>
+              <h2 className="text-lg font-semibold">{t("chatgpt.apiConfig")}</h2>
               <p className="text-sm text-muted-foreground">
-                Dados de conexão com a API do OpenAI
+                {t("chatgpt.apiConfigDesc")}
               </p>
             </div>
           </div>
@@ -115,7 +120,7 @@ export default function ChatGPTSettings() {
         <CardContent className="space-y-6">
           {/* API Key */}
           <div className="space-y-2">
-            <Label htmlFor="api_key">Chave da API (API Key)</Label>
+            <Label htmlFor="api_key">{t("chatgpt.apiKeyLabel")}</Label>
             <div className="relative">
               <Input
                 id="api_key"
@@ -140,14 +145,14 @@ export default function ChatGPTSettings() {
               </button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Sua chave de API do OpenAI. Obtenha em platform.openai.com
+              {t("chatgpt.apiKeyHint")}
             </p>
           </div>
 
           <div className="grid gap-6 md:grid-cols-3">
             {/* Model */}
             <div className="space-y-2">
-              <Label htmlFor="model">Modelo</Label>
+              <Label htmlFor="model">{t("chatgpt.model")}</Label>
               <select
                 id="model"
                 value={settings.model}
@@ -163,13 +168,13 @@ export default function ChatGPTSettings() {
                 ))}
               </select>
               <p className="text-xs text-muted-foreground">
-                Modelo do ChatGPT a ser utilizado.
+                {t("chatgpt.modelHint")}
               </p>
             </div>
 
             {/* Temperature */}
             <div className="space-y-2">
-              <Label htmlFor="temperature">Temperatura</Label>
+              <Label htmlFor="temperature">{t("chatgpt.temperature")}</Label>
               <Input
                 id="temperature"
                 type="number"
@@ -185,13 +190,13 @@ export default function ChatGPTSettings() {
                 }
               />
               <p className="text-xs text-muted-foreground">
-                Criatividade da resposta (0 = preciso, 2 = criativo).
+                {t("chatgpt.temperatureHint")}
               </p>
             </div>
 
             {/* Max Tokens */}
             <div className="space-y-2">
-              <Label htmlFor="max_tokens">Máximo de Tokens</Label>
+              <Label htmlFor="max_tokens">{t("chatgpt.maxTokens")}</Label>
               <Input
                 id="max_tokens"
                 type="number"
@@ -207,7 +212,7 @@ export default function ChatGPTSettings() {
                 }
               />
               <p className="text-xs text-muted-foreground">
-                Limite de tokens na resposta (256-16384).
+                {t("chatgpt.maxTokensHint")}
               </p>
             </div>
           </div>
@@ -222,14 +227,14 @@ export default function ChatGPTSettings() {
             <div>
               <h2 className="text-lg font-semibold">Prompt</h2>
               <p className="text-sm text-muted-foreground">
-                Instrução enviada à IA para geração dos textos do relatório
+                {t("chatgpt.promptDesc")}
               </p>
             </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="prompt">Prompt do Sistema</Label>
+            <Label htmlFor="prompt">{t("chatgpt.promptLabel")}</Label>
             <textarea
               id="prompt"
               value={settings.prompt}
@@ -238,12 +243,10 @@ export default function ChatGPTSettings() {
               }
               rows={12}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring resize-y font-mono"
-              placeholder="Instrução para a IA..."
+              placeholder={t("chatgpt.promptPlaceholder")}
             />
             <p className="text-xs text-muted-foreground">
-              Este prompt é enviado como instrução de sistema. Os dados do teste
-              (atividades, evidências, textos atuais) são enviados
-              automaticamente como conteúdo do usuário.
+              {t("chatgpt.promptHint")}
             </p>
           </div>
         </CardContent>
@@ -253,30 +256,17 @@ export default function ChatGPTSettings() {
       <div className="rounded-lg bg-blue-500/10 border border-blue-500/30 p-4">
         <h4 className="text-sm font-medium text-blue-400 mb-2 flex items-center gap-2">
           <Bot className="w-4 h-4" />
-          Como funciona
+          {t("chatgpt.howItWorks")}
         </h4>
         <ul className="text-xs text-blue-300/80 space-y-1">
           <li>
-            - O botão <strong>"Gerar textos por IA"</strong> na tela de edição
-            do teste envia os dados do teste para a API do ChatGPT.
+            {t("chatgpt.how1Prefix")} <strong>{t("chatgpt.how1Btn")}</strong>{" "}
+            {t("chatgpt.how1Suffix")}
           </li>
-          <li>
-            - A IA analisa as atividades, apontamentos e textos existentes e
-            gera/melhora os textos das seções do relatório.
-          </li>
-          <li>
-            - Os textos gerados são salvos automaticamente nos campos Overview,
-            Contexto e Escopo, Metodologia, Observações de Melhoria e
-            Considerações Finais.
-          </li>
-          <li>
-            - Após a geração, você pode revisar e ajustar os textos antes de
-            gerar o relatório final.
-          </li>
-          <li>
-            - A API Key é armazenada de forma segura e utilizada apenas para
-            comunicação com a OpenAI.
-          </li>
+          <li>{t("chatgpt.how2")}</li>
+          <li>{t("chatgpt.how3")}</li>
+          <li>{t("chatgpt.how4")}</li>
+          <li>{t("chatgpt.how5")}</li>
         </ul>
       </div>
     </div>

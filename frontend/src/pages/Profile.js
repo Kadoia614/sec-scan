@@ -8,9 +8,11 @@ import { Input } from "components/ui/input";
 import { DateTimeInput } from "components/ui/DateTimeInput";
 import { Label } from "components/ui/label";
 import { useAuth } from "contexts/AuthContext";
+import { useI18n } from "i18n";
 import api from "lib/api";
 
 function RevokeTokenModal({ token, onClose, onConfirm }) {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const handleRevoke = async () => {
     setLoading(true);
@@ -23,16 +25,15 @@ function RevokeTokenModal({ token, onClose, onConfirm }) {
           <div className="mx-auto w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center mb-4">
             <Trash2 className="h-5 w-5 text-red-600 dark:text-red-400" />
           </div>
-          <h2 className="text-lg font-semibold mb-2">Revogar token?</h2>
+          <h2 className="text-lg font-semibold mb-2">{t("profile.revokeTitle")}</h2>
           <p className="text-sm text-muted-foreground mb-6">
-            Tem certeza que deseja revogar <strong>{token.name}</strong>?
-            Qualquer integração que utilize este token deixará de funcionar.
+            {t("profile.revokeConfirmPrefix")}<strong>{token.name}</strong>{t("profile.revokeConfirmSuffix")}
           </p>
           <div className="flex justify-center gap-3">
-            <Button variant="outline" onClick={onClose}>Cancelar</Button>
+            <Button variant="outline" onClick={onClose}>{t("common.cancel")}</Button>
             <Button variant="destructive" onClick={handleRevoke} disabled={loading}>
               {loading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-              Revogar
+              {t("profile.revoke")}
             </Button>
           </div>
         </div>
@@ -42,6 +43,7 @@ function RevokeTokenModal({ token, onClose, onConfirm }) {
 }
 
 export default function Profile() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("profile");
 
@@ -88,11 +90,11 @@ export default function Profile() {
     setProfileSuccess("");
 
     if (newPassword && !currentPassword) {
-      setProfileError("Informe a senha atual para alterar a senha.");
+      setProfileError(t("profile.errCurrentPwRequired"));
       return;
     }
     if (newPassword && newPassword !== confirmPassword) {
-      setProfileError("A nova senha e a confirmação não conferem.");
+      setProfileError(t("profile.errPwMismatch"));
       return;
     }
 
@@ -105,13 +107,13 @@ export default function Profile() {
         data.confirm_password = confirmPassword;
       }
       await api.put("/api/profile/", data);
-      setProfileSuccess("Perfil atualizado com sucesso.");
+      setProfileSuccess(t("profile.saveSuccess"));
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
       setTimeout(() => setProfileSuccess(""), 5000);
     } catch (err) {
-      setProfileError(err.response?.data?.detail || "Erro ao atualizar perfil.");
+      setProfileError(err.response?.data?.detail || t("profile.saveError"));
     } finally {
       setProfileLoading(false);
     }
@@ -123,11 +125,11 @@ export default function Profile() {
     setCreatedToken(null);
 
     if (!newTokenName.trim()) {
-      setTokenError("Informe um nome para o token.");
+      setTokenError(t("profile.errTokenName"));
       return;
     }
     if (!newTokenExpiry) {
-      setTokenError("Informe a data de validade.");
+      setTokenError(t("profile.errTokenExpiry"));
       return;
     }
 
@@ -144,7 +146,7 @@ export default function Profile() {
       setNewTokenExpiry("");
       fetchTokens();
     } catch (err) {
-      setTokenError(err.response?.data?.detail || "Erro ao criar token.");
+      setTokenError(err.response?.data?.detail || t("profile.createTokenError"));
     } finally {
       setCreatingToken(false);
     }
@@ -165,15 +167,15 @@ export default function Profile() {
   };
 
   const tabs = [
-    { id: "profile", label: "Perfil" },
-    { id: "tokens", label: "Tokens de Acesso" },
+    { id: "profile", label: t("profile.tabProfile") },
+    { id: "tokens", label: t("profile.tabTokens") },
   ];
 
   return (
     <div className="animate-fade-in">
-      <h1 className="text-xl sm:text-2xl font-bold tracking-tight mb-1">Minha Conta</h1>
+      <h1 className="text-xl sm:text-2xl font-bold tracking-tight mb-1">{t("profile.title")}</h1>
       <p className="text-sm text-muted-foreground mb-6">
-        Gerencie seus dados pessoais e tokens de acesso.
+        {t("profile.subtitle")}
       </p>
 
       {/* Tabs */}
@@ -199,50 +201,50 @@ export default function Profile() {
           <CardHeader>
             <div className="flex items-center gap-2">
               <User className="h-5 w-5 text-muted-foreground" />
-              <h2 className="text-lg font-semibold">Dados Pessoais</h2>
+              <h2 className="text-lg font-semibold">{t("profile.personalData")}</h2>
             </div>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleProfileSave} className="space-y-4 max-w-lg">
               <div className="space-y-2">
-                <Label>E-mail</Label>
+                <Label>{t("common.email")}</Label>
                 <Input value={user?.email || ""} disabled className="bg-muted" />
-                <p className="text-xs text-muted-foreground">O e-mail não pode ser alterado.</p>
+                <p className="text-xs text-muted-foreground">{t("profile.emailLocked")}</p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="first-name">Nome</Label>
+                  <Label htmlFor="first-name">{t("common.name")}</Label>
                   <Input
                     id="first-name"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    placeholder="Seu nome"
+                    placeholder={t("profile.firstNamePlaceholder")}
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="last-name">Sobrenome</Label>
+                  <Label htmlFor="last-name">{t("profile.lastName")}</Label>
                   <Input
                     id="last-name"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    placeholder="Seu sobrenome"
+                    placeholder={t("profile.lastNamePlaceholder")}
                   />
                 </div>
               </div>
 
               <div className="border-t border-border pt-4 mt-4">
-                <h3 className="text-sm font-semibold mb-3">Alterar Senha</h3>
+                <h3 className="text-sm font-semibold mb-3">{t("profile.changePassword")}</h3>
                 <div className="space-y-3">
                   <div className="space-y-2">
-                    <Label htmlFor="current-pw">Senha Atual</Label>
+                    <Label htmlFor="current-pw">{t("profile.currentPassword")}</Label>
                     <div className="relative">
                       <Input
                         id="current-pw"
                         type={showCurrentPw ? "text" : "password"}
                         value={currentPassword}
                         onChange={(e) => setCurrentPassword(e.target.value)}
-                        placeholder="Sua senha atual"
+                        placeholder={t("profile.currentPasswordPlaceholder")}
                       />
                       <button
                         type="button"
@@ -254,14 +256,14 @@ export default function Profile() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="new-pw">Nova Senha</Label>
+                    <Label htmlFor="new-pw">{t("profile.newPassword")}</Label>
                     <div className="relative">
                       <Input
                         id="new-pw"
                         type={showNewPw ? "text" : "password"}
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder="Nova senha (mín. 8 caracteres)"
+                        placeholder={t("profile.newPasswordPlaceholder")}
                       />
                       <button
                         type="button"
@@ -273,13 +275,13 @@ export default function Profile() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="confirm-pw">Confirmar Nova Senha</Label>
+                    <Label htmlFor="confirm-pw">{t("profile.confirmPassword")}</Label>
                     <Input
                       id="confirm-pw"
                       type="password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Confirme a nova senha"
+                      placeholder={t("profile.confirmPasswordPlaceholder")}
                     />
                   </div>
                 </div>
@@ -291,7 +293,7 @@ export default function Profile() {
               <div className="flex justify-end pt-2">
                 <Button type="submit" disabled={profileLoading}>
                   {profileLoading && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                  Salvar
+                  {t("common.save")}
                 </Button>
               </div>
             </form>
@@ -307,35 +309,35 @@ export default function Profile() {
             <CardHeader>
               <div className="flex items-center gap-2">
                 <Plus className="h-5 w-5 text-muted-foreground" />
-                <h2 className="text-lg font-semibold">Novo Token de Acesso</h2>
+                <h2 className="text-lg font-semibold">{t("profile.newToken")}</h2>
               </div>
             </CardHeader>
             <CardContent>
               <form onSubmit={handleCreateToken} className="space-y-4 max-w-lg">
                 <div className="space-y-2">
-                  <Label htmlFor="token-name">Nome</Label>
+                  <Label htmlFor="token-name">{t("common.name")}</Label>
                   <Input
                     id="token-name"
                     value={newTokenName}
                     onChange={(e) => setNewTokenName(e.target.value)}
-                    placeholder="Ex: Integração CI/CD"
+                    placeholder={t("profile.tokenNamePlaceholder")}
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="token-access">Permissão</Label>
+                    <Label htmlFor="token-access">{t("profile.permission")}</Label>
                     <select
                       id="token-access"
                       value={newTokenAccess}
                       onChange={(e) => setNewTokenAccess(e.target.value)}
                       className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                     >
-                      <option value="read">Somente leitura</option>
-                      <option value="write">Leitura e escrita</option>
+                      <option value="read">{t("profile.accessRead")}</option>
+                      <option value="write">{t("profile.accessWrite")}</option>
                     </select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="token-expiry">Validade</Label>
+                    <Label htmlFor="token-expiry">{t("profile.validity")}</Label>
                     <DateTimeInput
                       id="token-expiry"
                       type="date"
@@ -351,7 +353,7 @@ export default function Profile() {
                 <div className="flex justify-end">
                   <Button type="submit" disabled={creatingToken}>
                     {creatingToken && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
-                    Criar Token
+                    {t("profile.createToken")}
                   </Button>
                 </div>
               </form>
@@ -363,7 +365,7 @@ export default function Profile() {
                     <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
                     <div>
                       <p className="text-sm font-semibold text-amber-500">
-                        Copie o token agora — ele não será exibido novamente!
+                        {t("profile.tokenCopyWarning")}
                       </p>
                       <p className="text-xs text-muted-foreground mt-1">
                         Client ID: <code className="px-1 py-0.5 rounded bg-muted text-xs font-mono">{user?.user_id}</code>
@@ -392,7 +394,7 @@ export default function Profile() {
             <CardHeader>
               <div className="flex items-center gap-2">
                 <Key className="h-5 w-5 text-muted-foreground" />
-                <h2 className="text-lg font-semibold">Tokens Cadastrados</h2>
+                <h2 className="text-lg font-semibold">{t("profile.registeredTokens")}</h2>
               </div>
               <p className="text-xs text-muted-foreground mt-1">
                 Client ID: <code className="px-1.5 py-0.5 rounded bg-muted border border-border font-mono text-xs">{user?.user_id}</code>
@@ -406,34 +408,34 @@ export default function Profile() {
               ) : tokens.length === 0 ? (
                 <div className="text-center py-8">
                   <Key className="h-8 w-8 text-muted-foreground/40 mx-auto mb-2" />
-                  <p className="text-sm text-muted-foreground">Nenhum token cadastrado.</p>
+                  <p className="text-sm text-muted-foreground">{t("profile.noTokens")}</p>
                 </div>
               ) : (
                 <>
                 {/* Mobile card layout */}
                 <div className="md:hidden divide-y divide-border">
-                  {tokens.map((t) => {
-                    const isRevoked = t.revoked;
-                    const isExpired = t.is_expired;
+                  {tokens.map((tok) => {
+                    const isRevoked = tok.revoked;
+                    const isExpired = tok.is_expired;
                     const isActive = !isRevoked && !isExpired;
                     return (
-                      <div key={t.id} className="p-4 space-y-2">
+                      <div key={tok.id} className="p-4 space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="font-medium text-sm">{t.name}</div>
-                            <div className="text-xs text-muted-foreground font-mono mt-0.5">{t.token_prefix}...</div>
+                            <div className="font-medium text-sm">{tok.name}</div>
+                            <div className="text-xs text-muted-foreground font-mono mt-0.5">{tok.token_prefix}...</div>
                           </div>
                           <div className="flex items-center gap-2 shrink-0">
                             {isRevoked ? (
-                              <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-red-500/10 text-red-400">Revogado</span>
+                              <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-red-500/10 text-red-400">{t("profile.statusRevoked")}</span>
                             ) : isExpired ? (
-                              <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-muted text-muted-foreground">Expirado</span>
+                              <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-muted text-muted-foreground">{t("profile.statusExpired")}</span>
                             ) : (
-                              <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-emerald-500/10 text-emerald-400">Ativo</span>
+                              <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-emerald-500/10 text-emerald-400">{t("profile.statusActive")}</span>
                             )}
                             {isActive && (
                               <button
-                                onClick={() => setRevokingToken(t)}
+                                onClick={() => setRevokingToken(tok)}
                                 className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-red-400"
                               >
                                 <Trash2 className="h-4 w-4" />
@@ -443,18 +445,18 @@ export default function Profile() {
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                           <span className={`inline-flex items-center px-2 py-0.5 font-medium rounded ${
-                            t.access === "write"
+                            tok.access === "write"
                               ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
                               : "bg-blue-500/10 text-blue-400 border border-blue-500/30"
                           }`}>
-                            {t.access === "write" ? "Escrita" : "Leitura"}
+                            {tok.access === "write" ? t("profile.accessWriteShort") : t("profile.accessReadShort")}
                           </span>
                           <span className="text-muted-foreground font-mono">
-                            Validade: {new Date(t.expires_at).toLocaleDateString("pt-BR")}
+                            {t("profile.validityLabel")} {new Date(tok.expires_at).toLocaleDateString("pt-BR")}
                           </span>
-                          {t.last_used_at && (
+                          {tok.last_used_at && (
                             <span className="text-muted-foreground">
-                              Último uso: {new Date(t.last_used_at).toLocaleString("pt-BR")}
+                              {t("profile.lastUsedMobile")} {new Date(tok.last_used_at).toLocaleString("pt-BR")}
                             </span>
                           )}
                         </div>
@@ -468,64 +470,64 @@ export default function Profile() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-border bg-muted/50">
-                        <th className="text-left px-4 py-3 font-medium text-muted-foreground">Nome</th>
-                        <th className="text-left px-4 py-3 font-medium text-muted-foreground">Token</th>
-                        <th className="text-center px-4 py-3 font-medium text-muted-foreground">Permissão</th>
-                        <th className="text-center px-4 py-3 font-medium text-muted-foreground">Validade</th>
-                        <th className="text-center px-4 py-3 font-medium text-muted-foreground">Status</th>
-                        <th className="text-center px-4 py-3 font-medium text-muted-foreground">Último Uso</th>
-                        <th className="text-right px-4 py-3 font-medium text-muted-foreground">Ações</th>
+                        <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("common.name")}</th>
+                        <th className="text-left px-4 py-3 font-medium text-muted-foreground">{t("profile.token")}</th>
+                        <th className="text-center px-4 py-3 font-medium text-muted-foreground">{t("profile.permission")}</th>
+                        <th className="text-center px-4 py-3 font-medium text-muted-foreground">{t("profile.validity")}</th>
+                        <th className="text-center px-4 py-3 font-medium text-muted-foreground">{t("common.status")}</th>
+                        <th className="text-center px-4 py-3 font-medium text-muted-foreground">{t("profile.lastUsed")}</th>
+                        <th className="text-right px-4 py-3 font-medium text-muted-foreground">{t("common.actions")}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {tokens.map((t) => {
-                        const isRevoked = t.revoked;
-                        const isExpired = t.is_expired;
+                      {tokens.map((tok) => {
+                        const isRevoked = tok.revoked;
+                        const isExpired = tok.is_expired;
                         const isActive = !isRevoked && !isExpired;
                         return (
-                          <tr key={t.id} className="border-b border-border last:border-0 hover:bg-muted/30">
-                            <td className="px-4 py-3 font-medium">{t.name}</td>
+                          <tr key={tok.id} className="border-b border-border last:border-0 hover:bg-muted/30">
+                            <td className="px-4 py-3 font-medium">{tok.name}</td>
                             <td className="px-4 py-3 text-muted-foreground font-mono text-xs">
-                              {t.token_prefix}...
+                              {tok.token_prefix}...
                             </td>
                             <td className="px-4 py-3 text-center">
                               <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded ${
-                                t.access === "write"
+                                tok.access === "write"
                                   ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
                                   : "bg-blue-500/10 text-blue-400 border border-blue-500/30"
                               }`}>
-                                {t.access === "write" ? "Escrita" : "Leitura"}
+                                {tok.access === "write" ? t("profile.accessWriteShort") : t("profile.accessReadShort")}
                               </span>
                             </td>
                             <td className="px-4 py-3 text-center text-muted-foreground text-xs font-mono">
-                              {new Date(t.expires_at).toLocaleDateString("pt-BR")}
+                              {new Date(tok.expires_at).toLocaleDateString("pt-BR")}
                             </td>
                             <td className="px-4 py-3 text-center">
                               {isRevoked ? (
                                 <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-red-500/10 text-red-400">
-                                  Revogado
+                                  {t("profile.statusRevoked")}
                                 </span>
                               ) : isExpired ? (
                                 <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-muted text-muted-foreground">
-                                  Expirado
+                                  {t("profile.statusExpired")}
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded bg-emerald-500/10 text-emerald-400">
-                                  Ativo
+                                  {t("profile.statusActive")}
                                 </span>
                               )}
                             </td>
                             <td className="px-4 py-3 text-center text-muted-foreground text-xs">
-                              {t.last_used_at
-                                ? new Date(t.last_used_at).toLocaleString("pt-BR")
+                              {tok.last_used_at
+                                ? new Date(tok.last_used_at).toLocaleString("pt-BR")
                                 : "—"}
                             </td>
                             <td className="px-4 py-3 text-right">
                               {isActive && (
                                 <button
-                                  onClick={() => setRevokingToken(t)}
+                                  onClick={() => setRevokingToken(tok)}
                                   className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-red-400"
-                                  title="Revogar"
+                                  title={t("profile.revoke")}
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </button>

@@ -14,9 +14,11 @@ import {
 import { Card, CardContent } from "components/ui/card";
 import { Button } from "components/ui/button";
 import { useAuth } from "contexts/AuthContext";
+import { useI18n } from "i18n";
 import api from "lib/api";
 
 function ConfirmModal({ icon: Icon, iconBg, iconColor, title, message, confirmLabel, confirmVariant, onClose, onConfirm }) {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
 
   const handleConfirm = async () => {
@@ -39,7 +41,7 @@ function ConfirmModal({ icon: Icon, iconBg, iconColor, title, message, confirmLa
           <p className="text-sm text-muted-foreground mb-6">{message}</p>
           <div className="flex justify-center gap-3">
             <Button variant="outline" onClick={onClose}>
-              Cancelar
+              {t("common.cancel")}
             </Button>
             <Button
               variant={confirmVariant || "default"}
@@ -56,6 +58,7 @@ function ConfirmModal({ icon: Icon, iconBg, iconColor, title, message, confirmLa
 }
 
 export default function UsersList() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [users, setUsers] = useState([]);
@@ -98,14 +101,14 @@ export default function UsersList() {
     <div className="animate-fade-in">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Usuários</h1>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">{t("users.listTitle")}</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Gerencie os usuários do sistema.
+            {t("users.listSubtitle")}
           </p>
         </div>
         <Button onClick={() => navigate("/users/new")} className="self-start sm:self-auto">
           <Plus className="h-4 w-4 mr-2" />
-          Novo Usuário
+          {t("users.new")}
         </Button>
       </div>
 
@@ -119,7 +122,7 @@ export default function UsersList() {
             <div className="text-center py-12">
               <Users className="h-10 w-10 text-muted-foreground/40 mx-auto mb-3" />
               <p className="text-sm text-muted-foreground">
-                Nenhum usuário encontrado.
+                {t("users.empty")}
               </p>
             </div>
           ) : (
@@ -183,19 +186,19 @@ export default function UsersList() {
                 <thead>
                   <tr className="border-b border-border bg-muted/50">
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">
-                      Nome
+                      {t("common.name")}
                     </th>
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">
-                      E-mail
+                      {t("common.email")}
                     </th>
                     <th className="text-left px-4 py-3 font-medium text-muted-foreground">
-                      Empresa
+                      {t("users.company")}
                     </th>
                     <th className="text-center px-4 py-3 font-medium text-muted-foreground">
-                      Flags
+                      {t("users.flags")}
                     </th>
                     <th className="text-right px-4 py-3 font-medium text-muted-foreground">
-                      Ações
+                      {t("common.actions")}
                     </th>
                   </tr>
                 </thead>
@@ -217,17 +220,17 @@ export default function UsersList() {
                         <td className="px-4 py-3">
                           <div className="flex items-center justify-center gap-2">
                             {u.is_admin && (
-                              <span title="Administrador do Sistema">
+                              <span title={t("users.systemAdmin")}>
                                 <ShieldCheck className="h-4 w-4 text-emerald-500" />
                               </span>
                             )}
                             {u.is_company_admin && (
-                              <span title="Administrador de Empresa">
+                              <span title={t("users.companyAdminTitle")}>
                                 <Building2 className="h-4 w-4 text-blue-500" />
                               </span>
                             )}
                             {!u.is_active && (
-                              <span title="Bloqueado">
+                              <span title={t("users.blocked")}>
                                 <Ban className="h-4 w-4 text-red-500" />
                               </span>
                             )}
@@ -238,7 +241,7 @@ export default function UsersList() {
                             <button
                               onClick={() => navigate(`/users/${u.user_id}/edit`)}
                               className="p-1.5 rounded hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
-                              title="Editar"
+                              title={t("common.edit")}
                             >
                               <Pencil className="h-4 w-4" />
                             </button>
@@ -251,7 +254,7 @@ export default function UsersList() {
                                       ? "hover:bg-amber-50 dark:hover:bg-amber-900/20 text-muted-foreground hover:text-amber-600"
                                       : "hover:bg-emerald-50 dark:hover:bg-emerald-900/20 text-muted-foreground hover:text-emerald-600"
                                   }`}
-                                  title={u.is_active ? "Bloquear" : "Desbloquear"}
+                                  title={u.is_active ? t("users.block") : t("users.unblock")}
                                 >
                                   {u.is_active ? (
                                     <Lock className="h-4 w-4" />
@@ -262,7 +265,7 @@ export default function UsersList() {
                                 <button
                                   onClick={() => setDeletingUser(u)}
                                   className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors text-muted-foreground hover:text-red-600"
-                                  title="Excluir"
+                                  title={t("common.delete")}
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </button>
@@ -286,13 +289,13 @@ export default function UsersList() {
           icon={Trash2}
           iconBg="bg-red-100 dark:bg-red-900/30"
           iconColor="text-red-600 dark:text-red-400"
-          title="Excluir usuário?"
+          title={t("users.deleteTitle")}
           message={
             <>
-              Tem certeza que deseja excluir <strong>{deletingUser.email}</strong>? Esta ação não pode ser desfeita.
+              {t("users.deleteConfirmPrefix")}<strong>{deletingUser.email}</strong>{t("users.deleteConfirmSuffix")}
             </>
           }
-          confirmLabel="Excluir"
+          confirmLabel={t("common.delete")}
           confirmVariant="destructive"
           onClose={() => setDeletingUser(null)}
           onConfirm={async () => {
@@ -315,19 +318,19 @@ export default function UsersList() {
               ? "text-amber-600 dark:text-amber-400"
               : "text-emerald-600 dark:text-emerald-400"
           }
-          title={togglingUser.is_active ? "Bloquear usuário?" : "Desbloquear usuário?"}
+          title={togglingUser.is_active ? t("users.blockTitle") : t("users.unblockTitle")}
           message={
             togglingUser.is_active ? (
               <>
-                Tem certeza que deseja bloquear <strong>{togglingUser.email}</strong>? O usuário não conseguirá acessar o sistema.
+                {t("users.blockConfirmPrefix")}<strong>{togglingUser.email}</strong>{t("users.blockConfirmSuffix")}
               </>
             ) : (
               <>
-                Tem certeza que deseja desbloquear <strong>{togglingUser.email}</strong>?
+                {t("users.unblockConfirmPrefix")}<strong>{togglingUser.email}</strong>{t("users.unblockConfirmSuffix")}
               </>
             )
           }
-          confirmLabel={togglingUser.is_active ? "Bloquear" : "Desbloquear"}
+          confirmLabel={togglingUser.is_active ? t("users.block") : t("users.unblock")}
           confirmVariant={togglingUser.is_active ? "destructive" : "default"}
           onClose={() => setTogglingUser(null)}
           onConfirm={async () => {

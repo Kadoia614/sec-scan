@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 
 from secmatrix.decorators import require_scope
+from secmatrix.i18n import language_for, tr, translate
 from secmatrix.models import (
     Pentest, PentestScope, PentestScheduleItem,
 )
@@ -57,12 +58,12 @@ class _PentestChildBaseView(APIView):
             ).get(pk=pk, enabled=True)
         except Pentest.DoesNotExist:
             return None, Response(
-                {'detail': 'Teste de invasao nao encontrado.'},
+                {'detail': translate('pentest.notFound', language_for(user))},
                 status=status.HTTP_404_NOT_FOUND,
             )
         if not self._can_view_pentest(user, pentest):
             return None, Response(
-                {'detail': 'Acesso negado.'},
+                {'detail': translate('error.accessDenied', language_for(user))},
                 status=status.HTTP_403_FORBIDDEN,
             )
         return pentest, None
@@ -100,7 +101,7 @@ class ScopeListCreateView(_PentestChildBaseView):
             return error
         if not self._can_manage(request.user, pentest):
             return Response(
-                {'detail': 'Apenas administradores e Purple Team podem cadastrar escopos.'},
+                {'detail': tr(request, 'scope.onlyAdminPurpleCreateScope')},
                 status=status.HTTP_403_FORBIDDEN,
             )
         serializer = PentestScopeCreateUpdateSerializer(data=request.data)
@@ -134,13 +135,13 @@ class ScopeDetailView(_PentestChildBaseView):
             return error
         if not self._can_manage(request.user, pentest):
             return Response(
-                {'detail': 'Apenas administradores e Purple Team podem alterar escopos.'},
+                {'detail': tr(request, 'scope.onlyAdminPurpleUpdateScope')},
                 status=status.HTTP_403_FORBIDDEN,
             )
         scope = self._get_scope(pentest, scope_pk)
         if not scope:
             return Response(
-                {'detail': 'Escopo nao encontrado.'},
+                {'detail': tr(request, 'scope.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
         serializer = PentestScopeCreateUpdateSerializer(scope, data=request.data)
@@ -156,13 +157,13 @@ class ScopeDetailView(_PentestChildBaseView):
             return error
         if not self._can_manage(request.user, pentest):
             return Response(
-                {'detail': 'Apenas administradores e Purple Team podem remover escopos.'},
+                {'detail': tr(request, 'scope.onlyAdminPurpleDeleteScope')},
                 status=status.HTTP_403_FORBIDDEN,
             )
         scope = self._get_scope(pentest, scope_pk)
         if not scope:
             return Response(
-                {'detail': 'Escopo nao encontrado.'},
+                {'detail': tr(request, 'scope.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
         scope.enabled = False
@@ -202,7 +203,7 @@ class ScheduleListCreateView(_PentestChildBaseView):
             return error
         if not self._can_manage(request.user, pentest):
             return Response(
-                {'detail': 'Apenas administradores e Purple Team podem cadastrar cronograma.'},
+                {'detail': tr(request, 'scope.onlyAdminPurpleCreateSchedule')},
                 status=status.HTTP_403_FORBIDDEN,
             )
         serializer = PentestScheduleItemCreateUpdateSerializer(data=request.data)
@@ -236,13 +237,13 @@ class ScheduleDetailView(_PentestChildBaseView):
             return error
         if not self._can_manage(request.user, pentest):
             return Response(
-                {'detail': 'Apenas administradores e Purple Team podem alterar cronograma.'},
+                {'detail': tr(request, 'scope.onlyAdminPurpleUpdateSchedule')},
                 status=status.HTTP_403_FORBIDDEN,
             )
         item = self._get_item(pentest, item_pk)
         if not item:
             return Response(
-                {'detail': 'Item de cronograma nao encontrado.'},
+                {'detail': tr(request, 'scope.scheduleItemNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
         serializer = PentestScheduleItemCreateUpdateSerializer(item, data=request.data)
@@ -258,13 +259,13 @@ class ScheduleDetailView(_PentestChildBaseView):
             return error
         if not self._can_manage(request.user, pentest):
             return Response(
-                {'detail': 'Apenas administradores e Purple Team podem remover cronograma.'},
+                {'detail': tr(request, 'scope.onlyAdminPurpleDeleteSchedule')},
                 status=status.HTTP_403_FORBIDDEN,
             )
         item = self._get_item(pentest, item_pk)
         if not item:
             return Response(
-                {'detail': 'Item de cronograma nao encontrado.'},
+                {'detail': tr(request, 'scope.scheduleItemNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
         item.enabled = False

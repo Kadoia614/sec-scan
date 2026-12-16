@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
+from secmatrix.i18n import tr
 from secmatrix.models import Pentest, PptxTemplate, Report, Retest
 from secmatrix.report_serializers import (
     ReportCreateSerializer,
@@ -86,7 +87,7 @@ class ReportListCreateView(PentestBaseView):
                 retest_obj = Retest.objects.get(pk=retest_id, pentest=pentest, enabled=True)
             except Retest.DoesNotExist:
                 return Response(
-                    {'detail': 'Reteste nao encontrado.'},
+                    {'detail': tr(request, 'retest.notFound')},
                     status=status.HTTP_404_NOT_FOUND,
                 )
 
@@ -97,7 +98,7 @@ class ReportListCreateView(PentestBaseView):
         if report_format == 'pptx':
             if not request.user.is_admin:
                 return Response(
-                    {'detail': 'Apenas administradores podem gerar relatórios PPTX.'},
+                    {'detail': tr(request, 'report.onlyAdminGeneratePptx')},
                     status=status.HTTP_403_FORBIDDEN,
                 )
             if pptx_template_id:
@@ -107,7 +108,7 @@ class ReportListCreateView(PentestBaseView):
                     )
                 except PptxTemplate.DoesNotExist:
                     return Response(
-                        {'detail': 'Template PPTX não encontrado ou não processado.'},
+                        {'detail': tr(request, 'report.pptxTemplateNotProcessed')},
                         status=status.HTTP_404_NOT_FOUND,
                     )
             else:
@@ -117,7 +118,7 @@ class ReportListCreateView(PentestBaseView):
                 ).first()
                 if not pptx_template_obj:
                     return Response(
-                        {'detail': 'Nenhum template PPTX ativo encontrado.'},
+                        {'detail': tr(request, 'report.noActivePptxTemplate')},
                         status=status.HTTP_400_BAD_REQUEST,
                     )
 
@@ -173,7 +174,7 @@ class ReportDetailView(PentestBaseView):
             ).get(pk=report_pk, pentest=pentest, enabled=True)
         except Report.DoesNotExist:
             return Response(
-                {'detail': 'Relatorio nao encontrado.'},
+                {'detail': tr(request, 'report.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -199,7 +200,7 @@ class ReportDetailView(PentestBaseView):
             report = Report.objects.get(pk=report_pk, pentest=pentest, enabled=True)
         except Report.DoesNotExist:
             return Response(
-                {'detail': 'Relatório não encontrado.'},
+                {'detail': tr(request, 'report.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -231,19 +232,19 @@ class ReportDownloadView(PentestBaseView):
             report = Report.objects.get(pk=report_pk, pentest=pentest, enabled=True)
         except Report.DoesNotExist:
             return Response(
-                {'detail': 'Relatorio nao encontrado.'},
+                {'detail': tr(request, 'report.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         if report.format == 'pptx' and not request.user.is_admin:
             return Response(
-                {'detail': 'Apenas administradores podem baixar relatórios PPTX.'},
+                {'detail': tr(request, 'report.onlyAdminDownloadPptx')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
         if report.status != 'completed' or not report.file:
             return Response(
-                {'detail': 'Relatorio ainda nao foi gerado ou falhou na geracao.'},
+                {'detail': tr(request, 'report.notGenerated')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -264,7 +265,7 @@ class ReportDownloadView(PentestBaseView):
             return response
         except Exception:
             return Response(
-                {'detail': 'Erro ao acessar o arquivo do relatorio.'},
+                {'detail': tr(request, 'report.fileAccessError')},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
@@ -298,7 +299,7 @@ class ReportRegenerateView(PentestBaseView):
             report = Report.objects.get(pk=report_pk, pentest=pentest, enabled=True)
         except Report.DoesNotExist:
             return Response(
-                {'detail': 'Relatorio nao encontrado.'},
+                {'detail': tr(request, 'report.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 

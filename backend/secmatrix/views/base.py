@@ -3,6 +3,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from secmatrix.i18n import language_for, translate
 from secmatrix.models import Company
 
 
@@ -24,9 +25,9 @@ class CompanyBaseView(APIView):
         try:
             company = Company.objects.get(pk=pk, enabled=True)
         except Company.DoesNotExist:
-            return None, Response({'detail': 'Empresa não encontrada.'}, status=status.HTTP_404_NOT_FOUND)
+            return None, Response({'detail': translate('company.notFound', language_for(user))}, status=status.HTTP_404_NOT_FOUND)
 
         if not self._has_access(user, company):
-            return None, Response({'detail': 'Acesso negado.'}, status=status.HTTP_403_FORBIDDEN)
+            return None, Response({'detail': translate('error.accessDenied', language_for(user))}, status=status.HTTP_403_FORBIDDEN)
 
         return company, None

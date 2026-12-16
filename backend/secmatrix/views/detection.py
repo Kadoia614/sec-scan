@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
+from secmatrix.i18n import language_for, tr, translate
 from secmatrix.models import (
     Pentest, PentestMember, Activity,
     DetectionLog, DetectionTool, ResponseLog, DetectionEvidence,
@@ -58,13 +59,13 @@ class TacticalPositionListCreateView(APIView):
             pentest = Pentest.objects.visible_to(user).get(pk=pk, enabled=True)
         except Pentest.DoesNotExist:
             return None, Response(
-                {'detail': 'Pentest não encontrado.'},
+                {'detail': translate('pentest.notFound', language_for(user))},
                 status=status.HTTP_404_NOT_FOUND,
             )
         if not user.is_admin:
             if not PentestMember.objects.filter(pentest=pentest, user=user, enabled=True).exists():
                 return None, Response(
-                    {'detail': 'Acesso negado.'},
+                    {'detail': translate('error.accessDenied', language_for(user))},
                     status=status.HTTP_403_FORBIDDEN,
                 )
         return pentest, None
@@ -170,19 +171,19 @@ class DetectionBaseView(APIView):
             )
         except Pentest.DoesNotExist:
             return None, Response(
-                {'detail': 'Teste de invasao nao encontrado.'},
+                {'detail': translate('pentest.notFound', language_for(user))},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         if not pentest.blue_team_enabled:
             return None, Response(
-                {'detail': 'Blue Team nao esta habilitado para este teste.'},
+                {'detail': translate('detection.blueTeamNotEnabled', language_for(user))},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
         if not self._can_view_pentest(user, pentest):
             return None, Response(
-                {'detail': 'Acesso negado.'},
+                {'detail': translate('error.accessDenied', language_for(user))},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -192,12 +193,12 @@ class DetectionBaseView(APIView):
         """Only blue/purple team, company admin, or system admin can write detection data."""
         if pentest.closed:
             return Response(
-                {'detail': 'Este teste está encerrado e não pode ser alterado.'},
+                {'detail': translate('pentest.closed', language_for(user))},
                 status=status.HTTP_403_FORBIDDEN,
             )
         if not self._is_blue_purple_or_admin(user, pentest):
             return Response(
-                {'detail': 'Apenas membros do Blue Team ou Purple Team podem registrar Detecções.'},
+                {'detail': translate('detection.onlyBluePurpleRegister', language_for(user))},
                 status=status.HTTP_403_FORBIDDEN,
             )
         return None
@@ -274,7 +275,7 @@ class DetectionLogListCreateView(DetectionBaseView):
         activity = serializer.validated_data.get('activity')
         if activity and activity.pentest_id != pentest.id:
             return Response(
-                {'detail': 'A atividade nao pertence a este teste.'},
+                {'detail': tr(request, 'detection.activityNotInTest')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -301,7 +302,7 @@ class DetectionLogDetailView(DetectionBaseView):
             ).get(pk=detection_pk, pentest=pentest, enabled=True)
         except DetectionLog.DoesNotExist:
             return None, None, Response(
-                {'detail': 'Deteccao nao encontrada.'},
+                {'detail': translate('detection.notFound', language_for(user))},
                 status=status.HTTP_404_NOT_FOUND,
             )
         return pentest, detection, None
@@ -344,7 +345,7 @@ class DetectionLogDetailView(DetectionBaseView):
         activity = serializer.validated_data.get('activity')
         if activity and activity.pentest_id != pentest.id:
             return Response(
-                {'detail': 'A atividade nao pertence a este teste.'},
+                {'detail': tr(request, 'detection.activityNotInTest')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -401,7 +402,7 @@ class DetectionRefuteView(DetectionBaseView):
 
         if not self._is_red_purple_or_admin(request.user, pentest):
             return Response(
-                {'detail': 'Apenas membros do Purple Team ou Red Team podem refutar detecções.'},
+                {'detail': tr(request, 'detection.onlyPurpleRedRefute')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -413,13 +414,13 @@ class DetectionRefuteView(DetectionBaseView):
             )
         except DetectionLog.DoesNotExist:
             return Response(
-                {'detail': 'Detecção não encontrada.'},
+                {'detail': tr(request, 'detection.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         if detection.refuted:
             return Response(
-                {'detail': 'Esta detecção já foi refutada.'},
+                {'detail': tr(request, 'detection.alreadyRefuted')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -671,7 +672,7 @@ class RefutedEvidenceDownloadView(DetectionBaseView):
             )
         except RefutedDetection.DoesNotExist:
             return Response(
-                {'detail': 'Arquivo refutado não encontrado.'},
+                {'detail': tr(request, 'detection.refutedFileNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -690,7 +691,7 @@ class RefutedEvidenceDownloadView(DetectionBaseView):
 
         if not file_path or not default_storage.exists(file_path):
             return Response(
-                {'detail': 'Arquivo não encontrado.'},
+                {'detail': tr(request, 'error.fileNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -728,7 +729,7 @@ class ResponseLogListCreateView(DetectionBaseView):
             )
         except DetectionLog.DoesNotExist:
             return Response(
-                {'detail': 'Deteccao nao encontrada.'},
+                {'detail': tr(request, 'detection.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -759,7 +760,7 @@ class ResponseLogListCreateView(DetectionBaseView):
             )
         except DetectionLog.DoesNotExist:
             return Response(
-                {'detail': 'Deteccao nao encontrada.'},
+                {'detail': tr(request, 'detection.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -794,7 +795,7 @@ class ResponseLogDetailView(DetectionBaseView):
             )
         except ResponseLog.DoesNotExist:
             return None, None, Response(
-                {'detail': 'Resposta nao encontrada.'},
+                {'detail': translate('detection.responseNotFound', language_for(user))},
                 status=status.HTTP_404_NOT_FOUND,
             )
         return pentest, response_log, None
@@ -893,7 +894,7 @@ class DetectionEvidenceListCreateView(DetectionBaseView):
             )
         except DetectionLog.DoesNotExist:
             return Response(
-                {'detail': 'Deteccao nao encontrada.'},
+                {'detail': tr(request, 'detection.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -933,7 +934,7 @@ class DetectionEvidenceListCreateView(DetectionBaseView):
             )
         except DetectionLog.DoesNotExist:
             return Response(
-                {'detail': 'Deteccao nao encontrada.'},
+                {'detail': tr(request, 'detection.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -960,7 +961,7 @@ class DetectionEvidenceListCreateView(DetectionBaseView):
             file_type = request.data.get('file_type', 'note')
             if file_type not in self.TEXT_TYPES:
                 return Response(
-                    {'detail': 'Conteúdo em texto só é aceito para evidências do tipo nota, texto, código fonte ou body text.'},
+                    {'detail': tr(request, 'activity.textContentOnlyForTypes')},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -970,7 +971,7 @@ class DetectionEvidenceListCreateView(DetectionBaseView):
             file_name = f'{_slugify_file_name(name) or file_type}.txt'
         else:
             return Response(
-                {'detail': 'Envie um arquivo ou o conteúdo em texto.'},
+                {'detail': tr(request, 'activity.sendFileOrText')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -984,7 +985,7 @@ class DetectionEvidenceListCreateView(DetectionBaseView):
                 )
             except ResponseLog.DoesNotExist:
                 return Response(
-                    {'detail': 'Resposta nao encontrada.'},
+                    {'detail': tr(request, 'detection.responseNotFound')},
                     status=status.HTTP_404_NOT_FOUND,
                 )
 
@@ -1095,13 +1096,13 @@ class DetectionEvidenceDetailView(DetectionBaseView):
                 raise DetectionEvidence.DoesNotExist
         except DetectionEvidence.DoesNotExist:
             return Response(
-                {'detail': 'Evidencia nao encontrada.'},
+                {'detail': tr(request, 'activity.evidenceNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         if not evidence.file or not default_storage.exists(evidence.file.name):
             return Response(
-                {'detail': 'Arquivo nao encontrado.'},
+                {'detail': tr(request, 'error.fileNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -1146,7 +1147,7 @@ class DetectionEvidenceDetailView(DetectionBaseView):
                 raise DetectionEvidence.DoesNotExist
         except DetectionEvidence.DoesNotExist:
             return Response(
-                {'detail': 'Evidencia nao encontrada.'},
+                {'detail': tr(request, 'activity.evidenceNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -1196,7 +1197,7 @@ class DetectionEvidenceDetailView(DetectionBaseView):
                 raise DetectionEvidence.DoesNotExist
         except DetectionEvidence.DoesNotExist:
             return Response(
-                {'detail': 'Evidencia nao encontrada.'},
+                {'detail': tr(request, 'activity.evidenceNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -1213,7 +1214,7 @@ class DetectionEvidenceDetailView(DetectionBaseView):
             target_type = request.data.get('file_type') or evidence.file_type
             if target_type not in DetectionEvidenceListCreateView.TEXT_TYPES:
                 return Response(
-                    {'detail': 'Só é possível editar o conteúdo de evidências do tipo nota, texto, código fonte ou body text.'},
+                    {'detail': tr(request, 'activity.editTextContentOnly')},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 

@@ -8,6 +8,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
+from secmatrix.i18n import tr
 from secmatrix.models import ChatGPTSettings, Pentest
 from secmatrix.services.chatgpt_service import generate_pentest_texts
 
@@ -140,7 +141,7 @@ class PentestGenerateAITextsView(APIView):
         # Check access
         if not request.user.is_admin:
             return Response(
-                {'detail': 'Apenas administradores podem gerar textos por IA.'},
+                {'detail': tr(request, 'chatgpt.onlyAdminGenerate')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -150,7 +151,7 @@ class PentestGenerateAITextsView(APIView):
             ).get(pk=pk, enabled=True)
         except Pentest.DoesNotExist:
             return Response(
-                {'detail': 'Teste não encontrado.'},
+                {'detail': tr(request, 'pentest.notFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 

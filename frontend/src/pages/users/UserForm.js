@@ -6,6 +6,7 @@ import { Button } from "components/ui/button";
 import { Input } from "components/ui/input";
 import { Label } from "components/ui/label";
 import { useAuth } from "contexts/AuthContext";
+import { useI18n } from "i18n";
 import api from "lib/api";
 
 function Toggle({ checked, onChange, label, description }) {
@@ -35,6 +36,7 @@ function Toggle({ checked, onChange, label, description }) {
 }
 
 function ConfirmModal({ icon: Icon, iconBg, iconColor, title, message, confirmLabel, confirmVariant, onClose, onConfirm }) {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
 
   const handleConfirm = async () => {
@@ -57,7 +59,7 @@ function ConfirmModal({ icon: Icon, iconBg, iconColor, title, message, confirmLa
           <p className="text-sm text-muted-foreground mb-6">{message}</p>
           <div className="flex justify-center gap-3">
             <Button variant="outline" onClick={onClose}>
-              Cancelar
+              {t("common.cancel")}
             </Button>
             <Button
               variant={confirmVariant || "default"}
@@ -74,6 +76,7 @@ function ConfirmModal({ icon: Icon, iconBg, iconColor, title, message, confirmLa
 }
 
 export default function UserForm() {
+  const { t } = useI18n();
   const { id } = useParams();
   const navigate = useNavigate();
   const { user: currentUser } = useAuth();
@@ -113,12 +116,12 @@ export default function UserForm() {
             setIsAdmin(res.data.is_admin);
             setCompanyName(res.data.company_name || "");
           })
-          .catch(() => setError("Erro ao carregar usuário."))
+          .catch(() => setError(t("users.loadError")))
       );
     }
 
     Promise.all(promises).finally(() => setFetching(false));
-  }, [id, isEditing, currentUser]);
+  }, [id, isEditing, currentUser, t]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -160,7 +163,7 @@ export default function UserForm() {
           .join(" | ");
         setError(messages);
       } else {
-        setError("Erro ao salvar usuário.");
+        setError(t("users.saveError"));
       }
     } finally {
       setLoading(false);
@@ -172,13 +175,13 @@ export default function UserForm() {
     setSuccessMsg("");
     try {
       const res = await api.post(`/api/users/${id}/reset-password/`);
-      setSuccessMsg(res.data.detail || "Senha redefinida com sucesso.");
+      setSuccessMsg(res.data.detail || t("users.passwordResetSuccess"));
       setShowResetConfirm(false);
       setTimeout(() => setSuccessMsg(""), 5000);
     } catch (err) {
       setShowResetConfirm(false);
       const detail = err.response?.data?.detail;
-      setError(detail || "Erro ao redefinir senha.");
+      setError(detail || t("users.resetPasswordError"));
     }
   };
 
@@ -197,18 +200,18 @@ export default function UserForm() {
         className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-4 transition-colors"
       >
         <ArrowLeft className="h-4 w-4" />
-        Voltar
+        {t("common.back")}
       </button>
 
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight mb-1">
-            {isEditing ? "Editar Usuário" : "Novo Usuário"}
+            {isEditing ? t("users.editTitle") : t("users.new")}
           </h1>
           <p className="text-sm text-muted-foreground">
             {isEditing
-              ? "Altere os dados do usuário."
-              : "Preencha os dados para cadastrar um novo usuário. A senha será gerada automaticamente e enviada por e-mail."}
+              ? t("users.editSubtitle")
+              : t("users.newSubtitle")}
           </p>
         </div>
         {isEditing && (
@@ -217,7 +220,7 @@ export default function UserForm() {
             onClick={() => setShowResetConfirm(true)}
           >
             <KeyRound className="h-4 w-4 mr-2" />
-            Resetar Senha
+            {t("users.resetPassword")}
           </Button>
         )}
       </div>
@@ -239,54 +242,54 @@ export default function UserForm() {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="user-first-name">Nome</Label>
+                <Label htmlFor="user-first-name">{t("common.name")}</Label>
                 <Input
                   id="user-first-name"
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="Nome"
+                  placeholder={t("common.name")}
                   autoFocus
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="user-last-name">Sobrenome</Label>
+                <Label htmlFor="user-last-name">{t("users.lastName")}</Label>
                 <Input
                   id="user-last-name"
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
-                  placeholder="Sobrenome"
+                  placeholder={t("users.lastName")}
                 />
               </div>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="user-email">E-mail</Label>
+              <Label htmlFor="user-email">{t("common.email")}</Label>
               <Input
                 id="user-email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="usuario@exemplo.com"
+                placeholder={t("users.emailPlaceholder")}
                 required
                 disabled={isEditing}
               />
               {!isEditing && (
                 <p className="text-xs text-muted-foreground">
-                  A senha e o QR Code MFA serão enviados para este e-mail.
+                  {t("users.emailHint")}
                 </p>
               )}
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="user-company-name">Empresa</Label>
+              <Label htmlFor="user-company-name">{t("users.company")}</Label>
               <Input
                 id="user-company-name"
                 value={companyName}
                 onChange={(e) => setCompanyName(e.target.value)}
-                placeholder="Nome da empresa do usuário"
+                placeholder={t("users.companyNamePlaceholder")}
               />
               <p className="text-xs text-muted-foreground">
-                Empresa à qual o usuário pertence (campo livre, independente do cadastro de empresas do sistema).
+                {t("users.companyNameHint")}
               </p>
             </div>
 
@@ -294,22 +297,22 @@ export default function UserForm() {
               <Toggle
                 checked={isAdmin}
                 onChange={setIsAdmin}
-                label="Administrador do Sistema"
-                description="Concede acesso total ao sistema, incluindo todas as empresas."
+                label={t("users.systemAdmin")}
+                description={t("users.systemAdminDesc")}
               />
             )}
 
             {currentUser?.is_admin && companies.length > 0 && (
               <>
                 <div className="space-y-2">
-                  <Label htmlFor="user-company">Empresa</Label>
+                  <Label htmlFor="user-company">{t("users.company")}</Label>
                   <select
                     id="user-company"
                     value={companyId}
                     onChange={(e) => setCompanyId(e.target.value)}
                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
-                    <option value="">Nenhuma empresa</option>
+                    <option value="">{t("users.noCompany")}</option>
                     {companies.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -322,8 +325,8 @@ export default function UserForm() {
                   <Toggle
                     checked={isCompanyAdmin}
                     onChange={setIsCompanyAdmin}
-                    label="Administrador da Empresa"
-                    description="Pode gerenciar os usuários desta empresa."
+                    label={t("users.companyAdmin")}
+                    description={t("users.companyAdminDesc")}
                   />
                 )}
               </>
@@ -335,10 +338,10 @@ export default function UserForm() {
                 variant="outline"
                 onClick={() => navigate("/users")}
               >
-                Cancelar
+                {t("common.cancel")}
               </Button>
               <Button type="submit" loading={loading}>
-                {isEditing ? "Salvar" : "Criar"}
+                {isEditing ? t("common.save") : t("common.create")}
               </Button>
             </div>
           </form>
@@ -350,13 +353,13 @@ export default function UserForm() {
           icon={KeyRound}
           iconBg="bg-amber-100 dark:bg-amber-900/30"
           iconColor="text-amber-600 dark:text-amber-400"
-          title="Resetar senha?"
+          title={t("users.resetPasswordTitle")}
           message={
             <>
-              Uma nova senha e um novo QR Code MFA serão gerados para <strong>{email}</strong> e enviados por e-mail. O usuário precisará trocar a senha no próximo login.
+              {t("users.resetConfirmPrefix")}<strong>{email}</strong>{t("users.resetConfirmSuffix")}
             </>
           }
-          confirmLabel="Resetar"
+          confirmLabel={t("users.reset")}
           confirmVariant="destructive"
           onClose={() => setShowResetConfirm(false)}
           onConfirm={handleResetPassword}

@@ -13,6 +13,7 @@ from drf_spectacular.utils import extend_schema, inline_serializer
 from secmatrix.dbmodels.company_password_policy import CompanyPasswordPolicy
 from secmatrix.dbmodels.password_policy import PasswordPolicy
 from secmatrix.decorators import require_scope
+from secmatrix.i18n import tr
 from secmatrix.models import Company
 from secmatrix.serializers import CompanySerializer, CompanyWhiteLabelSerializer
 from secmatrix.services.white_label import ALLOWED_EXTENSIONS, LogoError, normalize_logo
@@ -178,7 +179,7 @@ class CompanyWhiteLabelLogoView(CompanyBaseView):
 
         if not company.report_logo:
             return Response(
-                {'detail': 'Logo não configurada.'},
+                {'detail': tr(request, 'company.logoNotSet')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -189,7 +190,7 @@ class CompanyWhiteLabelLogoView(CompanyBaseView):
             )
         except Exception:
             return Response(
-                {'detail': 'Não foi possível ler a logo.'},
+                {'detail': tr(request, 'company.logoReadError')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -209,13 +210,13 @@ class CompanyWhiteLabelLogoView(CompanyBaseView):
         uploaded = request.FILES.get('logo')
         if not uploaded:
             return Response(
-                {'detail': 'Nenhum arquivo enviado.'},
+                {'detail': tr(request, 'error.noFileSent')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
         if uploaded.size > self.MAX_UPLOAD_BYTES:
             return Response(
-                {'detail': 'A imagem deve ter no máximo 5 MB.'},
+                {'detail': tr(request, 'image.maxSize5mb')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -223,7 +224,7 @@ class CompanyWhiteLabelLogoView(CompanyBaseView):
         if ext not in ALLOWED_EXTENSIONS:
             allowed = ', '.join(sorted(ALLOWED_EXTENSIONS))
             return Response(
-                {'detail': f'Formato não suportado. Use um destes: {allowed}.'},
+                {'detail': tr(request, 'company.unsupportedFormat', allowed=allowed)},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

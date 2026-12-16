@@ -31,6 +31,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema
 
 from secmatrix.decorators import require_scope
+from secmatrix.i18n import tr
 from secmatrix.permissions import DenyPatToken
 from secmatrix.models import BackupArchive, DownloadToken, Pentest
 from secmatrix.services import backup
@@ -255,7 +256,7 @@ class PentestExportView(APIView):
         try:
             pentest = Pentest.objects.select_related("company").get(pk=pk)
         except Pentest.DoesNotExist:
-            return Response({"detail": "Teste não encontrado."},
+            return Response({"detail": tr(request, 'pentest.notFound')},
                             status=status.HTTP_404_NOT_FOUND)
         stamp = timezone.localtime().strftime("%Y%m%d-%H%M%S")
         slug = "".join(c for c in (pentest.name or "teste")
@@ -283,7 +284,7 @@ class BackupExportView(APIView):
     def post(self, request):
         sections = _clean_sections(request.data.get("sections"))
         if not sections:
-            return Response({"detail": "Selecione ao menos uma seção."},
+            return Response({"detail": tr(request, 'backup.selectSection')},
                             status=status.HTTP_400_BAD_REQUEST)
         stamp = timezone.localtime().strftime("%Y%m%d-%H%M%S")
         archive = BackupArchive.objects.create(
@@ -357,10 +358,10 @@ class BackupArchiveDownloadTokenView(APIView):
         try:
             a = BackupArchive.objects.get(pk=pk, enabled=True)
         except BackupArchive.DoesNotExist:
-            return Response({"detail": "Backup não encontrado."},
+            return Response({"detail": tr(request, 'backup.notFound')},
                             status=status.HTTP_404_NOT_FOUND)
         if a.status != "completed" or not os.path.isfile(a.file_path()):
-            return Response({"detail": "Backup indisponível."},
+            return Response({"detail": tr(request, 'backup.unavailable')},
                             status=status.HTTP_409_CONFLICT)
         tok = DownloadToken.create_for_archive(user=request.user, archive=a)
         return Response({"token": tok.token})
@@ -378,15 +379,15 @@ class BackupDownloadView(APIView):
     def get(self, request):
         token_str = request.query_params.get("token")
         if not token_str:
-            return Response({"detail": "Token não fornecido."},
+            return Response({"detail": tr(request, 'token.notProvided')},
                             status=status.HTTP_400_BAD_REQUEST)
         try:
             tok = DownloadToken.objects.select_related("archive").get(token=token_str)
         except DownloadToken.DoesNotExist:
-            return Response({"detail": "Token inválido."},
+            return Response({"detail": tr(request, 'token.invalid')},
                             status=status.HTTP_403_FORBIDDEN)
         if not tok.is_valid() or tok.archive_id is None:
-            return Response({"detail": "Token expirado ou já utilizado."},
+            return Response({"detail": tr(request, 'token.expiredOrUsed')},
                             status=status.HTTP_403_FORBIDDEN)
 
         tok.uses = (tok.uses or 0) + 1
@@ -395,7 +396,7 @@ class BackupDownloadView(APIView):
 
         a = tok.archive
         if not a or not a.enabled or a.status != "completed" or not os.path.isfile(a.file_path()):
-            return Response({"detail": "Backup indisponível."},
+            return Response({"detail": tr(request, 'backup.unavailable')},
                             status=status.HTTP_409_CONFLICT)
         return _stream_archive(a)
 
@@ -413,10 +414,10 @@ class BackupArchiveDownloadView(APIView):
         try:
             a = BackupArchive.objects.get(pk=pk, enabled=True)
         except BackupArchive.DoesNotExist:
-            return Response({"detail": "Backup não encontrado."},
+            return Response({"detail": tr(request, 'backup.notFound')},
                             status=status.HTTP_404_NOT_FOUND)
         if a.status != "completed" or not os.path.isfile(a.file_path()):
-            return Response({"detail": "Backup indisponível."},
+            return Response({"detail": tr(request, 'backup.unavailable')},
                             status=status.HTTP_409_CONFLICT)
         return _stream_archive(a)
 
@@ -431,7 +432,7 @@ class BackupArchiveDeleteView(APIView):
         try:
             a = BackupArchive.objects.select_related("created_by").get(pk=pk, enabled=True)
         except BackupArchive.DoesNotExist:
-            return Response({"detail": "Bundle não encontrado."},
+            return Response({"detail": tr(request, 'backup.bundleNotFound')},
                             status=status.HTTP_404_NOT_FOUND)
         return Response(_archive_dict(a))
 
@@ -441,7 +442,7 @@ class BackupArchiveDeleteView(APIView):
         try:
             a = BackupArchive.objects.get(pk=pk, enabled=True)
         except BackupArchive.DoesNotExist:
-            return Response({"detail": "Backup não encontrado."},
+            return Response({"detail": tr(request, 'backup.notFound')},
                             status=status.HTTP_404_NOT_FOUND)
         try:
             p = a.file_path()
@@ -469,7 +470,7 @@ class BackupImportPlanView(APIView):
         _sweep_tmp()
         f = request.FILES.get("file")
         if not f:
-            return Response({"detail": "Envie o arquivo de backup (.tar.gz)."},
+            return Response({"detail": tr(request, 'backup.sendFile')},
                             status=status.HTTP_400_BAD_REQUEST)
         token = uuid.uuid4().hex
         path = os.path.join(_tmp_dir(), f"import-{token}.tar.gz")
@@ -498,15 +499,15 @@ class BackupImportApplyView(APIView):
         token = (request.data.get("token") or "").strip()
         sections = _clean_sections(request.data.get("sections"))
         if not token or not sections:
-            return Response({"detail": "Token e seções são obrigatórios."},
+            return Response({"detail": tr(request, 'backup.tokenAndSectionsRequired')},
                             status=status.HTTP_400_BAD_REQUEST)
         # Guard against path traversal in the token.
         if not token.isalnum():
-            return Response({"detail": "Token inválido."},
+            return Response({"detail": tr(request, 'token.invalid')},
                             status=status.HTTP_400_BAD_REQUEST)
         path = os.path.join(_tmp_dir(), f"import-{token}.tar.gz")
         if not os.path.isfile(path):
-            return Response({"detail": "Backup expirado. Envie o arquivo novamente."},
+            return Response({"detail": tr(request, 'backup.expired')},
                             status=status.HTTP_410_GONE)
         # Re-check hard blockers server-side (never trust the client preview):
         # e.g. a scoped bundle with no frameworks into an install that has none.
@@ -537,7 +538,7 @@ class BackupImportStatusView(APIView):
         token = (request.query_params.get("token") or "").strip()
         phase = (request.query_params.get("phase") or "plan").strip()
         if not token.isalnum() or phase not in ("plan", "apply"):
-            return Response({"detail": "Parâmetros inválidos."},
+            return Response({"detail": tr(request, 'backup.invalidParams')},
                             status=status.HTTP_400_BAD_REQUEST)
         data = _read_status(token, phase)
         if data is None:

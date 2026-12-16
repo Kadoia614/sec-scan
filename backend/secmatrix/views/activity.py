@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
+from secmatrix.i18n import language_for, tr, translate
 from secmatrix.models import Activity, ActivityEvidence, ActivityShare, DownloadToken, Pentest, PentestMember, MitreTechnique, User
 from secmatrix.activity_serializers import (
     ActivityListSerializer,
@@ -137,25 +138,25 @@ class ActivityBaseView(APIView):
             pentest = Pentest.objects.visible_to(user).select_related('company').get(pk=pk, enabled=True)
         except Pentest.DoesNotExist:
             return None, Response(
-                {'detail': 'Teste de invasao nao encontrado.'},
+                {'detail': translate('pentest.notFound', language_for(user))},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         if manage:
             if pentest.closed:
                 return None, Response(
-                    {'detail': 'Este teste está encerrado e não pode ser alterado.'},
+                    {'detail': translate('pentest.closed', language_for(user))},
                     status=status.HTTP_403_FORBIDDEN,
                 )
             if not self._has_pentest_access(user, pentest):
                 return None, Response(
-                    {'detail': 'Acesso negado.'},
+                    {'detail': translate('error.accessDenied', language_for(user))},
                     status=status.HTTP_403_FORBIDDEN,
                 )
         else:
             if not self._can_view_pentest(user, pentest):
                 return None, Response(
-                    {'detail': 'Acesso negado.'},
+                    {'detail': translate('error.accessDenied', language_for(user))},
                     status=status.HTTP_403_FORBIDDEN,
                 )
 
@@ -256,7 +257,7 @@ class ActivityDetailView(ActivityBaseView):
             )
         except Activity.DoesNotExist:
             return Response(
-                {'detail': 'Cenario nao encontrado.'},
+                {'detail': tr(request, 'activity.scenarioNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -280,7 +281,7 @@ class ActivityDetailView(ActivityBaseView):
             )
         except Activity.DoesNotExist:
             return Response(
-                {'detail': 'Cenario nao encontrado.'},
+                {'detail': tr(request, 'activity.scenarioNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -308,7 +309,7 @@ class ActivityDetailView(ActivityBaseView):
             )
         except Activity.DoesNotExist:
             return Response(
-                {'detail': 'Cenario nao encontrado.'},
+                {'detail': tr(request, 'activity.scenarioNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -335,7 +336,7 @@ class ActivityDetailView(ActivityBaseView):
             )
         except Activity.DoesNotExist:
             return Response(
-                {'detail': 'Cenario nao encontrado.'},
+                {'detail': tr(request, 'activity.scenarioNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -363,7 +364,7 @@ class ActivityCloneView(ActivityBaseView):
             )
         except Activity.DoesNotExist:
             return Response(
-                {'detail': 'Cenário não encontrado.'},
+                {'detail': tr(request, 'activity.scenarioNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -444,7 +445,7 @@ class ActivityEvidenceListCreateView(ActivityBaseView):
             )
         except Activity.DoesNotExist:
             return Response(
-                {'detail': 'Cenario nao encontrado.'},
+                {'detail': tr(request, 'activity.scenarioNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -481,7 +482,7 @@ class ActivityEvidenceListCreateView(ActivityBaseView):
             )
         except Activity.DoesNotExist:
             return Response(
-                {'detail': 'Cenario nao encontrado.'},
+                {'detail': tr(request, 'activity.scenarioNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -506,7 +507,7 @@ class ActivityEvidenceListCreateView(ActivityBaseView):
             file_type = request.data.get('file_type', 'note')
             if file_type not in self.TEXT_TYPES:
                 return Response(
-                    {'detail': 'Conteúdo em texto só é aceito para evidências do tipo nota, texto, código fonte ou body text.'},
+                    {'detail': tr(request, 'activity.textContentOnlyForTypes')},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -516,7 +517,7 @@ class ActivityEvidenceListCreateView(ActivityBaseView):
             file_name = f'{_slugify_file_name(name) or file_type}.txt'
         else:
             return Response(
-                {'detail': 'Envie um arquivo ou o conteúdo em texto.'},
+                {'detail': tr(request, 'activity.sendFileOrText')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -607,7 +608,7 @@ class ActivityEvidenceDetailView(ActivityBaseView):
             )
         except ActivityEvidence.DoesNotExist:
             return None, Response(
-                {'detail': 'Evidencia nao encontrada.'},
+                {'detail': tr(request, 'activity.evidenceNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
         return evidence, None
@@ -650,7 +651,7 @@ class ActivityEvidenceDetailView(ActivityBaseView):
             target_type = request.data.get('file_type') or evidence.file_type
             if target_type not in ActivityEvidenceListCreateView.TEXT_TYPES:
                 return Response(
-                    {'detail': 'Só é possível editar o conteúdo de evidências do tipo nota, texto, código fonte ou body text.'},
+                    {'detail': tr(request, 'activity.editTextContentOnly')},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -758,14 +759,14 @@ class ActivityEvidenceReorderView(ActivityBaseView):
             )
         except Activity.DoesNotExist:
             return Response(
-                {'detail': 'Cenario nao encontrado.'},
+                {'detail': tr(request, 'activity.scenarioNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         order_list = request.data.get('order', [])
         if not isinstance(order_list, list):
             return Response(
-                {'detail': 'Campo order deve ser uma lista de IDs.'},
+                {'detail': tr(request, 'activity.orderMustBeList')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -805,7 +806,7 @@ class ActivityEvidenceDocumentView(ActivityBaseView):
             )
         except Activity.DoesNotExist:
             return None, None, Response(
-                {'detail': 'Cenario nao encontrado.'},
+                {'detail': tr(request, 'activity.scenarioNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
         return pentest, activity, None
@@ -906,7 +907,7 @@ class ActivityEvidenceDocumentView(ActivityBaseView):
         blocks = request.data.get('blocks')
         if not isinstance(blocks, list):
             return Response(
-                {'detail': 'Campo blocks deve ser uma lista.'},
+                {'detail': tr(request, 'activity.blocksMustBeList')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -924,7 +925,7 @@ class ActivityEvidenceDocumentView(ActivityBaseView):
         for idx, block in enumerate(blocks):
             if not isinstance(block, dict):
                 return Response(
-                    {'detail': f'Bloco {idx + 1} inválido.'},
+                    {'detail': tr(request, 'activity.blockInvalid', num=idx + 1)},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -933,8 +934,7 @@ class ActivityEvidenceDocumentView(ActivityBaseView):
                 file_type = block.get('file_type')
                 if file_type not in self.TEXT_TYPES:
                     return Response(
-                        {'detail': f'Bloco {idx + 1}: só é possível criar evidências de '
-                                   'texto pelo documento. Imagens são enviadas no upload.'},
+                        {'detail': tr(request, 'activity.blockOnlyTextCreate', num=idx + 1)},
                         status=status.HTTP_400_BAD_REQUEST,
                     )
                 continue
@@ -942,12 +942,12 @@ class ActivityEvidenceDocumentView(ActivityBaseView):
             evidence = current.get(str(block_id))
             if evidence is None:
                 return Response(
-                    {'detail': f'Bloco {idx + 1}: evidência não encontrada neste cenário.'},
+                    {'detail': tr(request, 'activity.blockEvidenceNotFound', num=idx + 1)},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             if str(block_id) in submitted_ids:
                 return Response(
-                    {'detail': f'Bloco {idx + 1}: evidência repetida no documento.'},
+                    {'detail': tr(request, 'activity.blockEvidenceRepeated', num=idx + 1)},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             submitted_ids.append(str(block_id))
@@ -955,22 +955,21 @@ class ActivityEvidenceDocumentView(ActivityBaseView):
             writes = any(block.get(f) is not None for f in ('name', 'content', 'file_type'))
             if evidence.detection and writes:
                 return Response(
-                    {'detail': f'Bloco {idx + 1}: evidências do Blue Team não podem ser '
-                               'editadas pelo documento.'},
+                    {'detail': tr(request, 'activity.blockBlueTeamNotEditable', num=idx + 1)},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
             file_type = block.get('file_type')
             if file_type is not None and file_type not in dict(ActivityEvidence.TYPE_CHOICES):
                 return Response(
-                    {'detail': f'Bloco {idx + 1}: tipo inválido.'},
+                    {'detail': tr(request, 'activity.blockInvalidType', num=idx + 1)},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             if block.get('content') is not None:
                 target_type = file_type or evidence.file_type
                 if target_type not in self.TEXT_TYPES:
                     return Response(
-                        {'detail': f'Bloco {idx + 1}: só evidências de texto têm conteúdo editável.'},
+                        {'detail': tr(request, 'activity.blockOnlyTextEditable', num=idx + 1)},
                         status=status.HTTP_400_BAD_REQUEST,
                     )
 
@@ -1125,7 +1124,7 @@ class ActivityShareListCreateView(ActivityBaseView):
             )
         except Activity.DoesNotExist:
             return Response(
-                {'detail': 'Cenario nao encontrado.'},
+                {'detail': tr(request, 'activity.scenarioNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -1175,14 +1174,14 @@ class ActivityShareListCreateView(ActivityBaseView):
             )
         except Activity.DoesNotExist:
             return Response(
-                {'detail': 'Cenario nao encontrado.'},
+                {'detail': tr(request, 'activity.scenarioNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
         user_id = request.data.get('user_id')
         if not user_id:
             return Response(
-                {'detail': 'user_id e obrigatorio.'},
+                {'detail': tr(request, 'activity.userIdRequired')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -1190,7 +1189,7 @@ class ActivityShareListCreateView(ActivityBaseView):
             target_user = User.objects.get(pk=user_id)
         except User.DoesNotExist:
             return Response(
-                {'detail': 'Usuario nao encontrado.'},
+                {'detail': tr(request, 'error.userNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -1198,7 +1197,7 @@ class ActivityShareListCreateView(ActivityBaseView):
             activity=activity, user=target_user, enabled=True
         ).exists():
             return Response(
-                {'detail': 'Este cenario ja esta compartilhado com este usuario.'},
+                {'detail': tr(request, 'activity.alreadyShared')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -1239,7 +1238,7 @@ class ActivityShareDeleteView(ActivityBaseView):
             )
         except ActivityShare.DoesNotExist:
             return Response(
-                {'detail': 'Compartilhamento nao encontrado.'},
+                {'detail': tr(request, 'activity.shareNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -1272,7 +1271,7 @@ class ActivityReorderView(ActivityBaseView):
         order_list = request.data.get('order', [])
         if not isinstance(order_list, list):
             return Response(
-                {'detail': 'Campo order deve ser uma lista de IDs.'},
+                {'detail': tr(request, 'activity.orderMustBeList')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -1314,7 +1313,7 @@ class EvidenceDownloadTokenView(ActivityBaseView):
             )
         except ActivityEvidence.DoesNotExist:
             return Response(
-                {'detail': 'Evidencia nao encontrada.'},
+                {'detail': tr(request, 'activity.evidenceNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -1350,7 +1349,7 @@ class EvidenceDownloadView(APIView):
         token_str = request.query_params.get('token')
         if not token_str:
             return Response(
-                {'detail': 'Token nao fornecido.'},
+                {'detail': tr(request, 'token.notProvided')},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -1360,13 +1359,13 @@ class EvidenceDownloadView(APIView):
             )
         except DownloadToken.DoesNotExist:
             return Response(
-                {'detail': 'Token invalido.'},
+                {'detail': tr(request, 'token.invalid')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
         if not download_token.is_valid():
             return Response(
-                {'detail': 'Token expirado ou ja utilizado.'},
+                {'detail': tr(request, 'token.expiredOrUsed')},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -1379,7 +1378,7 @@ class EvidenceDownloadView(APIView):
         evidence = download_token.evidence
         if not evidence.file or not default_storage.exists(evidence.file.name):
             return Response(
-                {'detail': 'Arquivo nao encontrado.'},
+                {'detail': tr(request, 'error.fileNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
