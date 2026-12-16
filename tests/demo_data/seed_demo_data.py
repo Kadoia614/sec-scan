@@ -737,17 +737,26 @@ TYPE_NAME_EN = {
 
 def build_full_pentest(*, tname, tslug, color, blue_enabled, ftype, framework,
                        company, lang, analyst1, analyst2, blue, tools,
-                       slug_suffix=""):
+                       pentest_type=None):
     """Cria um pentest de demonstração completo no idioma ``lang`` (membros,
     escopo/cronograma/requisitos, apontamentos + evidências, Blue/Purple Team,
-    reteste e um Report pendente). Retorna (pentest, acts, retest, report)."""
-    desc = (f"{tname} test type (demo data)." if lang == "en"
-            else f"Teste do tipo {tname} (dados de demonstração).")
-    ptype = PentestType.objects.create(
-        name=tname, slug=f"{DEMO_TYPE_SLUG_PREFIX}{tslug}{slug_suffix}", color=color,
-        description=desc, blue_team_enabled=blue_enabled,
-    )
-    ptype.frameworks.set([framework])
+    reteste e um Report pendente). Retorna (pentest, acts, retest, report).
+
+    Se ``pentest_type`` for informado, reutiliza o tipo existente em vez de
+    criar um novo — usado para que o teste EN pendure no mesmo tipo do PT e não
+    duplique a lista de Tipos de Teste. O nome PT do tipo não vaza no relatório:
+    o PDF não renderiza ``pentest_type_display`` (ele só alimenta narrativas
+    padrão quando o conteúdo do teste está vazio, e aqui não está)."""
+    if pentest_type is not None:
+        ptype = pentest_type
+    else:
+        desc = (f"{tname} test type (demo data)." if lang == "en"
+                else f"Teste do tipo {tname} (dados de demonstração).")
+        ptype = PentestType.objects.create(
+            name=tname, slug=f"{DEMO_TYPE_SLUG_PREFIX}{tslug}", color=color,
+            description=desc, blue_team_enabled=blue_enabled,
+        )
+        ptype.frameworks.set([framework])
 
     pentest = Pentest.objects.create(
         name=f"{tname} — {company.name.split()[0]} 2026",
@@ -849,16 +858,20 @@ def seed(generate_report=True):
     for tslug in ("web", "infra"):
         src = next((td for td in type_defs if td[1] == tslug), None)
         framework = fw(src[4]) if src else None
-        if not src or framework is None:
+        pt = pt_targets.get(tslug)
+        if not src or framework is None or pt is None:
             continue
         _, _, color, blue_enabled, ftype = src
         tname_en = TYPE_NAME_EN.get(tslug, src[0])
-        print(f"==> Tipo de teste (EN): {tname_en}  [{framework}]")
+        # Reutiliza o MESMO tipo de teste do pentest PT para não duplicar a
+        # lista de Tipos de Teste (demo-web / demo-infra servem os dois idiomas).
+        shared_type = pt[0].pentest_type
+        print(f"==> Teste (EN): {tname_en}  [reutilizando tipo {shared_type.slug}]")
         en_targets[tslug] = build_full_pentest(
             tname=tname_en, tslug=tslug, color=color, blue_enabled=blue_enabled,
             ftype=ftype, framework=framework, company=en_company, lang="en",
             analyst1=analyst1, analyst2=analyst2, blue=blue, tools=tools,
-            slug_suffix="-en",
+            pentest_type=shared_type,
         )
 
     if generate_report and (pt_targets or en_targets):
