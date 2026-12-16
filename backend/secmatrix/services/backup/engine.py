@@ -212,6 +212,17 @@ def _write_bundle(models_to_do, out_path, manifest,
                 src = os.path.join(media_root, rel)
                 if os.path.isfile(src):
                     tar.add(src, arcname=os.path.join("media", rel))
+            # Branding (logo/favicon) lives outside MEDIA_ROOT, under
+            # DATA_DIR/branding, and is referenced by UiSettings. Ship it only
+            # when UiSettings travels (full backups) so a scoped per-pentest
+            # export never overwrites the destination's own branding.
+            if "UiSettings" in models_to_do:
+                branding_dir = os.path.join(str(settings.DATA_DIR), "branding")
+                if os.path.isdir(branding_dir):
+                    for bname in sorted(os.listdir(branding_dir)):
+                        bsrc = os.path.join(branding_dir, bname)
+                        if os.path.isfile(bsrc):
+                            tar.add(bsrc, arcname=os.path.join("branding", bname))
             # secrets
             if include_secrets:
                 manifest["includes_secrets"] = _export_secrets(tar)
@@ -429,7 +440,8 @@ def apply_import(bundle_path, sections):
     create_only = set(manifest.get("create_only") or [])
 
     summary = {"created": 0, "updated": 0, "skipped": 0, "kept": 0,
-               "models": {}, "warnings": [], "media_restored": 0, "secrets_restored": False}
+               "models": {}, "warnings": [], "media_restored": 0,
+               "branding_restored": 0, "secrets_restored": False}
 
     # Remember the install's current default theme so an import never silently
     # changes (or multiplies) the global default (see reconciliation below).
@@ -531,6 +543,12 @@ def apply_import(bundle_path, sections):
             if os.path.isdir(media_src):
                 summary["media_restored"] = _restore_media(media_src, settings.MEDIA_ROOT)
 
+            # Branding (logo/favicon), restored alongside the settings section
+            # into DATA_DIR/branding (where the branding endpoints serve from).
+            brand_src = os.path.join(tmp, "branding")
+            if "settings" in chosen and os.path.isdir(brand_src):
+                summary["branding_restored"] = _restore_branding(brand_src)
+
             # Secrets (.env merge into the project-root .env).
             if "secrets" in chosen:
                 env_in = os.path.join(tmp, "secrets", ".env")
@@ -553,6 +571,19 @@ def _restore_media(media_src, media_root):
         os.makedirs(dest_dir, exist_ok=True)
         for f in files:
             shutil.copy2(os.path.join(root, f), os.path.join(dest_dir, f))
+            count += 1
+    return count
+
+
+def _restore_branding(brand_src):
+    """Copy bundled branding files (logo/favicon) into DATA_DIR/branding."""
+    dest = os.path.join(str(settings.DATA_DIR), "branding")
+    os.makedirs(dest, exist_ok=True)
+    count = 0
+    for name in os.listdir(brand_src):
+        s = os.path.join(brand_src, name)
+        if os.path.isfile(s):
+            shutil.copy2(s, os.path.join(dest, name))
             count += 1
     return count
 

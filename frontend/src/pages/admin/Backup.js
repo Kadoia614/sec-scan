@@ -626,6 +626,9 @@ export default function Backup() {
                     {applySummary.media_restored
                       ? ` ${applySummary.media_restored} arquivo(s) de mídia.`
                       : ""}
+                    {applySummary.branding_restored
+                      ? ` ${applySummary.branding_restored} arquivo(s) de branding (logo/favicon).`
+                      : ""}
                     {applySummary.secrets_restored ? " Segredos (.env) atualizados." : ""}
                   </span>
                 </div>
