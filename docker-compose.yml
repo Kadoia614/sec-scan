@@ -1,7 +1,7 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: secmatrix-postgres
+    container_name: ${COMPOSE_PROJECT_NAME:-matrix}-postgres
     restart: unless-stopped
     environment:
       TZ: "America/Sao_Paulo"
@@ -22,7 +22,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: secmatrix-backend
+    container_name: ${COMPOSE_PROJECT_NAME:-matrix}-backend
     restart: unless-stopped
     extra_hosts:
       - "proxy.local:host-gateway"
@@ -73,7 +73,7 @@ services:
       dockerfile: nginx/Dockerfile
       args:
         REACT_APP_BACKEND_URL: ""
-    container_name: secmatrix-nginx
+    container_name: ${COMPOSE_PROJECT_NAME:-matrix}-nginx
     restart: unless-stopped
     ports:
       - "${HTTPS_PORT:-443}:443"
