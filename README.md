@@ -4,7 +4,7 @@
 > offensive security engagements, with first-class **Blue/Purple Team** tracking
 > and automated, fully branded **PDF/PPTX reports**.
 
-[![License](https://img.shields.io/badge/license-proprietary-informational.svg)](#-license)
+[![License: BSD-2-Clause](https://img.shields.io/badge/License-BSD_2--Clause-blue.svg)](LICENSE)
 [![Backend](https://img.shields.io/badge/backend-Django%20%2B%20DRF-092E20.svg)](#-tech-stack)
 [![Frontend](https://img.shields.io/badge/frontend-React-61DAFB.svg)](#-tech-stack)
 
@@ -126,4 +126,6 @@ accept **no liability** for misuse.
 
 ## 📄 License
 
-Proprietary. © 2026 Helvio Junior (M4v3r1ck). All rights reserved.
+Licensed under the **BSD 2-Clause License**. See [LICENSE](LICENSE) for details.
+
+© 2022 Helvio Junior
