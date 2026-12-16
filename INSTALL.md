@@ -221,6 +221,7 @@ cp .env.example .env            # edite SECRET_KEY, COMPANY_NAME, SUPERADMIN_EMA
 docker compose up -d --build
 docker compose logs backend | grep -A 40 "SUPER ADMIN CRIADO"   # pegue a senha + MFA
 docker compose exec backend python manage.py ingest_mitre_attack --domain enterprise
+docker compose exec backend python manage.py ingest_mitre_attack --domain ics
 docker compose exec backend python manage.py ingest_owasp
 docker compose exec backend python manage.py ingest_owasp_tests
 # Acesse: https://SEU_SERVIDOR:10443

@@ -385,6 +385,36 @@ def _resolve_ref(src, target_model, nat_hint, pk_map):
     return None
 
 
+def _reconcile_single_default_theme(prev_default_pk, summary):
+    """Enforce ReportTheme's "exactly one default" invariant after an import.
+
+    The import writes rows via the raw deserializer, which bypasses
+    ``ReportTheme.save()`` (where the single-default rule normally lives), so an
+    import can leave zero or several themes flagged ``is_default``. Keep exactly
+    one: the install's previous default if it still exists (an import must not
+    silently change the global default), otherwise the oldest theme."""
+    ReportTheme = _model("ReportTheme")
+    mgr = ReportTheme._base_manager
+    defaults = list(mgr.filter(is_default=True).values_list("pk", flat=True))
+    keep = None
+    if prev_default_pk and mgr.filter(pk=prev_default_pk).exists():
+        keep = prev_default_pk
+    elif defaults:
+        keep = str(mgr.filter(is_default=True).order_by("created")
+                   .values_list("pk", flat=True).first())
+    else:
+        oldest = mgr.order_by("created").values_list("pk", flat=True).first()
+        keep = str(oldest) if oldest else None
+    if keep is None:
+        return
+    mgr.filter(is_default=True).exclude(pk=keep).update(is_default=False)
+    mgr.filter(pk=keep).update(is_default=True)
+    if len([d for d in defaults if str(d) != str(keep)]) > 0:
+        summary.setdefault("warnings", []).append(
+            "Mais de um tema de relatório ficou marcado como padrão após a "
+            "importação; mantido apenas um.")
+
+
 def apply_import(bundle_path, sections):
     """Apply the import transactionally. Returns a summary dict."""
     manifest = read_manifest(bundle_path)
@@ -400,6 +430,14 @@ def apply_import(bundle_path, sections):
 
     summary = {"created": 0, "updated": 0, "skipped": 0, "kept": 0,
                "models": {}, "warnings": [], "media_restored": 0, "secrets_restored": False}
+
+    # Remember the install's current default theme so an import never silently
+    # changes (or multiplies) the global default (see reconciliation below).
+    prev_default_theme_pk = None
+    if "ReportTheme" in models_to_do:
+        pk = _model("ReportTheme")._base_manager.filter(
+            is_default=True).values_list("pk", flat=True).first()
+        prev_default_theme_pk = str(pk) if pk else None
 
     with tempfile.TemporaryDirectory() as tmp:
         _extract(bundle_path, tmp)
@@ -482,6 +520,11 @@ def apply_import(bundle_path, sections):
                             if r is not None:
                                 dest_ids.append(r)
                         getattr(inst, mname).set(dest_ids)
+
+            # Keep ReportTheme's single-default invariant (the raw deserializer
+            # bypasses the model's save(), which normally enforces it).
+            if "ReportTheme" in models_to_do:
+                _reconcile_single_default_theme(prev_default_theme_pk, summary)
 
             # Media files.
             media_src = os.path.join(tmp, "media")

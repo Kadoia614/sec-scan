@@ -49,9 +49,15 @@ def pentest_querysets(pentest):
 
     qs = OrderedDict()
 
-    # Company + the theme/policies/members it carries.
+    # Company + the theme/policies/members it carries. Ship the company's PDF
+    # theme only when it is a *custom* theme. If the company inherits the global
+    # default (no theme, or a pointer to this install's default), do NOT ship it:
+    # the destination already has its own default, and shipping it would create a
+    # duplicate "Default" theme and a second row flagged is_default on import.
     if theme_id:
-        qs["ReportTheme"] = _qs("ReportTheme").filter(pk=theme_id)
+        theme_qs = _qs("ReportTheme").filter(pk=theme_id, is_default=False)
+        if theme_qs.exists():
+            qs["ReportTheme"] = theme_qs
     if company_id:
         qs["Company"] = _qs("Company").filter(pk=company_id)
         qs["CompanyMember"] = _qs("CompanyMember").filter(company_id=company_id)
@@ -154,6 +160,15 @@ def _sanitize_user(row, obj):
             row["fields"][key] = value
 
 
+def _sanitize_theme(row, obj):
+    """A shared bundle's report theme must never claim the destination's global
+    default slot. The import deserializer bypasses ``ReportTheme.save()`` (which
+    keeps a single default), so a theme arriving with ``is_default=True`` would
+    silently create a second default. Import it as a normal, selectable theme."""
+    if "is_default" in row["fields"]:
+        row["fields"]["is_default"] = False
+
+
 def export_pentest_bundle(pentest, out_path):
     """Write a scoped .tar.gz for ``pentest`` to ``out_path``; return the manifest."""
     querysets = pentest_querysets(pentest)
@@ -184,6 +199,6 @@ def export_pentest_bundle(pentest, out_path):
     return engine._write_bundle(
         models_to_do, out_path, manifest,
         querysets=querysets,
-        sanitizers={"User": _sanitize_user},
+        sanitizers={"User": _sanitize_user, "ReportTheme": _sanitize_theme},
         include_secrets=False,
     )
