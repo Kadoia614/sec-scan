@@ -40,6 +40,15 @@ docker compose -f "$COMPOSE_FILE" cp "$SCRIPT_DIR/demo_data" "$SERVICE:/app/demo
 echo "==> Executando seed..."
 docker compose -f "$COMPOSE_FILE" exec -T "$SERVICE" python /app/demo_seed/seed_demo_data.py "$@"
 
+echo "==> Exportando relatórios de demonstração (PT+EN) para docs/reports/ ..."
+mkdir -p "$ROOT_DIR/docs/reports"
+if docker compose -f "$COMPOSE_FILE" cp "$SERVICE:/app/demo_reports/." "$ROOT_DIR/docs/reports/" 2>/dev/null; then
+  echo "   PDFs copiados para docs/reports/"
+else
+  echo "   (nenhum relatório exportado — seed rodou com --no-report?)"
+fi
+docker compose -f "$COMPOSE_FILE" exec -T "$SERVICE" rm -rf /app/demo_reports || true
+
 echo "==> Limpando artefatos de seed do container..."
 docker compose -f "$COMPOSE_FILE" exec -T "$SERVICE" rm -rf /app/demo_seed || true
 

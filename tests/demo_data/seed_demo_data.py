@@ -512,6 +512,64 @@ def build_scope_schedule_reqs(pentest, author):
 
 
 # ---------------------------------------------------------------------------
+# Geração + exportação de relatórios bilíngues (EN/PT)
+# ---------------------------------------------------------------------------
+# Diretório (dentro do container) onde os PDFs de demonstração são exportados
+# para depois serem copiados para docs/reports/. Veja tests/seed-demo.sh.
+DEMO_REPORTS_OUT = os.environ.get("DEMO_REPORTS_OUT", "/app/demo_reports")
+
+
+def _export_report_pdf(report, out_dir, filename):
+    """Copia o PDF gerado de um Report para out_dir/filename."""
+    report.file.open("rb")
+    try:
+        data = report.file.read()
+    finally:
+        report.file.close()
+    path = os.path.join(out_dir, filename)
+    with open(path, "wb") as fh:
+        fh.write(data)
+    print(f"   Exportado: {path} ({len(data)} bytes)")
+
+
+def generate_bilingual_report(pentest, in_app_report, key, out_dir):
+    """Gera o relatório do pentest em PT-BR e EN e exporta os dois PDFs.
+
+    A versão PT-BR reaproveita o Report já existente (fica "completed" na
+    listagem do app, bom para screenshots); a versão EN usa um Report
+    temporário que é removido após a exportação, para não poluir a lista.
+    """
+    from secmatrix.services.report_generator import generate_pentest_report
+
+    company = pentest.company
+    original_lang = company.report_language
+
+    # --- PT-BR (reaproveita o relatório da listagem) ---
+    company.report_language = "pt-br"
+    company.save(update_fields=["report_language"])
+    generate_pentest_report(in_app_report)
+    _export_report_pdf(in_app_report, out_dir, f"{key}-report-pt.pdf")
+
+    # --- EN (relatório temporário, descartado após exportar) ---
+    company.report_language = "en"
+    company.save(update_fields=["report_language"])
+    tmp = Report.objects.create(
+        pentest=pentest, generated_by=in_app_report.generated_by,
+        status="pending", classification=in_app_report.classification,
+        version=in_app_report.version, format="pdf",
+    )
+    try:
+        generate_pentest_report(tmp)
+        _export_report_pdf(tmp, out_dir, f"{key}-report-en.pdf")
+    finally:
+        tmp.file.delete(save=False)
+        tmp.delete()
+        # Restaura o idioma configurado da empresa.
+        company.report_language = original_lang
+        company.save(update_fields=["report_language"])
+
+
+# ---------------------------------------------------------------------------
 # Main seed
 # ---------------------------------------------------------------------------
 def seed(generate_report=True):
@@ -548,7 +606,10 @@ def seed(generate_report=True):
     ]
 
     company_cycle = list(companies.values())
-    reports_to_generate = []
+    # Pentests cujo relatório será gerado em PT+EN e publicado em docs/reports/.
+    # Chaveados por um slug estável usado no nome do arquivo exportado.
+    REPORT_TARGETS = {"web": "owasp-web", "infra": "mitre-attack"}
+    report_targets = {}  # export_key -> (pentest, in_app_report)
 
     for idx, (tname, tslug, color, blue_enabled, ftype) in enumerate(type_defs):
         framework = fw(ftype)
@@ -596,24 +657,25 @@ def seed(generate_report=True):
         if acts:
             build_retest(pentest, acts, analyst2)
 
-        # Relatório: gera PDF de verdade para os 2 primeiros; os demais ficam
-        # como "pendente" (ainda aparecem na lista).
+        # Relatório: cada pentest ganha um Report (status "pendente" por
+        # padrão, aparecendo na listagem). Os dois alvos de documentação
+        # (OWASP Web e MITRE) têm o PDF gerado de verdade em PT+EN logo abaixo.
         rpt = Report.objects.create(
             pentest=pentest, generated_by=analyst1, status="pending",
             classification="tlp_red", version="v1.0", format="pdf",
         )
-        if generate_report and idx < 2:
-            reports_to_generate.append(rpt)
+        if tslug in REPORT_TARGETS:
+            report_targets[REPORT_TARGETS[tslug]] = (pentest, rpt)
 
-    if reports_to_generate:
-        print("==> Gerando PDFs de relatório (pode levar alguns segundos)...")
-        from secmatrix.services.report_generator import generate_pentest_report
-        for rpt in reports_to_generate:
+    if generate_report and report_targets:
+        os.makedirs(DEMO_REPORTS_OUT, exist_ok=True)
+        print(f"==> Gerando relatórios PT+EN e exportando para {DEMO_REPORTS_OUT} ...")
+        for key, (pentest, rpt) in report_targets.items():
             try:
-                generate_pentest_report(rpt)
-                print(f"   PDF gerado: {rpt.pentest.name}")
+                generate_bilingual_report(pentest, rpt, key, DEMO_REPORTS_OUT)
+                print(f"   PDFs (PT+EN) gerados: {pentest.name}")
             except Exception as exc:  # noqa: BLE001
-                print(f"   (aviso: falha ao gerar PDF de {rpt.pentest.name}: {exc})")
+                print(f"   (aviso: falha ao gerar/exportar {key}: {exc})")
 
     print("\n✅ Seed concluído.")
     print(f"   Login de demonstração: {DEMO_ADMIN_EMAIL} / {DEMO_ADMIN_PASSWORD}")

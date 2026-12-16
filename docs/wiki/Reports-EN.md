@@ -29,3 +29,19 @@ header/footer and the default methodology per framework. One theme is marked as
 2. Choose the **theme** (or the company default). For PPTX, select the template.
 3. Download the file. For re-validations, generate a report linked to the
    **retest**.
+
+## Example reports
+
+Two full reports generated from the fictitious demo data, each in **English**
+and **Português**:
+
+- **OWASP Web** — findings + a retest with simulated evidence:
+  [🇺🇸 English](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/owasp-web-report-en.pdf) ·
+  [🇧🇷 Português](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/owasp-web-report-pt.pdf)
+- **MITRE ATT&CK** — full attack chain, evidence, detections & non-detections,
+  timings and incident response:
+  [🇺🇸 English](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/mitre-attack-report-en.pdf) ·
+  [🇧🇷 Português](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/mitre-attack-report-pt.pdf)
+
+> Generated with **fictitious** data by `./tests/seed-demo.sh`; no real client
+> data is used.

@@ -28,3 +28,19 @@ cabeçalho/rodapé e a metodologia padrão por framework. Um tema é marcado com
 1. No teste, abra **Relatórios** e gere um novo (formato, classificação, versão).
 2. Escolha o **tema** (ou o padrão da empresa). Para PPTX, selecione o template.
 3. Baixe o arquivo. Para revalidações, gere um relatório vinculado ao **reteste**.
+
+## Relatórios de exemplo
+
+Dois relatórios completos gerados a partir dos dados fictícios de demonstração,
+cada um em **Português** e **Inglês**:
+
+- **OWASP Web** — apontamentos + um reteste com evidências simuladas:
+  [🇧🇷 Português](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/owasp-web-report-pt.pdf) ·
+  [🇺🇸 English](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/owasp-web-report-en.pdf)
+- **MITRE ATT&CK** — cadeia de ataque completa, evidências, identificações e
+  não identificações, tempos e resposta a incidente:
+  [🇧🇷 Português](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/mitre-attack-report-pt.pdf) ·
+  [🇺🇸 English](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/mitre-attack-report-en.pdf)
+
+> Gerados com dados **fictícios** por `./tests/seed-demo.sh`; nenhum dado real
+> de cliente é utilizado.
