@@ -98,7 +98,7 @@ nenhum administrador). As credenciais, a URI de MFA e um **QR Code em ASCII**
 são impressos **nos logs do backend** — veja-os com:
 
 ```sh
-docker compose logs backend | grep -A 40 "SUPER ADMIN CRIADO"
+docker compose logs backend -f | grep -A 40 "SUPER ADMIN CRIADO"
 ```
 
 A saída é semelhante a:
@@ -219,7 +219,7 @@ autoassinado.
 git clone https://github.com/helviojunior/secmatrix.git && cd secmatrix
 cp .env.example .env            # edite SECRET_KEY, COMPANY_NAME, SUPERADMIN_EMAIL, SMTP...
 docker compose up -d --build
-docker compose logs backend | grep -A 40 "SUPER ADMIN CRIADO"   # pegue a senha + MFA
+docker compose logs backend -f | grep -A 40 "SUPER ADMIN CRIADO"   # pegue a senha + MFA
 docker compose exec backend python manage.py ingest_mitre_attack --domain enterprise
 docker compose exec backend python manage.py ingest_mitre_attack --domain ics
 docker compose exec backend python manage.py ingest_owasp
