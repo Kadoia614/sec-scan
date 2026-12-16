@@ -3,6 +3,7 @@
 [🏠 Início / Home](Home)
 
 **Português**
+- [Instalação](Instalacao-PT)
 - [Dashboard](Dashboard-PT)
 - [Testes de Invasão](Pentests-PT)
 - [Apontamentos](Apontamentos-PT)
@@ -10,9 +11,11 @@
 - [Retests](Retests-PT)
 - [Relatórios](Relatorios-PT)
 - [Administração](Administracao-PT)
+- [Backup e Restauração](Backup-Restore-PT)
 - [Integrações](Integracoes-PT)
 
 **English**
+- [Installation](Installation-EN)
 - [Dashboard](Dashboard-EN)
 - [Pentests](Pentests-EN)
 - [Activities](Activities-EN)
@@ -20,4 +23,5 @@
 - [Retests](Retests-EN)
 - [Reports](Reports-EN)
 - [Administration](Administration-EN)
+- [Backup & Restore](Backup-Restore-EN)
 - [Integrations](Integrations-EN)

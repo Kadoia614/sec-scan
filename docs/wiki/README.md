@@ -14,6 +14,7 @@ A Wiki é um **guia de uso da ferramenta**, com uma página por funcionalidade, 
 | `Home.md` | Página inicial (seletor de idioma) |
 | `_Sidebar.md` | Navegação lateral (PT + EN) |
 | `images/` | Screenshots usados nas páginas |
+| `Instalacao-PT.md` / `Installation-EN.md` | Instalação |
 | `Dashboard-PT.md` / `Dashboard-EN.md` | Dashboard / Home |
 | `Pentests-PT.md` / `Pentests-EN.md` | Testes de invasão |
 | `Apontamentos-PT.md` / `Activities-EN.md` | Apontamentos / findings |
@@ -21,6 +22,7 @@ A Wiki é um **guia de uso da ferramenta**, com uma página por funcionalidade, 
 | `Retests-PT.md` / `Retests-EN.md` | Retests |
 | `Relatorios-PT.md` / `Reports-EN.md` | Relatórios / reports |
 | `Administracao-PT.md` / `Administration-EN.md` | Administração |
+| `Backup-Restore-PT.md` / `Backup-Restore-EN.md` | Backup e Restauração |
 | `Integracoes-PT.md` / `Integrations-EN.md` | Integrações (API, MCP) |
 
 > Convenção de nomes do GitHub Wiki: hífens no nome do arquivo viram espaços no

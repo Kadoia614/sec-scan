@@ -88,6 +88,7 @@ def build_pages(by_slug):
         ("12-pentest-types", "/admin/pentest-types", "Admin — tipos de pentest", None),
         ("13-report-themes", "/admin/report-themes", "Admin — temas de relatório", None),
         ("14-settings", "/admin/settings", "Admin — configurações", None),
+        ("15-backup", "/admin/backup", "Admin — backup e restauração", None),
     ]
     return pages
 

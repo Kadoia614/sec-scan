@@ -14,6 +14,7 @@ Guia de uso, uma página por funcionalidade:
 
 | Funcionalidade | Descrição |
 |----------------|-----------|
+| [Instalação](Instalacao-PT) | Primeira instalação com Docker Compose, MFA e ingestão |
 | [Dashboard](Dashboard-PT) | Login, tela inicial e navegação |
 | [Testes de Invasão](Pentests-PT) | Lista de pentests, dashboard por teste, linha do tempo e dependências |
 | [Apontamentos](Apontamentos-PT) | Cenários/achados, severidade, status e evidências |
@@ -21,6 +22,7 @@ Guia de uso, uma página por funcionalidade:
 | [Retests](Retests-PT) | Revalidação dos achados após correção |
 | [Relatórios](Relatorios-PT) | Geração de PDF/PPTX e temas de relatório |
 | [Administração](Administracao-PT) | Empresas, tipos de teste, temas e configurações |
+| [Backup e Restauração](Backup-Restore-PT) | Exportar/importar todo o sistema |
 | [Integrações](Integracoes-PT) | API REST, servidor MCP e ingestão de frameworks |
 
 ### Começando
@@ -39,6 +41,7 @@ Usage guide, one page per feature:
 
 | Feature | Description |
 |---------|-------------|
+| [Installation](Installation-EN) | First install with Docker Compose, MFA and ingestion |
 | [Dashboard](Dashboard-EN) | Login, home screen and navigation |
 | [Pentests](Pentests-EN) | Pentest list, per-test dashboard, timeline and dependencies |
 | [Activities](Activities-EN) | Scenarios/findings, severity, status and evidence |
@@ -46,6 +49,7 @@ Usage guide, one page per feature:
 | [Retests](Retests-EN) | Re-validating findings after remediation |
 | [Reports](Reports-EN) | PDF/PPTX generation and report themes |
 | [Administration](Administration-EN) | Companies, test types, themes and settings |
+| [Backup & Restore](Backup-Restore-EN) | Export/import the whole system |
 | [Integrations](Integrations-EN) | REST API, MCP server and framework ingestion |
 
 ### Getting started
