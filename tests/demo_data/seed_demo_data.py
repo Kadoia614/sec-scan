@@ -898,6 +898,13 @@ def seed(generate_report=True):
                         pentest=pentest, generated_by=rpt.generated_by,
                         status="pending", classification="tlp_red",
                         version="v1.1", format="pdf", retest=rt,
+                        # Carrega a mesma narrativa autoral/localizada do report
+                        # base; sem isso o relatório cai na narrativa padrão, que
+                        # embute o nome do tipo e vazaria PT no relatório EN.
+                        overview=rpt.overview, scope=rpt.scope,
+                        methodology=rpt.methodology,
+                        observations=rpt.observations,
+                        final_considerations=rpt.final_considerations,
                     )
                     yield ("owasp-web-report-with-retest", rpt2, rt)
             if "infra" in targets:
