@@ -42,6 +42,17 @@ from secmatrix.models import User
 logger = logging.getLogger(__name__)
 
 
+# Alguns provedores/WAF respondem 403 ao User-Agent padrão do urllib (usado
+# internamente pelo PyJWKClient ao buscar o JWKS), mesmo liberando o well-known
+# e o token endpoint (que usam `requests`, com outro UA). Enviamos um UA
+# explícito e genérico em todas as chamadas OIDC de saída para um comportamento
+# consistente entre well-known, token e JWKS.
+_OIDC_HTTP_HEADERS = {
+    'User-Agent': 'secmatrix-oidc/1.0',
+    'Accept': 'application/json',
+}
+
+
 def _log(event, **kwargs):
     try:
         logger.info("%s %s", event, kwargs)
@@ -148,7 +159,7 @@ def _get_oidc_config():
         return {}
     try:
         import requests
-        resp = requests.get(url, timeout=10)
+        resp = requests.get(url, timeout=10, headers=_OIDC_HTTP_HEADERS)
         resp.raise_for_status()
         cfg = resp.json() or {}
         settings.OIDC_CONFIG = cfg
@@ -257,6 +268,7 @@ def oidc_callback(request):
             token_url,
             data=token_data,
             timeout=15,
+            headers=_OIDC_HTTP_HEADERS,
         )
         resp.raise_for_status()
         tokens = resp.json()
@@ -274,7 +286,10 @@ def oidc_callback(request):
 
     # Valida o id_token (assinatura, issuer, audience, expiração)
     try:
-        jwk_client = PyJWKClient(jwks_uri)
+        # headers: o PyJWKClient busca o JWKS via urllib, cujo UA padrão é
+        # bloqueado (403) por alguns WAFs — forçamos o mesmo UA das demais
+        # chamadas OIDC.
+        jwk_client = PyJWKClient(jwks_uri, headers=_OIDC_HTTP_HEADERS, timeout=15)
         signing_key = jwk_client.get_signing_key_from_jwt(id_token)
         claims = jwt.decode(
             id_token,
