@@ -1,6 +1,3 @@
-# Sample PPTX template — kept local for now, not published yet
-docs/samples/powerpoint/sample.pptx
-
 # Django #
 *.log
 *.pot

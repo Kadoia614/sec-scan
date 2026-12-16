@@ -185,7 +185,54 @@ docker compose exec backend python manage.py shell -c \
 
 ---
 
-## 5. Acesso
+## 5. Template PPTX de relatório (opcional)
+
+Para gerar relatórios em PowerPoint, o sistema precisa de um **template PPTX**
+cadastrado e mapeado. O repositório traz um template pronto, neutro de marca,
+em `docs/samples/powerpoint/sample.pptx`. O comando `ingest_pptx` faz todo o
+processo em um passo: **upload → parse dos layouts/placeholders → mapeamento
+componente→layout → vínculo placeholder→campo de dados**.
+
+Como o comando roda **dentro do container backend**, primeiro copie o arquivo
+para o `/tmp` do container e depois execute o comando apontando para esse
+caminho:
+
+```sh
+# 1) copie o PPTX para dentro do container (serviço "backend")
+docker compose cp docs/samples/powerpoint/sample.pptx backend:/tmp/sample.pptx
+
+# 2) ingira o template (upload + parse + mapeamentos)
+docker compose exec backend python manage.py ingest_pptx /tmp/sample.pptx --name Default
+```
+
+Ao final ele imprime um resumo (mapeamentos de componente e vínculos de
+placeholder criados). No `sample.pptx` são **18 layouts**, com mapeamentos para
+todos os componentes fixos mais um `pentest_type_<slug>` por tipo de teste
+habilitado.
+
+Opções úteis:
+
+| Flag | Efeito |
+| ---- | ------ |
+| `-v 2` | Lista, placeholder por placeholder, cada vínculo criado (debug). |
+| `--keep-existing` | Não desativa os outros templates (por padrão o novo vira o ativo). |
+| `--skip-thumbnails` | Pula a geração de miniaturas (LibreOffice). |
+| `--user <email>` | Registra o usuário que fez o upload. |
+
+> ⚠️ **Este comando foi desenhado exclusivamente para importar o `sample.pptx`
+> que fornecemos.** Ele depende da convenção de nomes desse arquivo (layouts
+> nomeados por função e placeholders no formato `Rótulo (campo)`) e resolve os
+> mapeamentos automaticamente a partir dela.
+>
+> **Qualquer outro arquivo PPTX deve ser importado pela interface** em
+> **Admin → Templates PPTX**, onde o vínculo de layouts e placeholders é feito
+> manualmente — é o que garante o mapeamento, a geração e a visualização
+> corretos do relatório. **Não damos suporte à importação de outros PPTX por
+> este comando.**
+
+---
+
+## 6. Acesso
 
 Acesse o sistema em:
 
@@ -213,7 +260,7 @@ autoassinado.
 
 ---
 
-## 6. Resumo rápido
+## 7. Resumo rápido
 
 ```sh
 git clone https://github.com/helviojunior/secmatrix.git && cd secmatrix
@@ -224,6 +271,8 @@ docker compose exec backend python manage.py ingest_mitre_attack --domain enterp
 docker compose exec backend python manage.py ingest_mitre_attack --domain ics
 docker compose exec backend python manage.py ingest_owasp
 docker compose exec backend python manage.py ingest_owasp_tests
+docker compose cp docs/samples/powerpoint/sample.pptx backend:/tmp/sample.pptx
+docker compose exec backend python manage.py ingest_pptx /tmp/sample.pptx --name Default
 # Acesse: https://SEU_SERVIDOR:10443
 ```
 
@@ -236,7 +285,7 @@ docker compose exec backend python manage.py ingest_owasp_tests
 | Logs não mostram "SUPER ADMIN CRIADO"     | Já existia um admin (boot não-inicial), ou o backend ainda não subiu. Veja `docker compose logs backend`. |
 | Ingestão do MITRE falha                   | Sem acesso à internet para baixar o STIX. Use `--file`/`--url`, ou libere a saída.    |
 | Importação de pacote de teste bloqueada   | Nenhum framework cadastrado. Rode a ingestão (passo 4) antes de importar.             |
-| Aviso de certificado no navegador         | Certificado autoassinado padrão. Instale um certificado próprio (passo 5).            |
+| Aviso de certificado no navegador         | Certificado autoassinado padrão. Instale um certificado próprio (passo 6).            |
 | Backend reinicia em loop                  | `.env` inválido/ausente ou banco indisponível. Confira `docker compose logs backend`.|
 
 ---
