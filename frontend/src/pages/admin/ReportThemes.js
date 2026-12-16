@@ -52,7 +52,7 @@ function DeleteConfirmModal({ theme, onClose, onConfirm }) {
 }
 
 export default function ReportThemes() {
-  const { t, tf } = useI18n();
+  const { t, tf, fmtDate } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [themes, setThemes] = useState([]);
@@ -238,7 +238,7 @@ export default function ReportThemes() {
                         </td>
                         <td className="px-4 py-3 text-muted-foreground">
                           {thm.created
-                            ? new Date(thm.created).toLocaleDateString("pt-BR")
+                            ? fmtDate(thm.created)
                             : "—"}
                         </td>
                         <td className="px-4 py-3 text-right">

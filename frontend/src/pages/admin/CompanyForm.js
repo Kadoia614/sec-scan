@@ -65,7 +65,7 @@ function Toggle({ checked, onChange, label, description }) {
 }
 
 export default function CompanyForm() {
-  const { t } = useI18n();
+  const { t, fmtDate } = useI18n();
   const { id } = useParams();
   const navigate = useNavigate();
   const isEditing = !!id;
@@ -554,9 +554,9 @@ export default function CompanyForm() {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-muted-foreground text-xs font-mono">
-                          {new Date(pentest.start_date + "T00:00:00").toLocaleDateString("pt-BR")}
+                          {fmtDate(pentest.start_date)}
                           {" - "}
-                          {new Date(pentest.end_date + "T00:00:00").toLocaleDateString("pt-BR")}
+                          {fmtDate(pentest.end_date)}
                         </td>
                         <td className="px-4 py-3 text-center text-muted-foreground">
                           {pentest.member_count}

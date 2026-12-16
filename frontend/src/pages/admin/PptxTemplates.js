@@ -17,7 +17,7 @@ import { useI18n } from "i18n";
 import api from "lib/api";
 
 export default function PptxTemplates() {
-  const { t, tf } = useI18n();
+  const { t, tf, fmtDateTime } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [templates, setTemplates] = useState([]);
@@ -338,13 +338,7 @@ export default function PptxTemplates() {
               <div className="text-sm">
                 <span className="text-muted-foreground">{t("pptx.date")}</span>
                 <span className="font-medium">
-                  {new Date(activeTemplate.created).toLocaleDateString("pt-BR", {
-                    day: "2-digit",
-                    month: "2-digit",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+                  {fmtDateTime(activeTemplate.created)}
                 </span>
               </div>
               <div className="text-sm">

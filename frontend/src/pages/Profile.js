@@ -43,7 +43,7 @@ function RevokeTokenModal({ token, onClose, onConfirm }) {
 }
 
 export default function Profile() {
-  const { t } = useI18n();
+  const { t, fmtDate, fmtDateTime } = useI18n();
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("profile");
 
@@ -452,11 +452,11 @@ export default function Profile() {
                             {tok.access === "write" ? t("profile.accessWriteShort") : t("profile.accessReadShort")}
                           </span>
                           <span className="text-muted-foreground font-mono">
-                            {t("profile.validityLabel")} {new Date(tok.expires_at).toLocaleDateString("pt-BR")}
+                            {t("profile.validityLabel")} {fmtDate(tok.expires_at)}
                           </span>
                           {tok.last_used_at && (
                             <span className="text-muted-foreground">
-                              {t("profile.lastUsedMobile")} {new Date(tok.last_used_at).toLocaleString("pt-BR")}
+                              {t("profile.lastUsedMobile")} {fmtDateTime(tok.last_used_at)}
                             </span>
                           )}
                         </div>
@@ -500,7 +500,7 @@ export default function Profile() {
                               </span>
                             </td>
                             <td className="px-4 py-3 text-center text-muted-foreground text-xs font-mono">
-                              {new Date(tok.expires_at).toLocaleDateString("pt-BR")}
+                              {fmtDate(tok.expires_at)}
                             </td>
                             <td className="px-4 py-3 text-center">
                               {isRevoked ? (
@@ -519,7 +519,7 @@ export default function Profile() {
                             </td>
                             <td className="px-4 py-3 text-center text-muted-foreground text-xs">
                               {tok.last_used_at
-                                ? new Date(tok.last_used_at).toLocaleString("pt-BR")
+                                ? fmtDateTime(tok.last_used_at)
                                 : "—"}
                             </td>
                             <td className="px-4 py-3 text-right">

@@ -3,6 +3,7 @@ import { LOCALES } from "./locales";
 import {
   FALLBACK, initialLanguage, normalize, withSystemDefault, writeLanguageCookie,
 } from "lib/language";
+import { formatDate, formatDateTime, formatTime } from "lib/datetime";
 
 // A resolucao do idioma pre-login vive em lib/language.js: e decisao pura, e
 // aqui ha JSX — um teste em node nao consegue carregar este arquivo.
@@ -83,9 +84,15 @@ export function I18nProvider({ children }) {
     [t]
   );
 
+  // Datas conforme o idioma (EN mm/dd/yyyy, PT dd/mm/yyyy). Ligados ao `lang`
+  // atual para que a troca de idioma reformate as datas na hora.
+  const fmtDate = useCallback((value) => formatDate(value, lang), [lang]);
+  const fmtDateTime = useCallback((value, opts) => formatDateTime(value, lang, opts), [lang]);
+  const fmtTime = useCallback((value, opts) => formatTime(value, opts), []);
+
   return (
     <I18nContext.Provider
-      value={{ lang, setLanguage, resetLanguage, adoptSystemDefault, t, tf }}>
+      value={{ lang, setLanguage, resetLanguage, adoptSystemDefault, t, tf, fmtDate, fmtDateTime, fmtTime }}>
       {children}
     </I18nContext.Provider>
   );

@@ -126,14 +126,6 @@ const fmtBytes = (n) => {
   return `${v.toFixed(i === 0 ? 0 : 1)} ${u[i]}`;
 };
 
-const fmtDate = (s) => {
-  try {
-    return new Date(s).toLocaleString("pt-BR");
-  } catch {
-    return s;
-  }
-};
-
 function StatusBadge({ status }) {
   const { t } = useI18n();
   const map = {
@@ -153,7 +145,7 @@ function StatusBadge({ status }) {
 
 export default function Backup() {
   const { user } = useAuth();
-  const { t, tf } = useI18n();
+  const { t, tf, fmtDateTime } = useI18n();
   const [sections, setSections] = useState([]);
   const labelOf = useMemo(() => {
     const m = {};
@@ -488,7 +480,7 @@ export default function Backup() {
                   {archives.map((a) => (
                     <tr key={a.id} className="border-b border-border/60">
                       <td className="py-2 pr-4 whitespace-nowrap">
-                        {fmtDate(a.created)}
+                        {fmtDateTime(a.created)}
                         {a.includes_secrets && (
                           <ShieldAlert
                             className="inline h-3.5 w-3.5 ml-1 text-amber-500 align-text-top"
@@ -650,7 +642,7 @@ export default function Backup() {
                   {t("backup.generatedByPrefix")}{" "}
                   <strong>{plan.manifest.system_version}</strong>
                   {plan.manifest.created_at
-                    ? tf("backup.generatedOn", { date: fmtDate(plan.manifest.created_at) })
+                    ? tf("backup.generatedOn", { date: fmtDateTime(plan.manifest.created_at) })
                     : ""}
                   .
                 </p>

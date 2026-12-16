@@ -51,7 +51,7 @@ function DeleteConfirmModal({ company, onClose, onConfirm }) {
 }
 
 export default function Companies() {
-  const { t } = useI18n();
+  const { t, fmtDate } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [companies, setCompanies] = useState([]);
@@ -125,7 +125,7 @@ export default function Companies() {
                     </button>
                     <div className="text-xs text-muted-foreground font-mono mt-0.5">{company.cnpj}</div>
                     <div className="text-xs text-muted-foreground mt-0.5">
-                      {new Date(company.created).toLocaleDateString("pt-BR")}
+                      {fmtDate(company.created)}
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -183,7 +183,7 @@ export default function Companies() {
                         {company.cnpj}
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">
-                        {new Date(company.created).toLocaleDateString("pt-BR")}
+                        {fmtDate(company.created)}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="flex items-center justify-end gap-1">
