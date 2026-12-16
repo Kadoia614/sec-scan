@@ -5,7 +5,9 @@ from django.conf import settings
 from django.utils import timezone
 
 from secmatrix.services import report_i18n
-from secmatrix.services.report_data_collector import _build_theme_context
+from secmatrix.services.report_data_collector import (
+    _build_theme_context, _methodology_for_lang,
+)
 from secmatrix.services.report_generator import (
     RISK_DISPLAY, STATUS_COLORS, _generate_severity_chart,
     _md_to_html, _md_to_html_numbered,
@@ -112,9 +114,10 @@ def build_preview_context(theme):
     methodology_preview = '<p>Metodologia de exemplo baseada em OWASP e PTES.</p>'
     methodology_subitem_count = 0
     for value in (theme.methodology_by_framework or {}).values():
-        if value and value.strip():
+        txt = _methodology_for_lang(value, lang)
+        if txt and txt.strip():
             methodology_preview, methodology_subitem_count = _md_to_html_numbered(
-                value, '3.3',
+                txt, '3.3',
             )
             break
 

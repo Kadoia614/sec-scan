@@ -8,9 +8,15 @@ Relatórios completos do SecMatrix (PDF, WeasyPrint) gerados a partir dos dados
 **fictícios** de demonstração — nenhum dado real de cliente é utilizado. Cada
 teste está disponível em **Inglês** e **Português**.
 
+Each language is generated from its own same-language test, so the reports are
+fully localized (content and labels). / Cada idioma é gerado a partir de um
+teste no próprio idioma, portanto os relatórios são totalmente localizados
+(conteúdo e rótulos).
+
 | Engagement / Teste | 🇺🇸 English | 🇧🇷 Português |
 |---|---|---|
-| **OWASP Web** — findings + a retest with simulated evidence / apontamentos + reteste com evidências simuladas | [owasp-web-report-en.pdf](owasp-web-report-en.pdf) | [owasp-web-report-pt.pdf](owasp-web-report-pt.pdf) |
+| **OWASP Web** — findings, no retest / apontamentos, sem reteste | [owasp-web-report-en.pdf](owasp-web-report-en.pdf) | [owasp-web-report-pt.pdf](owasp-web-report-pt.pdf) |
+| **OWASP Web** — with a retest (status + evidence per finding) / com reteste (status + evidências por apontamento) | [owasp-web-report-with-retest-en.pdf](owasp-web-report-with-retest-en.pdf) | [owasp-web-report-with-retest-pt.pdf](owasp-web-report-with-retest-pt.pdf) |
 | **MITRE ATT&CK** — full attack chain, evidence, detections & non-detections, timings, incident response / cadeia completa, evidências, identificações e não identificações, tempos, resposta a incidente | [mitre-attack-report-en.pdf](mitre-attack-report-en.pdf) | [mitre-attack-report-pt.pdf](mitre-attack-report-pt.pdf) |
 
 ## How these are produced / Como são gerados

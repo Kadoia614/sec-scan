@@ -32,12 +32,16 @@ header/footer and the default methodology per framework. One theme is marked as
 
 ## Example reports
 
-Two full reports generated from the fictitious demo data, each in **English**
-and **Português**:
+Full reports generated from the fictitious demo data. Each language is generated
+from its own same-language test, so the reports are fully localized (content and
+labels):
 
-- **OWASP Web** — findings + a retest with simulated evidence:
+- **OWASP Web** — findings, no retest:
   [🇺🇸 English](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/owasp-web-report-en.pdf) ·
   [🇧🇷 Português](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/owasp-web-report-pt.pdf)
+- **OWASP Web** — with a retest (status + evidence per finding):
+  [🇺🇸 English](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/owasp-web-report-with-retest-en.pdf) ·
+  [🇧🇷 Português](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/owasp-web-report-with-retest-pt.pdf)
 - **MITRE ATT&CK** — full attack chain, evidence, detections & non-detections,
   timings and incident response:
   [🇺🇸 English](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/mitre-attack-report-en.pdf) ·

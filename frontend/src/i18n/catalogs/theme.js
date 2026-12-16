@@ -164,6 +164,8 @@ const theme = {
       "Default methodology text (Markdown and/or HTML)...\n\n## 2.1 Approach\nText...\n\n<table style=\"width:100%\">...</table>\n\n<img src=\"https://.../kill-chain.png\" style=\"width:100%\">",
     "theme.methodologyFieldHelp":
       'Supports Markdown and HTML. Use HTML for sub-items, images (<img src="https://..." /> or data URI) and tables with custom layout. See the result in the preview on the side.',
+    "theme.methodologyLangPt": "Portuguese (PT-BR)",
+    "theme.methodologyLangEn": "English (EN)",
 
     "theme.preview": "Preview",
     "theme.generating": "Generating…",
@@ -338,6 +340,8 @@ const theme = {
       "Texto padrão da metodologia (Markdown e/ou HTML)...\n\n## 2.1 Abordagem\nTexto...\n\n<table style=\"width:100%\">...</table>\n\n<img src=\"https://.../kill-chain.png\" style=\"width:100%\">",
     "theme.methodologyFieldHelp":
       'Suporta Markdown e HTML. Use HTML para subitens, imagens (<img src="https://..." /> ou data URI) e tabelas com layout personalizado. Veja o resultado na pré-visualização ao lado.',
+    "theme.methodologyLangPt": "Português (PT-BR)",
+    "theme.methodologyLangEn": "Inglês (EN)",
 
     "theme.preview": "Pré-visualização",
     "theme.generating": "Gerando…",

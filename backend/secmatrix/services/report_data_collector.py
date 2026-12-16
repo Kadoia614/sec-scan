@@ -39,6 +39,30 @@ from secmatrix.services import report_i18n
 logger = logging.getLogger(__name__)
 
 
+def _methodology_for_lang(value, lang):
+    """Resolve a per-framework methodology entry for the report language.
+
+    Supports two stored shapes, for backward compatibility:
+      - a plain string (legacy, language-agnostic);
+      - a dict ``{lang: text}`` (language-aware), where the report language is
+        preferred, falling back to English, then Portuguese, then any value.
+    """
+    if not value:
+        return ''
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        norm = report_i18n.normalize_language(lang)
+        for key in (norm, 'en', 'pt-br'):
+            txt = value.get(key)
+            if txt and txt.strip():
+                return txt
+        for txt in value.values():
+            if txt and txt.strip():
+                return txt
+    return ''
+
+
 def _load_company_logo_b64(company):
     """Read the company's white-label logo as base64. Empty string on failure."""
     try:
@@ -559,7 +583,7 @@ def collect_report_data(report, white_label=True, theme=None):
     if not (methodology_raw and methodology_raw.strip()) and pentest_frameworks:
         theme_methodology_map = theme.methodology_by_framework or {}
         for fw in pentest_frameworks:
-            txt = theme_methodology_map.get(fw.slug)
+            txt = _methodology_for_lang(theme_methodology_map.get(fw.slug), lang)
             if txt and txt.strip():
                 methodology_raw = txt
                 break

@@ -144,12 +144,17 @@ const THEME_TABS = [
 
 /* ---------- small field components ---------- */
 
-// A collapsible textarea row (Markdown/HTML) matching the report-content
-// accordion style, used for the per-methodology default text.
+// A collapsible, dual-language (PT-BR + EN) textarea row (Markdown/HTML)
+// matching the report-content accordion style, used for the per-framework
+// default Methodology text. The stored value is a per-language map
+// ({ "pt-br": "...", "en": "..." }); a legacy plain string is treated as PT-BR.
 function MethodologyField({ label, value, onChange, defaultOpen }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(!!defaultOpen);
-  const filled = !!(value && value.trim());
+  const entry = typeof value === "string" ? { "pt-br": value } : value || {};
+  const ptVal = entry["pt-br"] || "";
+  const enVal = entry["en"] || "";
+  const filled = !!(ptVal.trim() || enVal.trim());
   return (
     <div className="rounded-md border border-border">
       <button
@@ -166,15 +171,33 @@ function MethodologyField({ label, value, onChange, defaultOpen }) {
         />
       </button>
       {open && (
-        <div className="px-3 pb-3 space-y-1">
-          <textarea
-            value={value || ""}
-            onChange={(e) => onChange(e.target.value)}
-            rows={14}
-            spellCheck={false}
-            placeholder={t("theme.methodologyPlaceholder")}
-            className="w-full rounded-md border border-border bg-transparent px-2 py-1.5 text-sm font-mono"
-          />
+        <div className="px-3 pb-3 space-y-3">
+          <div className="space-y-1">
+            <label className="text-xs font-medium">
+              {t("theme.methodologyLangPt")}
+            </label>
+            <textarea
+              value={ptVal}
+              onChange={(e) => onChange("pt-br", e.target.value)}
+              rows={12}
+              spellCheck={false}
+              placeholder={t("theme.methodologyPlaceholder")}
+              className="w-full rounded-md border border-border bg-transparent px-2 py-1.5 text-sm font-mono"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-medium">
+              {t("theme.methodologyLangEn")}
+            </label>
+            <textarea
+              value={enVal}
+              onChange={(e) => onChange("en", e.target.value)}
+              rows={12}
+              spellCheck={false}
+              placeholder={t("theme.methodologyPlaceholder")}
+              className="w-full rounded-md border border-border bg-transparent px-2 py-1.5 text-sm font-mono"
+            />
+          </div>
           <p className="text-xs text-muted-foreground">
             {t("theme.methodologyFieldHelp")}
           </p>
@@ -282,11 +305,15 @@ export default function ReportThemeForm() {
   };
   const updateRisk = (key, value) =>
     setForm((f) => ({ ...f, risk_colors: { ...f.risk_colors, [key]: value } }));
-  const updateMethodology = (slug, value) => {
-    setForm((f) => ({
-      ...f,
-      methodology_by_framework: { ...(f.methodology_by_framework || {}), [slug]: value },
-    }));
+  const updateMethodology = (slug, lang, value) => {
+    setForm((f) => {
+      const map = { ...(f.methodology_by_framework || {}) };
+      // Normalize a legacy plain-string entry to a per-language map.
+      let entry = map[slug];
+      if (typeof entry === "string") entry = { "pt-br": entry };
+      map[slug] = { ...(entry || {}), [lang]: value };
+      return { ...f, methodology_by_framework: map };
+    });
     setMsg("");
   };
 
@@ -1154,7 +1181,7 @@ export default function ReportThemeForm() {
                     key={fw.slug}
                     label={`${fw.name}${fw.version ? ` ${fw.version}` : ""}`}
                     value={(form.methodology_by_framework || {})[fw.slug]}
-                    onChange={(v) => updateMethodology(fw.slug, v)}
+                    onChange={(lang, v) => updateMethodology(fw.slug, lang, v)}
                     defaultOpen={i === 0}
                   />
                 ))}

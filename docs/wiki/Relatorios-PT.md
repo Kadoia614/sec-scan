@@ -31,12 +31,16 @@ cabeçalho/rodapé e a metodologia padrão por framework. Um tema é marcado com
 
 ## Relatórios de exemplo
 
-Dois relatórios completos gerados a partir dos dados fictícios de demonstração,
-cada um em **Português** e **Inglês**:
+Relatórios completos gerados a partir dos dados fictícios de demonstração. Cada
+idioma é gerado a partir de um teste no próprio idioma, portanto os relatórios
+são totalmente localizados (conteúdo e rótulos):
 
-- **OWASP Web** — apontamentos + um reteste com evidências simuladas:
+- **OWASP Web** — apontamentos, sem reteste:
   [🇧🇷 Português](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/owasp-web-report-pt.pdf) ·
   [🇺🇸 English](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/owasp-web-report-en.pdf)
+- **OWASP Web** — com reteste (status + evidências por apontamento):
+  [🇧🇷 Português](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/owasp-web-report-with-retest-pt.pdf) ·
+  [🇺🇸 English](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/owasp-web-report-with-retest-en.pdf)
 - **MITRE ATT&CK** — cadeia de ataque completa, evidências, identificações e
   não identificações, tempos e resposta a incidente:
   [🇧🇷 Português](https://github.com/helviojunior/secmatrix/blob/main/docs/reports/mitre-attack-report-pt.pdf) ·
