@@ -378,6 +378,29 @@ def parse_pptx_template(template):
 
         print(f'Configurações restauradas: {restored}/{len(saved_configs)}', flush=True)
 
+    # --- Auto-match any component that still has no mapping defined ---
+    # Fills gaps only (only_missing=True), so restored/manual configurations are
+    # never overwritten. On a fresh upload this maps the whole template; on a
+    # re-parse it just completes the components left unconfigured.
+    try:
+        from secmatrix.services.pptx_automatch import auto_match
+        auto = auto_match(
+            template, only_missing=True,
+            log=lambda m: print(f'  ⟲ auto-match: {m}', flush=True),
+        )
+        if auto['created']:
+            print(
+                f'Auto-match: {auto["created"]} component(s) mapped '
+                f'({auto["mapped"]} placeholder field(s) filled)',
+                flush=True,
+            )
+        for w in auto['warnings']:
+            print(f'  ⚠ auto-match: {w}', flush=True)
+    except Exception as e:
+        # Auto-match is best-effort; never fail the parse because of it.
+        print(f'  ⚠ auto-match skipped: {e}', flush=True)
+        logger.warning('PPTX auto-match failed for template %s: %s', template.id, e)
+
     _save_progress(template, parsed=True, parse_stage='done', parse_error='')
 
     logger.info(

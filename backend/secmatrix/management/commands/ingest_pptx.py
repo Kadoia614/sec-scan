@@ -7,24 +7,31 @@ Usage:
     python manage.py ingest_pptx /path/to/template.pptx
     python manage.py ingest_pptx docs/samples/powerpoint/sample.pptx --name Default
 
-This command is purpose-built for templates that follow *our* naming
-convention (e.g. the sample at docs/samples/powerpoint/sample.pptx):
+This command is built for templates that follow *our* naming convention
+(e.g. the sample at docs/samples/powerpoint/sample.pptx):
 
   * Slide LAYOUTS are named after their function ("Capa", "Conteudo - Texto",
-    "Achado", ...). The LAYOUT_COMPONENTS table below says which report
-    component(s) each layout serves.
+    "Achado", ...). The LAYOUT_COMPONENTS table (in services/pptx_automatch.py)
+    says which report component(s) each layout serves.
+    When the exact convention name is not in the file, the command falls back
+    to the alternatives in LAYOUT_ALIASES (plain names or '*' prefix patterns,
+    e.g. "Capa" → "cover" / "cover*") and, for the per-type layouts, to a
+    "tipo"/"type" + type-name keyword search (e.g. "Tipo - Web (light)"). When
+    more than one layout matches, the first one in the file's listing is used.
   * Every placeholder is named "Rótulo (data_field)" — the data_field is read
-    straight from the parenthesis. The three placeholders that are shared by
-    several components ("Conteudo (texto)", "Imagem (chart/image)",
-    "Texto da nota (caveat/note)") are resolved per component via the override
-    tables below.
+    straight from the parenthesis. When a placeholder does NOT carry that
+    parenthesis, its label is matched against PLACEHOLDER_ALIASES (restricted to
+    the fields valid for the component), with a picture placeholder falling back
+    to the component's sole image field.
 
-Anything that cannot be resolved is left unmapped and reported as a warning;
-the command never guesses. Re-running creates a fresh template, mirroring the
-admin upload flow (existing templates are deactivated unless --keep-existing).
+The matching rules live in secmatrix.services.pptx_automatch and are shared
+with the UI upload path, so a template uploaded in the admin is auto-matched the
+same way (there, only components without a mapping yet are filled in).
+
+Re-running creates a fresh template, mirroring the admin upload flow (existing
+templates are deactivated unless --keep-existing).
 """
 import os
-import re
 import traceback
 
 from django.core.files import File
@@ -38,77 +45,9 @@ from secmatrix.services.pptx_parser import (
     parse_pptx_template, generate_layout_thumbnails,
 )
 from secmatrix.services.pptx_generator import get_component_data_fields
-
-
-# ---- our sample's convention: which component(s) each layout serves ----
-# layout_name -> list of component_type
-LAYOUT_COMPONENTS = {
-    'Capa': ['cover'],
-    'Divisor de Secao': ['findings_cover', 'timeline_cover', 'retest_cover'],
-    'Encerramento': ['end'],
-    'Conteudo - Texto': [
-        'summary', 'scope', 'methodology', 'final_considerations', 'observations',
-    ],
-    'Conteudo - Imagem': [
-        'severity_chart', 'attack_chain', 'timeline', 'findings_list',
-        'detection_chart', 'detection_comparison', 'detection_tool_efficacy',
-        'detection_position_coverage',
-    ],
-    'Estatisticas - Execucao': ['execution_stats'],
-    'Deteccao - Tempos': ['detection_times'],
-    'Deteccao - Resumo': ['detection_summary'],
-    'Reteste - Resumo': ['retest_summary'],
-    'Achado': ['finding'],
-    'Evidencia - Imagem': ['evidence'],
-    'Evidencia - Codigo': ['evidence_text'],
-    'Evidencia - Nota': ['evidence_note', 'caveat'],
-    'Recomendacao': ['recommendation'],
-    'Reteste - Achado': ['retest_finding'],
-    'Partes Interessadas': ['stakeholders'],
-    # 'Tipo de Teste' serves the dynamic pentest_type_<slug> components,
-    # handled separately (one mapping per enabled PentestType).
-}
-PENTEST_TYPE_LAYOUT = 'Tipo de Teste'
-
-# ---- per-component data_field for the placeholders SHARED across components ----
-# 'Conteudo (texto)' in "Conteudo - Texto"
-CONTENT_FIELD = {
-    'summary': 'overview', 'scope': 'scope', 'methodology': 'methodology',
-    'final_considerations': 'final_considerations', 'observations': 'observations',
-}
-# 'Imagem (chart/image)' in "Conteudo - Imagem"
-IMAGE_FIELD = {
-    'severity_chart': 'chart_image', 'attack_chain': 'chart_image',
-    'timeline': 'timeline_image', 'findings_list': 'findings_list_image',
-    'detection_chart': 'chart_image', 'detection_comparison': 'comparison_image',
-    'detection_tool_efficacy': 'tool_efficacy_image',
-    'detection_position_coverage': 'position_coverage_image',
-}
-# 'Texto da nota (caveat/note)' in "Evidencia - Nota"
-NOTE_FIELD = {
-    'evidence_note': 'evidence_text_content', 'caveat': 'caveat_description',
-}
-
-_PAREN = re.compile(r'\(([^)]+)\)')
-
-
-def resolve_data_field(component_type, placeholder_name):
-    """Return the data_field a placeholder should receive for a component.
-
-    Generic rule: the data_field is whatever is inside the parenthesis of the
-    placeholder name. The shared placeholders and the slide-number placeholder
-    are special-cased.
-    """
-    if placeholder_name.startswith('Slide Number'):
-        return ''  # the slide-number placeholder is never a data field
-    if placeholder_name == 'Conteudo (texto)':
-        return CONTENT_FIELD.get(component_type, '')
-    if placeholder_name == 'Imagem (chart/image)':
-        return IMAGE_FIELD.get(component_type, '')
-    if placeholder_name == 'Texto da nota (caveat/note)':
-        return NOTE_FIELD.get(component_type, '')
-    m = _PAREN.search(placeholder_name or '')
-    return m.group(1).strip() if m else ''
+from secmatrix.services.pptx_automatch import (
+    build_plan, resolve_data_field, _norm,
+)
 
 
 class Command(BaseCommand):
@@ -270,24 +209,23 @@ class Command(BaseCommand):
         return user
 
     def _configure(self, template, layouts):
-        """Create component mappings and placeholder data_field links."""
-        layouts_by_name = {L.layout_name: L for L in layouts}
+        """Create component mappings and placeholder data_field links.
+
+        Uses the shared auto-match rules (secmatrix.services.pptx_automatch):
+        layouts are matched to the expected convention name first; when that is
+        absent, the alternatives in LAYOUT_ALIASES (and, for pentest types, a
+        'tipo'/'type' + name keyword search) are tried, preferring the first
+        matching layout in the file's listing. Placeholder data_fields come from
+        the '(data_field)' parenthesis, or — when absent — from the placeholder
+        label matched against PLACEHOLDER_ALIASES.
+        """
         warnings = []
+        used_layout_ids = set()  # layouts actually bound to a component
 
-        # Build the full component → layout plan, incl. dynamic pentest_type_*
-        plan = []  # list of (component_type, layout_name)
-        for layout_name, components in LAYOUT_COMPONENTS.items():
-            for ct in components:
-                plan.append((ct, layout_name))
-        pentest_types = list(PentestType.objects.filter(enabled=True).order_by('name'))
-        for pt in pentest_types:
-            plan.append((f'pentest_type_{pt.slug}', PENTEST_TYPE_LAYOUT))
-
-        # Warn about layouts present in the file but unknown to our convention
-        known = set(LAYOUT_COMPONENTS) | {PENTEST_TYPE_LAYOUT, 'DEFAULT'}
-        for name in layouts_by_name:
-            if name not in known:
-                warnings.append(f'layout {name!r} is not in the known convention; skipped')
+        pentest_types = list(
+            PentestType.objects.filter(enabled=True).order_by('name')
+        )
+        plan = build_plan(layouts, pentest_types)
 
         self._step(3, 'CONFIGURE component → layout mappings')
         self._status(
@@ -301,17 +239,18 @@ class Command(BaseCommand):
             # fresh template, but stay idempotent if re-targeted
             PptxComponentMapping.objects.filter(template=template).delete()
 
-            for component_type, layout_name in plan:
-                layout = layouts_by_name.get(layout_name)
+            for component_type, layout_name, layout, matched_pattern in plan:
                 if not layout:
                     self._warn(
-                        f'{component_type} → layout {layout_name!r} MISSING; skipped'
+                        f'{component_type} → layout {layout_name!r} '
+                        f'(or an alternative) MISSING; skipped'
                     )
                     warnings.append(
-                        f'component {component_type!r} needs layout {layout_name!r}, '
-                        f'which is missing from the file'
+                        f'component {component_type!r} needs layout {layout_name!r} '
+                        f'(or an alternative), which is missing from the file'
                     )
                     continue
+                used_layout_ids.add(layout.id)
 
                 allowed = set(get_component_data_fields(component_type))
                 cm = PptxComponentMapping.objects.create(
@@ -323,7 +262,7 @@ class Command(BaseCommand):
                 fields_here = []
                 for ph in (layout.placeholders_json or []):
                     ph_name = ph.get('name', '')
-                    field = resolve_data_field(component_type, ph_name)
+                    field, via = resolve_data_field(component_type, ph, allowed)
                     if field and field not in allowed:
                         self._warn(
                             f'{component_type}: {field!r} (from {ph_name!r}) '
@@ -346,22 +285,42 @@ class Command(BaseCommand):
                         n_mapped += 1
                         fields_here.append(field)
                     ph_log.append(
-                        (component_type, ph['idx'], ph.get('type', ''), ph_name, field)
+                        (component_type, ph['idx'], ph.get('type', ''),
+                         ph_name, field, via)
                     )
 
+                # Note when a layout was matched via an alternative name.
+                via_layout = ''
+                if _norm(layout.layout_name) != _norm(layout_name):
+                    via_layout = f' (via {matched_pattern})' if matched_pattern else ''
                 self._status(
-                    f'{component_type} → {layout_name!r}: '
+                    f'{component_type} → {layout.layout_name!r}{via_layout}: '
                     f'{len(fields_here)}/{len(layout.placeholders_json or [])} fields'
                     + (f'  [{", ".join(fields_here)}]' if fields_here else '')
                 )
+
+        # Warn about layouts present in the file that no component ended up
+        # using (neither by exact name nor by any alternative). The built-in
+        # 'DEFAULT' / blank layout is never expected to map to a component.
+        for L in layouts:
+            if L.id in used_layout_ids:
+                continue
+            if _norm(L.layout_name) in ('default', ''):
+                continue
+            warnings.append(
+                f'layout {L.layout_name!r} is not used by any component; skipped'
+            )
 
         # Step 4: placeholder links (detailed dump at -v 2)
         self._step(4, 'CONFIGURE placeholder → data_field links')
         self._status(f'{n_ph} placeholder rows written, {n_mapped} with a data field')
         if self.verbosity >= 2:
-            for ct, idx, ptype, pname, field in ph_log:
+            for ct, idx, ptype, pname, field, via in ph_log:
                 tag = field if field else '— (blank)'
-                self._debug(f'{ct:<28} idx={idx:<11} {ptype:<12} {pname!r} → {tag}')
+                note = f'  (via {via})' if (field and via) else ''
+                self._debug(
+                    f'{ct:<28} idx={idx:<11} {ptype:<12} {pname!r} → {tag}{note}'
+                )
         else:
             self._status('(run with -v 2 to list every placeholder link)')
 
