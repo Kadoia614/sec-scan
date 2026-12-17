@@ -1719,7 +1719,9 @@ def _html_to_pdf_bytes(html_doc, base_url=None):
     failure; callers wrap this so report generation never breaks.
     """
     from weasyprint import HTML
-    return HTML(string=html_doc, base_url=base_url).write_pdf()
+    from secmatrix.services.pdf_safety import safe_report_url_fetcher
+    return HTML(string=html_doc, base_url=base_url,
+                url_fetcher=safe_report_url_fetcher).write_pdf()
 
 
 def _pdf_to_png_b64_pages(pdf_bytes, dpi=192):

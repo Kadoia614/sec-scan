@@ -37,9 +37,11 @@ def _render_preview(validated_data, want_pdf):
         return html, 'text/html; charset=utf-8'
 
     import weasyprint
+    from secmatrix.services.pdf_safety import safe_report_url_fetcher
     pdf = weasyprint.HTML(
         string=html,
         base_url=str(settings.BASE_DIR) if hasattr(settings, 'BASE_DIR') else '.',
+        url_fetcher=safe_report_url_fetcher,
     ).write_pdf(custom_metadata=True)
     return pdf, 'application/pdf'
 
