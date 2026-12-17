@@ -13,5 +13,13 @@ if [ -f "${ROOT}/.git/MERGE_HEAD" ]; then
     exit 0
 fi
 
+# Se a alteração staged for EXCLUSIVAMENTE no VERSION, respeitar o valor
+# definido à mão (ex.: alinhar o VERSION com uma release) e não bumpar.
+# (os hooks rodam a partir da raiz do working tree, então o caminho é "VERSION").
+STAGED="$(git diff --cached --name-only)"
+if [ "$STAGED" = "VERSION" ]; then
+    exit 0
+fi
+
 "${ROOT}/bump-version.sh" >/dev/null
 git add "${ROOT}/VERSION"
