@@ -40,6 +40,7 @@ import ReportThemeForm from "pages/admin/ReportThemeForm";
 import ApiDocs from "pages/admin/ApiDocs";
 import McpDocs from "pages/admin/McpDocs";
 import Profile from "pages/Profile";
+import Scans from "pages/scans/Scans";
 import SessionExpiredModal from "components/SessionExpiredModal";
 import "./App.css";
 
@@ -101,7 +102,9 @@ function App() {
               <Route path="/pentests/:id/dependencies" element={<DependencyGraph />} />
               <Route path="/pentests/:id/timeline" element={<Timeline />} />
               <Route path="/pentests/:id/reports" element={<PentestReports />} />
+              <Route path="/pentests/:id/scans" element={<Scans />} />
               <Route path="/pentests/:id/edit" element={<PentestForm />} />
+              <Route path="/scans" element={<Scans />} />
               <Route path="/admin/companies" element={<Companies />} />
               <Route path="/admin/companies/new" element={<CompanyForm />} />
               <Route path="/admin/companies/:id/edit" element={<CompanyForm />} />

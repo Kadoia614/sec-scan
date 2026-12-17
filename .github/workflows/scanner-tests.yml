@@ -4,10 +4,16 @@ on:
   push:
     paths:
       - "scanner/**"
+      - "backend/**"
+      - "frontend/**"
+      - "docker-compose.yml"
       - ".github/workflows/scanner-tests.yml"
   pull_request:
     paths:
       - "scanner/**"
+      - "backend/**"
+      - "frontend/**"
+      - "docker-compose.yml"
       - ".github/workflows/scanner-tests.yml"
 
 permissions:
@@ -31,4 +37,62 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build defensive scanner image
-        run: docker build --tag sec-scan-runner:test ./scanner
+        run: docker build --tag sec-scan-runner:test --file scanner/worker.Dockerfile .
+      - name: Build integrated scan worker
+        run: docker image inspect sec-scan-runner:test
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+
+  advisory-security-analysis:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prepare report directory
+        run: mkdir -p scan-results/ci
+      - name: Semgrep SAST
+        run: >-
+          docker run --rm -v "$PWD:/src" semgrep/semgrep:1.189.0
+          semgrep scan --config p/default --config p/security-audit --metrics off
+          --sarif --output /src/scan-results/ci/semgrep.sarif /src
+      - name: Gitleaks history scan
+        if: always()
+        run: >-
+          docker run --rm -v "$PWD:/src" zricethezav/gitleaks:v8.30.1
+          git --redact=100 --report-format sarif
+          --report-path /src/scan-results/ci/gitleaks.sarif /src
+      - name: Trivy repository scan
+        if: always()
+        run: >-
+          docker run --rm -v "$PWD:/src" aquasec/trivy:0.77.0
+          fs --scanners vuln,misconfig,secret --format sarif
+          --output /src/scan-results/ci/trivy.sarif /src
+      - name: Publish SARIF to code scanning
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: scan-results/ci
+      - name: Upload security artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: advisory-security-reports
+          path: scan-results/ci

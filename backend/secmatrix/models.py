@@ -52,6 +52,7 @@ from secmatrix.dbmodels.pptx_slide_layout import PptxSlideLayout
 from secmatrix.dbmodels.pptx_component_mapping import PptxComponentMapping
 from secmatrix.dbmodels.pptx_placeholder_mapping import PptxPlaceholderMapping
 from secmatrix.dbmodels.backup_archive import BackupArchive
+from secmatrix.dbmodels.scan import ScanJob, ScanTask, ScanFinding, ScanArtifact
 
 
 class UserManager(BaseUserManager):

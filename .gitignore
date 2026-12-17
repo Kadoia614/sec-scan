@@ -154,3 +154,8 @@ tests/screenshots/.venv/
 
 # Defensive scanner output (may contain sensitive target data)
 scan-results/
+
+# Local development utilities and caches
+.gh-cli/
+gh-cli.zip
+frontend/.npm-cache/

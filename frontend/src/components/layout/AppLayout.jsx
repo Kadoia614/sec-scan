@@ -26,6 +26,7 @@ import {
   User,
   Menu,
   X,
+  ScanLine,
 } from "lucide-react";
 import { useAuth } from "contexts/AuthContext";
 import { useUiSettings } from "contexts/UiSettingsContext";
@@ -72,6 +73,13 @@ const menuStructure = [
     labelKey: "nav.pentests",
     dynamic: true,
     children: [],
+  },
+  {
+    id: "scans",
+    path: "/scans",
+    icon: ScanLine,
+    labelKey: "nav.scans",
+    children: null,
   },
   {
     id: "users",

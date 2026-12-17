@@ -1,9 +1,12 @@
 services:
   scanner:
     build:
-      context: ./scanner
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: scanner/worker.Dockerfile
     image: sec-scan-runner:local
+    entrypoint: ["sec-scan"]
+    user: "zap"
+    working_dir: /work
     read_only: true
     cap_drop:
       - ALL
@@ -14,6 +17,7 @@ services:
     cpus: 1.5
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=128m
+      - /home/zap:rw,nosuid,size=256m
     volumes:
       - ./scan-results:/work/scan-results
       - ./scanner/scope.example.json:/work/scope.example.json:ro

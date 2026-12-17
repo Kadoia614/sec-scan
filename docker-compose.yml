@@ -67,6 +67,47 @@ services:
     networks:
       - secmatrix-net
 
+  scanner-worker:
+    build:
+      context: .
+      dockerfile: scanner/worker.Dockerfile
+    container_name: ${COMPOSE_PROJECT_NAME:-matrix}-scanner-worker
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      TZ: "America/Sao_Paulo"
+      DJANGO_SETTINGS_MODULE: matrix.settings
+      POSTGRES_HOST: "postgres"
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: "secmatrix"
+      POSTGRES_USER: "secmatrix"
+      POSTGRES_PASSWORD: "secmatrix"
+      SCAN_RESULTS_ROOT: "/app/data/scan-results"
+      SEMGREP_SEND_METRICS: "off"
+    volumes:
+      - ./secmatrix_data:/app/data
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 512
+    mem_limit: 3g
+    cpus: 2.0
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=512m
+      - /home/zap:rw,nosuid,size=256m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - secmatrix-net
+
   nginx:
     build:
       context: .

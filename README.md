@@ -4,8 +4,9 @@
 > [SecMatrix](https://github.com/helviojunior/secmatrix).
 
 SecScan preserves the SecMatrix management, evidence, retest and reporting workflow and adds an isolated,
-authorization-gated scanner runner. The runner integrates **Nikto, DIRB, Nuclei, Nmap, httpx and testssl.sh** with
-conservative defaults, exact-host scope files, rate limits and auditable raw output.
+authorization-gated scanner runner. The runner integrates **OWASP ZAP, Trivy, Semgrep, Gitleaks, Nikto, DIRB,
+Nuclei, Nmap, httpx and testssl.sh** with smart profiles, exact-host scope controls, rate limits, SARIF output and a
+human review queue.
 
 ```bash
 docker compose -f docker-compose.scan.yml build scanner

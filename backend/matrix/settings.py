@@ -329,6 +329,11 @@ if DEBUG:
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(DATA_DIR, 'media')
 
+# Scanner credentials are encrypted only for the lifetime of a queued job.
+# Generate with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+SCAN_CREDENTIAL_KEY = os.environ.get('SCAN_CREDENTIAL_KEY', '')
+SCAN_RESULTS_ROOT = os.environ.get('SCAN_RESULTS_ROOT', os.path.join(DATA_DIR, 'scan-results'))
+
 # The evidence document editor posts every text block in one JSON request, and
 # a pasted log can be large. Django's 2.5 MB default would reject it; nginx
 # already allows 100 MB (nginx/nginx.conf).
@@ -397,6 +402,7 @@ if not DEBUG:
 
 CRONJOBS = [
     ('*/5 * * * *', 'secmatrix.cron.update_pentest_stats'),
+    ('17 3 * * *', 'secmatrix.cron.cleanup_scan_artifacts'),
 ]
 
 # Django REST Framework

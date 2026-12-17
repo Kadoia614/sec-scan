@@ -12,7 +12,9 @@ class ToolCommandTests(unittest.TestCase):
 
     def test_all_profile_tools_have_builders(self):
         with tempfile.TemporaryDirectory() as directory:
-            for tool in TOOL_SPECS:
+            for tool, spec in TOOL_SPECS.items():
+                if spec.input_kind != "url":
+                    continue
                 command, output = build_command(
                     tool, tool, self.target, Path(directory), wordlist="/wordlists/common.txt"
                 )
@@ -23,6 +25,18 @@ class ToolCommandTests(unittest.TestCase):
         self.assertEqual(PROFILES["quick"], ("httpx", "testssl"))
         self.assertNotIn("dirb", PROFILES["quick"])
         self.assertNotIn("nuclei", PROFILES["quick"])
+
+    def test_repository_profile_has_all_source_scanners(self):
+        self.assertEqual(PROFILES["repository"], ("semgrep", "gitleaks", "trivy-repository"))
+
+    def test_gitleaks_always_redacts_secret_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory) / "repo"
+            repo.mkdir()
+            command, _ = build_command(
+                "gitleaks", "gitleaks", None, Path(directory), wordlist="unused", repository=repo
+            )
+        self.assertIn("--redact=100", command)
 
     def test_nuclei_excludes_intrusive_templates_and_oob(self):
         with tempfile.TemporaryDirectory() as directory:

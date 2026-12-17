@@ -1,0 +1,12 @@
+.git
+.gh-cli
+gh-cli.zip
+.env
+secmatrix_data
+scan-results
+frontend/node_modules
+frontend/build
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+docs/reports

@@ -98,6 +98,10 @@ from secmatrix.views.oidc import (
 from secmatrix.views.swagger import (
     ProtectedSchemaView, ProtectedSwaggerView, ProtectedRedocView,
 )
+from secmatrix.views.scan import (
+    ScanListCreateView, ScanDetailView, ScanCancelView,
+    ScanFindingListView, ScanFindingReviewView, ScanArtifactDownloadView,
+)
 from secmatrix.views.dashboard import PentestDashboardView
 from secmatrix.views.mcp import (
     MCPView, MCPTokenView,
@@ -217,6 +221,14 @@ urlpatterns = [
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/shares/', ActivityShareListCreateView.as_view(), name='activity-share-list'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/shares/<uuid:share_pk>/', ActivityShareDeleteView.as_view(), name='activity-share-delete'),
     path('api/pentests/<uuid:pk>/activities/<uuid:activity_pk>/evidences/<uuid:evidence_pk>/download-token/', EvidenceDownloadTokenView.as_view(), name='evidence-download-token'),
+
+    # Defensive scanner orchestration and human review queue.
+    path('api/scans/', ScanListCreateView.as_view(), name='scan-list'),
+    path('api/scans/<uuid:pk>/', ScanDetailView.as_view(), name='scan-detail'),
+    path('api/scans/<uuid:pk>/cancel/', ScanCancelView.as_view(), name='scan-cancel'),
+    path('api/scans/<uuid:pk>/findings/', ScanFindingListView.as_view(), name='scan-findings'),
+    path('api/scans/<uuid:pk>/findings/<uuid:finding_pk>/review/', ScanFindingReviewView.as_view(), name='scan-finding-review'),
+    path('api/scans/<uuid:pk>/artifacts/<uuid:artifact_pk>/download/', ScanArtifactDownloadView.as_view(), name='scan-artifact-download'),
 
     # Reports
     path('api/pentests/<uuid:pk>/reports/', ReportListCreateView.as_view(), name='report-list'),
