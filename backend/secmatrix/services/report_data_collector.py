@@ -359,10 +359,17 @@ def collect_report_data(report, white_label=True, theme=None):
                     tool_names.append(d.tool_other)
                 f['detection_tools'] = ', '.join(tool_names) if tool_names else None
 
-                f['detection_tool_detected_at'] = _fmt_dt(d.tool_detected_at)
-                f['detection_tool_contained_at'] = _fmt_dt(d.tool_contained_at)
-                f['detection_siem_detected_at'] = _fmt_dt(d.siem_detected_at)
-                f['detection_siem_contained_at'] = _fmt_dt(d.siem_contained_at)
+                # Detection/containment timestamps only make sense when the
+                # channel actually detected — a 'not detected' (or n/a) status must
+                # not carry dates, otherwise the report shows a contradiction
+                # (status "Não detectado" alongside a detection time).
+                _no_det = ('not_detected', 'not_applicable', 'not_integrated', '', None)
+                _tool_det = d.status_tool not in _no_det
+                _siem_det = d.status_siem not in _no_det
+                f['detection_tool_detected_at'] = _fmt_dt(d.tool_detected_at) if _tool_det else None
+                f['detection_tool_contained_at'] = _fmt_dt(d.tool_contained_at) if _tool_det else None
+                f['detection_siem_detected_at'] = _fmt_dt(d.siem_detected_at) if _siem_det else None
+                f['detection_siem_contained_at'] = _fmt_dt(d.siem_contained_at) if _siem_det else None
 
                 f['detection_observations'] = _md_to_html(d.observations)
 

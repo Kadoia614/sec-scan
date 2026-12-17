@@ -921,9 +921,17 @@ def _generate_finding_header_image(finding, ph_width_emu=0, lang=DEFAULT_LANGUAG
     # Detection info (Blue Team section)
     if finding.get('has_detection'):
         start_datetime = finding.get('start_datetime')
+        _not_det_vals = ('not_detected', 'not_applicable', 'not_integrated', '', None)
+
+        ds_tool = finding.get('detection_status_tool', '')
+        ds_siem = finding.get('detection_status_siem', '')
+        # A channel that did not detect must not carry detection/containment
+        # dates — otherwise a 'not detected' status prints timestamps, which is
+        # contradictory.
+        tool_detected = det_status_keys.get(ds_tool, ds_tool) not in _not_det_vals
+        siem_detected = det_status_keys.get(ds_siem, ds_siem) not in _not_det_vals
 
         # Tool detection
-        ds_tool = finding.get('detection_status_tool', '')
         if ds_tool:
             rows.append((t['row_tool_status'], ds_tool, _det_color(ds_tool), 'blue'))
 
@@ -931,51 +939,47 @@ def _generate_finding_header_image(finding, ph_width_emu=0, lang=DEFAULT_LANGUAG
         if det_tools:
             rows.append((t['row_tool_used'], det_tools, '#374151', 'blue'))
 
-        det_tool_at = finding.get('detection_tool_detected_at')
-        if det_tool_at:
-            elapsed = _elapsed_str(start_datetime, det_tool_at)
-            val = det_tool_at
-            if elapsed:
-                val += f'  ({elapsed})'
-            rows.append((t['row_tool_detected_at'], val, '#374151', 'blue'))
+        if tool_detected:
+            det_tool_at = finding.get('detection_tool_detected_at')
+            if det_tool_at:
+                elapsed = _elapsed_str(start_datetime, det_tool_at)
+                val = det_tool_at
+                if elapsed:
+                    val += f'  ({elapsed})'
+                rows.append((t['row_tool_detected_at'], val, '#374151', 'blue'))
 
-        cont_tool_at = finding.get('detection_tool_contained_at')
-        if cont_tool_at:
-            elapsed = _elapsed_str(start_datetime, cont_tool_at)
-            val = cont_tool_at
-            if elapsed:
-                val += f'  ({elapsed})'
-            rows.append((t['row_tool_contained_at'], val, '#374151', 'blue'))
+            cont_tool_at = finding.get('detection_tool_contained_at')
+            if cont_tool_at:
+                elapsed = _elapsed_str(start_datetime, cont_tool_at)
+                val = cont_tool_at
+                if elapsed:
+                    val += f'  ({elapsed})'
+                rows.append((t['row_tool_contained_at'], val, '#374151', 'blue'))
 
         # SIEM detection
-        ds_siem = finding.get('detection_status_siem', '')
         if ds_siem:
             rows.append((t['row_siem_status'], ds_siem, _det_color(ds_siem), 'blue'))
 
-        det_siem_at = finding.get('detection_siem_detected_at')
-        if det_siem_at:
-            elapsed = _elapsed_str(start_datetime, det_siem_at)
-            val = det_siem_at
-            if elapsed:
-                val += f'  ({elapsed})'
-            rows.append((t['row_siem_detected_at'], val, '#374151', 'blue'))
+        if siem_detected:
+            det_siem_at = finding.get('detection_siem_detected_at')
+            if det_siem_at:
+                elapsed = _elapsed_str(start_datetime, det_siem_at)
+                val = det_siem_at
+                if elapsed:
+                    val += f'  ({elapsed})'
+                rows.append((t['row_siem_detected_at'], val, '#374151', 'blue'))
 
-        cont_siem_at = finding.get('detection_siem_contained_at')
-        if cont_siem_at:
-            elapsed = _elapsed_str(start_datetime, cont_siem_at)
-            val = cont_siem_at
-            if elapsed:
-                val += f'  ({elapsed})'
-            rows.append((t['row_siem_contained_at'], val, '#374151', 'blue'))
+            cont_siem_at = finding.get('detection_siem_contained_at')
+            if cont_siem_at:
+                elapsed = _elapsed_str(start_datetime, cont_siem_at)
+                val = cont_siem_at
+                if elapsed:
+                    val += f'  ({elapsed})'
+                rows.append((t['row_siem_contained_at'], val, '#374151', 'blue'))
 
         # Only show "detected by" if at least one channel actually detected
-        _not_det_vals = ('not_detected', '', None, 'not_applicable')
-        has_actual_detection = (
-            det_status_keys.get(ds_tool, ds_tool) not in _not_det_vals
-            or det_status_keys.get(ds_siem, ds_siem) not in _not_det_vals
-        )
         det_by = finding.get('detection_detected_by')
-        if det_by and has_actual_detection:
+        if det_by and (tool_detected or siem_detected):
             rows.append((t['row_detected_by'], det_by, '#374151', 'blue'))
 
     # Response info (Blue Team)
