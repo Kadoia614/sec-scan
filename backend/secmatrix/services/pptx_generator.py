@@ -1543,6 +1543,17 @@ def _strip_html(text):
     if not text:
         return ''
     text = str(text)
+    # Drop elements whose *content* is not display text (style/script/svg/head/
+    # template). The tag-stripping further down only removes the angle-bracket
+    # tags, so without this the inner text — CSS rules, SVG path/style data —
+    # would leak as visible text (e.g. the methodology diagram's ".label-dark
+    # { ... }" rules showing up on the slide).
+    text = re.sub(
+        r'<(style|script|svg|head|template)\b[^>]*>.*?</\1>',
+        '', text, flags=re.DOTALL | re.IGNORECASE,
+    )
+    # Drop any stray self-closing or unmatched svg/style openers too.
+    text = re.sub(r'<(?:svg|style|script)\b[^>]*/?>', '', text, flags=re.IGNORECASE)
     # Convert code blocks to markdown fenced blocks
     text = re.sub(r'<pre[^>]*>\s*<code[^>]*>(.*?)</code>\s*</pre>', r'\n```\n\1\n```\n', text, flags=re.DOTALL)
     text = re.sub(r'<pre[^>]*>(.*?)</pre>', r'\n```\n\1\n```\n', text, flags=re.DOTALL)
@@ -2028,13 +2039,22 @@ def generate_pptx_report(report):
 
         # Stakeholders
         if data['stakeholders'] and 'stakeholders' in mappings_by_type:
-            stakeholder_names = ', '.join(
+            def _dedup_join(values):
+                """Join unique, non-empty values, preserving first-seen order."""
+                seen = []
+                for v in values:
+                    v = (v or '').strip()
+                    if v and v not in seen:
+                        seen.append(v)
+                return ', '.join(seen)
+
+            stakeholder_names = _dedup_join(
                 s['name'] for s in data['stakeholders']
             )
-            stakeholder_companies = ', '.join(
+            stakeholder_companies = _dedup_join(
                 s['company'] for s in data['stakeholders']
             )
-            stakeholder_contacts = ', '.join(
+            stakeholder_contacts = _dedup_join(
                 s['contact'] for s in data['stakeholders']
             )
             _add_component_slide('stakeholders', {

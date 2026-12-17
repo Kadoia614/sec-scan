@@ -451,6 +451,29 @@ PLACEHOLDER_ALIASES = {
     ],
 }
 
+# ---- per-COMPONENT placeholder-label alternatives ----------------------------
+# Extra label aliases that only apply to a specific component, merged on top of
+# the global PLACEHOLDER_ALIASES for that component's fields. Used for the
+# section-cover slides, whose single title placeholder is usually named after the
+# section itself (e.g. "Timeline", "Achados"/"Findings", "Reteste"), which the
+# generic 'title' aliases would not catch. Kept per-component so these words do
+# not hijack 'title' in other components (e.g. 'findings' means the chart in
+# findings_list, not a title).
+COMPONENT_PLACEHOLDER_ALIASES = {
+    'timeline_cover': {
+        'title': ['timeline', 'linha do tempo', 'cronologia',
+                  'timeline*', 'linha do tempo*', 'cronologia*'],
+    },
+    'findings_cover': {
+        'title': ['findings', 'finding', 'achados', 'achado',
+                  'findings*', 'achados*'],
+    },
+    'retest_cover': {
+        'title': ['retest', 'retests', 'reteste', 'retestes',
+                  'retest*', 'reteste*'],
+    },
+}
+
 # placeholder types that hold a picture rather than text
 _IMAGE_PH_TYPES = ('picture', 'chart', 'bitmap', 'media_clip', 'object')
 
@@ -528,18 +551,22 @@ def find_pentest_type_layout(layouts, pt):
     return None
 
 
-def match_placeholder_field(ph_name, ph_type, allowed):
+def match_placeholder_field(ph_name, ph_type, component_type, allowed):
     """Best data_field for a non-convention placeholder, from its label/type.
 
     Restricted to ``allowed`` (the fields valid for the component). Name aliases
     win — exact over prefix, longer pattern over shorter, earlier field on a tie.
-    A picture/chart placeholder with no name hit falls back to the component's
-    sole image field. Returns (data_field, matched_pattern) or ('', None).
+    Component-specific aliases (COMPONENT_PLACEHOLDER_ALIASES) are merged on top
+    of the global ones. A picture/chart placeholder with no name hit falls back
+    to the component's sole image field. Returns (data_field, matched_pattern) or
+    ('', None).
     """
     allowed = list(allowed)
+    comp_extra = COMPONENT_PLACEHOLDER_ALIASES.get(component_type, {})
     best = None  # (exact_rank, pattern_len, -field_index, field, pattern)
     for i, field in enumerate(allowed):
-        for pattern in PLACEHOLDER_ALIASES.get(field, []):
+        patterns = list(PLACEHOLDER_ALIASES.get(field, [])) + list(comp_extra.get(field, []))
+        for pattern in patterns:
             if not _name_matches(ph_name, pattern):
                 continue
             p = _norm(pattern)
@@ -591,7 +618,7 @@ def resolve_data_field(component_type, ph, allowed):
         return m.group(1).strip(), None  # convention field; caller validates
 
     # Not the convention — match the human label against known alternatives.
-    return match_placeholder_field(name, ph_type, allowed)
+    return match_placeholder_field(name, ph_type, component_type, allowed)
 
 
 def build_plan(layouts, pentest_types=None):
