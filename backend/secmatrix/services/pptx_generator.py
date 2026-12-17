@@ -1772,16 +1772,16 @@ def _fragment_css(theme, width_px, height_px):
     color_accent = theme.get('color_primary') or '#4c1d95'
     header_bg = theme.get('color_table_header_bg') or '#4c1d95'
     header_text = theme.get('color_table_header_text') or '#ffffff'
-    # Render at the SAME content width the PDF report uses — A4 portrait with 2 cm
-    # side margins leaves a 170 mm content box — so diagrams, tables and text come
-    # out the same visual size as the PDF instead of shrinking into the much wider
-    # slide canvas. (Previously the page width was the placeholder's pixel size,
-    # which WeasyPrint reads at 96 dpi as a ~400 mm-wide page, making everything
-    # tiny.) The page HEIGHT tracks the target image placeholder's aspect ratio so
-    # the rasterized PNG fills the slide without letterboxing; content taller than
-    # one page paginates into extra slides.
-    margin_mm = 6
-    content_mm = 170
+    # Render close to the content width the PDF report uses — A4 portrait with 2 cm
+    # side margins leaves a 170 mm content box; we go 15% wider — so diagrams,
+    # tables and text come out at roughly PDF size instead of shrinking into the
+    # much wider slide canvas. (Previously the page width was the placeholder's
+    # pixel size, which WeasyPrint reads at 96 dpi as a ~400 mm-wide page, making
+    # everything tiny.) The page HEIGHT tracks the target image placeholder's
+    # aspect ratio so the rasterized PNG fills the slide without letterboxing;
+    # content taller than one page paginates into extra slides.
+    margin_mm = 3  # half the former 6 mm margin
+    content_mm = round(170 * 1.15, 1)  # 15% wider than the report's 170 mm box
     page_w_mm = content_mm + 2 * margin_mm
     try:
         aspect = float(height_px) / float(width_px)
@@ -1799,7 +1799,7 @@ def _fragment_css(theme, width_px, height_px):
             line-height: 1.25; }}
     h1 {{ font-size: 24px; }} h2 {{ font-size: 21px; }} h3 {{ font-size: 18px; }}
     h4, h5, h6 {{ font-size: 16px; }}
-    p {{ margin: 0 0 9px; }}
+    p {{ margin: 0 0 9px; text-align: justify; }}
     a {{ color: {color_accent}; }}
     img, svg {{ max-width: 100%; height: auto; }}
     ul, ol {{ margin: 0 0 9px; padding-left: 22px; }}
@@ -1808,7 +1808,8 @@ def _fragment_css(theme, width_px, height_px):
              font-size: 13px; }}
     th {{ background: {header_bg}; color: {header_text}; padding: 7px 10px;
           text-align: left; border: 1px solid {header_bg}; }}
-    td {{ padding: 6px 10px; border: 1px solid #d1d5db; vertical-align: top; }}
+    td {{ padding: 6px 10px; border: 1px solid #d1d5db; vertical-align: top;
+          text-align: justify; }}
     tbody tr:nth-child(even) td {{ background: #f3f4f6; }}
     pre, code {{ font-family: 'DejaVu Sans Mono', 'Liberation Mono', monospace;
                  font-size: 12px; }}
