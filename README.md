@@ -16,6 +16,47 @@ turns all of it into a client-ready **report** — PDF or PPTX — from customiz
 themes. It also tracks the defensive side of the engagement (**detections and
 responses**) so Red and Blue work from the same source of truth.
 
+## 🧭 What it does (in plain terms)
+
+SecMatrix is a workspace for security teams to organize a **penetration test**
+(a "pentest" — an authorized, controlled attempt to find security weaknesses in
+a company's systems) from start to finish, and turn the results into a polished
+client report.
+
+**It does not use AI.** SecMatrix is a straightforward management and reporting
+tool: what you put in is exactly what comes out. There is no model guessing,
+rewriting, or inventing anything about your work.
+
+It does, however, include an optional **MCP server**. Think of that as a secure
+"side door" that lets *other* AI assistants (like Claude or ChatGPT) talk to
+SecMatrix on your behalf — for example, to drop in evidence or notes
+automatically — using the exact same permissions and rules as a person clicking
+through the app. The AI never lives inside SecMatrix; it just hands things over
+to it. You can use SecMatrix perfectly well without ever touching this.
+
+The goal is simple: let a tester **record their findings, organize them, back
+them up with proof, and produce the report — without ever editing a PDF or
+PowerPoint by hand.**
+
+1. **Register each finding.** For every weakness you discover, you create an
+   entry with its severity, description, and your recommendation to fix it.
+2. **Categorize it against a framework.** Tag each finding to a recognized
+   industry standard — **MITRE ATT&CK**, the **OWASP** Top 10 / API / Mobile
+   lists, and others — so clients instantly see how your findings map to the
+   frameworks they already know.
+3. **Attach the evidence.** Add the proof behind each finding: notes, text,
+   screenshots, images, and files. (This is also what the MCP server can help
+   fill in automatically.)
+4. **Export the report.** When you're done, pick one of your pre-built **report
+   templates** and SecMatrix generates a finished, fully branded **PDF or
+   PowerPoint (PPTX)** for you — correct layout, colors, logo, and framework
+   references already in place. **No manual document editing, no copy-pasting
+   into Word, no reformatting slides.**
+
+In short: you focus on the testing and the findings; SecMatrix keeps everything
+organized and turns it into a clean, consistent, client-ready report at the
+press of a button.
+
 ## 📖 Documentation
 
 The full usage guide — one page per feature, in **English** and **Português** —
