@@ -86,6 +86,7 @@ from secmatrix.views.backup import (
 from secmatrix.views.pptx_template import (
     PptxTemplateListCreateView, PptxTemplateDetailView, PptxTemplateDownloadView,
     PptxTemplateReparseView, PptxTemplateActiveView, PptxTemplateUploadFileView,
+    PptxTemplateReactivateView,
     PptxLayoutListView, PptxLayoutDetailView, PptxLayoutMappingsView,
     PptxComponentTypesView,
     PptxComponentMappingView, PptxComponentMappingDeleteView,
@@ -266,6 +267,7 @@ urlpatterns = [
     path('api/pptx-templates/active/', PptxTemplateActiveView.as_view(), name='pptx-template-active'),
     path('api/pptx-templates/<uuid:pk>/', PptxTemplateDetailView.as_view(), name='pptx-template-detail'),
     path('api/pptx-templates/<uuid:pk>/reparse/', PptxTemplateReparseView.as_view(), name='pptx-template-reparse'),
+    path('api/pptx-templates/<uuid:pk>/reactivate/', PptxTemplateReactivateView.as_view(), name='pptx-template-reactivate'),
     path('api/pptx-templates/<uuid:pk>/upload-file/', PptxTemplateUploadFileView.as_view(), name='pptx-template-upload-file'),
     path('api/pptx-templates/<uuid:pk>/download/', PptxTemplateDownloadView.as_view(), name='pptx-template-download'),
     path('api/pptx-templates/<uuid:pk>/layouts/', PptxLayoutListView.as_view(), name='pptx-layout-list'),

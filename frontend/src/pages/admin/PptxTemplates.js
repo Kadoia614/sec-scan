@@ -11,6 +11,7 @@ import {
   Clock,
   RefreshCw,
   Download,
+  Power,
 } from "lucide-react";
 import { Card, CardHeader, CardContent } from "components/ui/card";
 import { useAuth } from "contexts/AuthContext";
@@ -26,6 +27,8 @@ export default function PptxTemplates() {
   const [uploading, setUploading] = useState(false);
   const [showUpload, setShowUpload] = useState(false);
   const [deleteModal, setDeleteModal] = useState(null);
+  const [reactivateModal, setReactivateModal] = useState(null);
+  const [reactivating, setReactivating] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -196,6 +199,23 @@ export default function PptxTemplates() {
     }
   };
 
+  const handleReactivate = async () => {
+    if (!reactivateModal) return;
+    setReactivating(true);
+    setError("");
+    setSuccess("");
+    try {
+      await api.post(`/api/pptx-templates/${reactivateModal}/reactivate/`);
+      setReactivateModal(null);
+      setSuccess(t("pptx.reactivated"));
+      await fetchTemplates();
+    } catch {
+      setError(t("pptx.reactivateError"));
+    } finally {
+      setReactivating(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center py-12">
@@ -205,6 +225,7 @@ export default function PptxTemplates() {
   }
 
   const activeTemplate = templates.find((tpl) => tpl.enabled);
+  const disabledTemplates = templates.filter((tpl) => !tpl.enabled);
 
   return (
     <div className="animate-fade-in">
@@ -466,6 +487,110 @@ export default function PptxTemplates() {
             </div>
           </CardContent>
         </Card>
+      )}
+
+      {/* Disabled templates */}
+      {disabledTemplates.length > 0 && (
+        <div className="mt-8">
+          <div className="mb-3">
+            <h2 className="text-lg font-semibold">{t("pptx.disabledHeading")}</h2>
+            <p className="text-sm text-muted-foreground">
+              {t("pptx.disabledSubtitle")}
+            </p>
+          </div>
+          <div className="space-y-3">
+            {disabledTemplates.map((tpl) => (
+              <Card key={tpl.id}>
+                <CardContent className="py-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <FileSliders className="h-5 w-5 text-muted-foreground flex-shrink-0" />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h3 className="font-medium truncate">{tpl.name}</h3>
+                          <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border flex-shrink-0">
+                            {t("pptx.inactiveBadge")}
+                          </span>
+                        </div>
+                        {tpl.description && (
+                          <p className="text-sm text-muted-foreground truncate">
+                            {tpl.description}
+                          </p>
+                        )}
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {t("pptx.uploadedBy")}
+                          {tpl.uploaded_by_name || "-"} · {fmtDateTime(tpl.created)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      <button
+                        onClick={() => setReactivateModal(tpl.id)}
+                        className="flex items-center gap-2 px-3 py-2 bg-primary text-primary-foreground rounded-md text-sm font-medium hover:bg-primary/90 transition-colors"
+                      >
+                        <Power className="h-4 w-4" />
+                        {t("pptx.reactivate")}
+                      </button>
+                      <button
+                        onClick={() => handleDownload(tpl)}
+                        disabled={downloadingId === tpl.id}
+                        title={t("pptx.download")}
+                        className="flex items-center justify-center px-3 py-2 rounded-md text-sm font-medium border border-input hover:bg-muted transition-colors disabled:opacity-50"
+                      >
+                        {downloadingId === tpl.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <Download className="h-4 w-4" />
+                        )}
+                      </button>
+                      <button
+                        onClick={() => setDeleteModal(tpl.id)}
+                        title={t("common.delete")}
+                        className="flex items-center justify-center px-3 py-2 rounded-md text-sm font-medium border border-destructive text-destructive hover:bg-destructive/10 transition-colors"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Reactivate Modal */}
+      {reactivateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+          <div className="bg-background border border-border rounded-lg p-6 max-w-sm w-full mx-4 shadow-xl">
+            <h3 className="text-lg font-semibold mb-2">
+              {t("pptx.reactivateConfirmTitle")}
+            </h3>
+            <p className="text-sm text-muted-foreground mb-6">
+              {t("pptx.reactivateConfirmText")}
+            </p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setReactivateModal(null)}
+                className="px-4 py-2 rounded-md text-sm font-medium border border-input hover:bg-muted transition-colors"
+              >
+                {t("common.cancel")}
+              </button>
+              <button
+                onClick={handleReactivate}
+                disabled={reactivating}
+                className="flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
+              >
+                {reactivating ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Power className="h-4 w-4" />
+                )}
+                {t("pptx.reactivate")}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Delete Modal */}

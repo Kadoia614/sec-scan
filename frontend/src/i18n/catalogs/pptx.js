@@ -39,6 +39,20 @@ const pptx = {
     "pptx.reparse": "Reprocess",
     "pptx.noActive": "No active PPTX template. Upload a template to get started.",
 
+    // PptxTemplates — disabled templates
+    "pptx.disabledHeading": "Disabled templates",
+    "pptx.disabledSubtitle":
+      "Previously uploaded templates that are not currently active.",
+    "pptx.inactiveBadge": "Inactive",
+    "pptx.reactivate": "Reactivate",
+
+    // PptxTemplates — reactivate modal
+    "pptx.reactivateConfirmTitle": "Reactivate template",
+    "pptx.reactivateConfirmText":
+      "Only one template can be active at a time. Reactivating this template will automatically deactivate the currently active one.",
+    "pptx.reactivated": "Template reactivated.",
+    "pptx.reactivateError": "Failed to reactivate template.",
+
     // PptxTemplates — delete modal
     "pptx.confirmDeleteTitle": "Confirm deletion",
     "pptx.confirmDeleteText":
@@ -138,6 +152,20 @@ const pptx = {
     "pptx.reparse": "Reprocessar",
     "pptx.noActive":
       "Nenhum template PPTX ativo. Envie um template para começar.",
+
+    // PptxTemplates — templates desativados
+    "pptx.disabledHeading": "Templates desativados",
+    "pptx.disabledSubtitle":
+      "Templates enviados anteriormente que não estão ativos no momento.",
+    "pptx.inactiveBadge": "Inativo",
+    "pptx.reactivate": "Reativar",
+
+    // PptxTemplates — modal de reativação
+    "pptx.reactivateConfirmTitle": "Reativar template",
+    "pptx.reactivateConfirmText":
+      "Somente um template pode estar ativo por vez. Ao reativar este template, o que está ativo no momento será desativado automaticamente.",
+    "pptx.reactivated": "Template reativado.",
+    "pptx.reactivateError": "Erro ao reativar template.",
 
     // PptxTemplates — delete modal
     "pptx.confirmDeleteTitle": "Confirmar exclusão",

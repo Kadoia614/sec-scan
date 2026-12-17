@@ -55,10 +55,12 @@ class PptxTemplateListCreateView(APIView):
     )
     @require_scope(required_scope='admin')
     def get(self, request):
-        """List all PPTX templates."""
-        templates = PptxTemplate.objects.filter(
-            enabled=True,
-        ).select_related('uploaded_by')
+        """List all PPTX templates (active and inactive). Deleted templates are
+        hard-deleted, so every row returned here is a real, restorable template
+        — the active one first, then the disabled ones."""
+        templates = PptxTemplate.objects.all().select_related(
+            'uploaded_by',
+        ).order_by('-enabled', '-created')
         serializer = PptxTemplateListSerializer(templates, many=True)
         return Response(serializer.data)
 
@@ -152,23 +154,39 @@ class PptxTemplateDetailView(APIView):
         )
 
     @extend_schema(
-        summary='Excluir template PPTX (soft delete)',
+        summary='Excluir template PPTX (permanente)',
         responses={204: None},
         tags=['Templates PPTX'],
     )
     @require_scope(required_scope='admin')
     def delete(self, request, pk):
-        """Soft delete a PPTX template."""
+        """Hard-delete a PPTX template: its layouts, component and placeholder
+        mappings cascade, and the physical files (the .pptx and each layout
+        thumbnail) are removed from storage. Reports that referenced it keep
+        their row — the Report.pptx_template FK is SET_NULL."""
         try:
-            template = PptxTemplate.objects.get(pk=pk, enabled=True)
+            template = PptxTemplate.objects.get(pk=pk)
         except PptxTemplate.DoesNotExist:
             return Response(
                 {'detail': tr(request, 'pptx.templateNotFound')},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        template.enabled = False
-        template.save()
+        # Django's .delete() does not remove FileField/ImageField files, so we
+        # delete them explicitly before dropping the rows to avoid orphans.
+        for layout in template.slide_layouts.all():
+            if layout.thumbnail:
+                try:
+                    layout.thumbnail.delete(save=False)
+                except Exception:
+                    logger.warning('Falha ao remover thumbnail do layout %s', layout.pk)
+        if template.file:
+            try:
+                template.file.delete(save=False)
+            except Exception:
+                logger.warning('Falha ao remover arquivo do template %s', template.pk)
+
+        template.delete()  # cascade: layouts, component/placeholder mappings
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -187,7 +205,8 @@ class PptxTemplateDownloadView(APIView):
     @require_scope(required_scope='admin')
     def get(self, request, pk):
         try:
-            template = PptxTemplate.objects.get(pk=pk, enabled=True)
+            # Também permite baixar um template desativado (não só o ativo).
+            template = PptxTemplate.objects.get(pk=pk)
         except PptxTemplate.DoesNotExist:
             return Response(
                 {'detail': tr(request, 'pptx.templateNotFound')},
@@ -312,6 +331,37 @@ class PptxTemplateReparseView(APIView):
 
         # Parse template in background process
         _parse_template_background(template.id)
+
+        return Response(
+            PptxTemplateDetailSerializer(template, context={'request': request}).data,
+        )
+
+
+class PptxTemplateReactivateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        summary='Reativar um template PPTX (desativa os demais)',
+        responses={200: PptxTemplateDetailSerializer},
+        tags=['Templates PPTX'],
+    )
+    @require_scope(required_scope='admin')
+    def post(self, request, pk):
+        """Reactivate a (disabled) template. Only one template can be active at
+        a time, so every other template is deactivated."""
+        try:
+            template = PptxTemplate.objects.get(pk=pk)
+        except PptxTemplate.DoesNotExist:
+            return Response(
+                {'detail': tr(request, 'pptx.templateNotFound')},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        # Garante um único template ativo: desativa todos os outros.
+        PptxTemplate.objects.exclude(pk=pk).update(enabled=False)
+        if not template.enabled:
+            template.enabled = True
+            template.save(update_fields=['enabled'])
 
         return Response(
             PptxTemplateDetailSerializer(template, context={'request': request}).data,
