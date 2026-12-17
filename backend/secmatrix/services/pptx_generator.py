@@ -1772,8 +1772,26 @@ def _fragment_css(theme, width_px, height_px):
     color_accent = theme.get('color_primary') or '#4c1d95'
     header_bg = theme.get('color_table_header_bg') or '#4c1d95'
     header_text = theme.get('color_table_header_text') or '#ffffff'
+    # Render at the SAME content width the PDF report uses — A4 portrait with 2 cm
+    # side margins leaves a 170 mm content box — so diagrams, tables and text come
+    # out the same visual size as the PDF instead of shrinking into the much wider
+    # slide canvas. (Previously the page width was the placeholder's pixel size,
+    # which WeasyPrint reads at 96 dpi as a ~400 mm-wide page, making everything
+    # tiny.) The page HEIGHT tracks the target image placeholder's aspect ratio so
+    # the rasterized PNG fills the slide without letterboxing; content taller than
+    # one page paginates into extra slides.
+    margin_mm = 6
+    content_mm = 170
+    page_w_mm = content_mm + 2 * margin_mm
+    try:
+        aspect = float(height_px) / float(width_px)
+    except (TypeError, ZeroDivisionError):
+        aspect = 9 / 16
+    if not (0.1 <= aspect <= 10):
+        aspect = 9 / 16
+    page_h_mm = round(page_w_mm * aspect, 1)
     return f"""
-    @page {{ size: {int(width_px)}px {int(height_px)}px; margin: 26px 34px; }}
+    @page {{ size: {page_w_mm}mm {page_h_mm}mm; margin: {margin_mm}mm; }}
     html, body {{ margin: 0; padding: 0; background: #ffffff; }}
     body {{ font-family: 'DejaVu Sans', 'Liberation Sans', Arial, sans-serif;
             color: {color_text}; font-size: 15px; line-height: 1.5; }}
@@ -1855,44 +1873,33 @@ def _html_has_rich_content(html):
     return any(tag in low for tag in _RICH_HTML_TAGS)
 
 
-def _build_methodology_generic_images(data, width_px, height_px, default_title=''):
-    """Decompose the methodology HTML into rich generic-image slides.
+# A leading auto-numbering such as "3.3.1. " / "3.3.2 " that _number_and_color_
+# headings prepends to methodology headings. It is always multi-level (the
+# section prefix "3.3" plus at least ".n"), so requiring one or more ".n" groups
+# avoids stripping a title that merely starts with a year or figure number.
+_HEADING_NUMBER_RE = re.compile(r'^\s*\d+(?:\.\d+)+\.?\s+')
 
-    Renders section 3.3's HTML (the same ``methodology`` body the PDF report
-    shows — markdown with tables, fenced code and inline SVG/images) to images
-    via WeasyPrint→PDF→PNG, one section per heading, so SVG diagrams, colored
-    tables and formatting survive and each heading becomes a slide title.
-    Returns ``[{'title', 'image'}, …]`` (empty on any failure, letting the
-    caller fall back to the plain-text methodology slides).
+
+def _strip_heading_number(title):
+    """Drop a leading auto-numbering ('3.3.1. ') from a heading, keep the text."""
+    return _HEADING_NUMBER_RE.sub('', title or '').strip()
+
+
+def _render_fragment_pages(body_html, css):
+    """Render one HTML fragment to a list of base64 PNG pages.
+
+    WeasyPrint (HTML→PDF) rasterizes inline SVG, data-URI images and tables, then
+    pdftoppm (PDF→PNG) turns each page into an image. Returns ``[]`` on any
+    failure (or when poppler is missing), letting the caller fall back to text.
     """
-    html = data.get('methodology') or ''
-    if not html.strip():
+    doc = ('<!DOCTYPE html><html><head><meta charset="utf-8">'
+           f'<style>{css}</style></head><body>{body_html}</body></html>')
+    try:
+        pdf = _html_to_pdf_bytes(doc)
+    except Exception:
+        logger.exception('WeasyPrint render of an HTML fragment failed')
         return []
-    theme = data.get('theme') or {}
-    css = _fragment_css(theme, width_px, height_px)
-    out = []
-    for title, body in _split_html_by_headings(html):
-        if not _body_has_visible_content(body):
-            continue
-        title = title or default_title
-        doc = (f'<!DOCTYPE html><html><head><meta charset="utf-8">'
-               f'<style>{css}</style></head><body>{body}</body></html>')
-        try:
-            pdf = _html_to_pdf_bytes(doc)
-        except Exception:
-            logger.exception('WeasyPrint render of a methodology section failed')
-            return []
-        pages = _pdf_to_png_b64_pages(pdf)
-        if not pages:
-            return []
-        n = len(pages)
-        for i, png in enumerate(pages):
-            if n > 1:
-                page_title = f'{title} ({i + 1}/{n})' if title else f'({i + 1}/{n})'
-            else:
-                page_title = title
-            out.append({'title': page_title, 'image': png})
-    return out
+    return _pdf_to_png_b64_pages(pdf)
 
 
 def _fill_slide_placeholders(slide, mappings, data):
@@ -2371,56 +2378,70 @@ def generate_pptx_report(report):
                 'title': rt['schedule'],
             })
 
-        # When a 'generic_image' layout is mapped AND the methodology HTML
-        # actually carries rich content (images, inline SVG, tables, code) that
-        # the plain-text slides cannot reproduce, rasterize section 3.3 into rich
-        # slides — the same visuals as the HTML report, with headings → slide
-        # titles. Plain-prose methodologies skip this and keep selectable text.
-        # Best-effort: any failure (no poppler, WeasyPrint error) leaves the list
-        # empty and we fall back to the plain-text methodology below.
+        # Methodology (section 3.3), rendered per heading-section:
+        #   * a text-only section → a text slide via the 'methodology' component
+        #     (crisp, selectable text), its heading — minus the auto-numbering —
+        #     as the slide title;
+        #   * a section with rich content (inline SVG, tables, images, code) → a
+        #     rasterized image slide via the 'generic_image' component, so the
+        #     visuals match the HTML report.
+        # Only engages when the methodology actually carries rich content; a
+        # plain-prose methodology (or a failure of the image pipeline) falls back
+        # to a single plain-text methodology slide.
+        methodology_html = data.get('methodology') or ''
         gi_cm = mappings_by_type.get('generic_image')
-        if (gi_cm and not data.get('generic_images')
-                and _html_has_rich_content(data.get('methodology'))):
-            gi_px = _placeholder_px(gi_cm, 'generic_image_image')
-            gi_w, gi_h = gi_px if gi_px else (1280, 720)
-            try:
-                data['generic_images'] = _build_methodology_generic_images(
-                    data, gi_w, gi_h, default_title=t['title_methodology'],
-                )
-            except Exception:
-                logger.exception('building methodology generic_image slides failed')
-                data['generic_images'] = []
+        has_methodology_text = 'methodology' in mappings_by_type
+        _methodology_rendered = False
 
-        # Methodology (paginated). When a 'generic_image' layout is mapped and
-        # the methodology HTML could be rasterized into rich slides (SVG
-        # diagrams, colored tables, headings → slide titles), those generic
-        # images supersede the plain-text methodology; otherwise we fall back to
-        # the paginated plain-text rendering.
-        _methodology_as_images = bool(
-            'generic_image' in mappings_by_type and data.get('generic_images')
-        )
-        if not _methodology_as_images:
+        def _emit_generic_image_slides(pages, title):
+            """One generic_image slide per rasterized page (paginated title)."""
+            n = len(pages)
+            for i, png in enumerate(pages):
+                ptitle = f'{title} ({i + 1}/{n})' if n > 1 else title
+                _add_component_slide('generic_image', {
+                    'generic_image_image': png, 'title': ptitle,
+                })
+
+        if methodology_html.strip() and _html_has_rich_content(methodology_html):
+            gi_css = ''
+            if gi_cm:
+                gi_px = _placeholder_px(gi_cm, 'generic_image_image')
+                gi_w, gi_h = gi_px if gi_px else (1280, 720)
+                gi_css = _fragment_css(data.get('theme') or {}, gi_w, gi_h)
+
+            for sec_title, body in _split_html_by_headings(methodology_html):
+                if not _body_has_visible_content(body):
+                    continue
+                title = _strip_heading_number(sec_title) or t['title_methodology']
+
+                # Rich section → image slide, when a generic_image layout exists.
+                if gi_cm and _html_has_rich_content(body):
+                    pages = _render_fragment_pages(body, gi_css)
+                    if pages:
+                        _emit_generic_image_slides(pages, title)
+                        _methodology_rendered = True
+                        continue
+                    # pipeline unavailable/failed → fall through to text below
+
+                # Text-only section (or a rich one we could not rasterize):
+                # prefer a methodology text slide; if that component is not
+                # mapped, rasterize so the content is not dropped.
+                if has_methodology_text:
+                    _add_paginated_text_slides(
+                        'methodology', 'methodology', body, title_value=title,
+                    )
+                    _methodology_rendered = True
+                elif gi_cm:
+                    pages = _render_fragment_pages(body, gi_css)
+                    if pages:
+                        _emit_generic_image_slides(pages, title)
+                        _methodology_rendered = True
+
+        if not _methodology_rendered:
             _add_paginated_text_slides(
                 'methodology', 'methodology', data.get('methodology_raw', ''),
                 title_value=t['title_methodology'],
             )
-
-        # Generic image slides — the vehicle for rich content rasterized from
-        # the HTML report (e.g. the methodology section's approach cards, the
-        # Kill Chain SVG diagram and colored tables). Each entry is
-        # {'title': str, 'image': base64-png}; one slide per entry, all sharing
-        # the single 'generic_image' mapping. Empty when nothing was rasterized.
-        if 'generic_image' in mappings_by_type:
-            for _gi in (data.get('generic_images') or []):
-                if not isinstance(_gi, dict):
-                    continue
-                _gi_img = _gi.get('image')
-                if not _gi_img:
-                    continue
-                _add_component_slide('generic_image', {
-                    'generic_image_image': _gi_img,
-                    'title': _gi.get('title') or '',
-                })
 
         # Applied methodology (the chosen Black/Gray/White Box approach)
         applied_key = data.get('applied_methodology_key')
