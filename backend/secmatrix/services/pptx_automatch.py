@@ -476,9 +476,6 @@ COMPONENT_PLACEHOLDER_ALIASES = {
 
 # placeholder types that hold a picture rather than text
 _IMAGE_PH_TYPES = ('picture', 'chart', 'bitmap', 'media_clip', 'object')
-# text-placeholder types that are chrome, not body copy — never a data field
-# (slide_number is already special-cased earlier in resolve_data_field)
-_NONTEXT_PH_TYPES = ('date', 'footer', 'header', 'slide_number')
 
 _PAREN = re.compile(r'\(([^)]+)\)')
 _TOKEN = re.compile(r'[^0-9a-zà-ÿ]+')
@@ -584,14 +581,6 @@ def match_placeholder_field(ph_name, ph_type, component_type, allowed):
         imgs = [f for f in allowed if f.endswith('_image')]
         if len(imgs) == 1:
             return imgs[0], f'[{ph_type} placeholder]'
-    elif _norm(ph_type) not in _NONTEXT_PH_TYPES:
-        # A text placeholder on a component that exposes a single text field
-        # (e.g. the section covers, whose only field is 'title') binds to it,
-        # even when the placeholder is misnamed or carries a foreign
-        # "(data_field)" from a reused slide.
-        texts = [f for f in allowed if not f.endswith('_image')]
-        if len(texts) == 1:
-            return texts[0], '[sole text field]'
     return '', None
 
 
@@ -626,18 +615,7 @@ def resolve_data_field(component_type, ph, allowed):
 
     m = _PAREN.search(name)
     if m:
-        field = m.group(1).strip()
-        # Honor the "(data_field)" convention only when the field is valid for
-        # this component. A placeholder reused from another slide (e.g. "Tipo
-        # (pentest_type_display)" sitting on a section cover) carries a foreign
-        # field — ignore it and let the alias/type matching below place it.
-        if field in allowed:
-            return field, None
-        fb = match_placeholder_field(name, ph_type, component_type, allowed)
-        if fb[0]:
-            return fb
-        # Nothing placed it: surface the foreign field so the caller can warn.
-        return field, None
+        return m.group(1).strip(), None  # convention field; caller validates
 
     # Not the convention — match the human label against known alternatives.
     return match_placeholder_field(name, ph_type, component_type, allowed)
@@ -715,35 +693,13 @@ def auto_match(template, layouts=None, *, only_missing=True, log=None):
         if log:
             log(msg)
 
-    existing_by_type = {}
+    existing = set()
     if only_missing:
-        for cm in PptxComponentMapping.objects.filter(
-            template=template,
-        ).prefetch_related('placeholder_mappings'):
-            existing_by_type.setdefault(cm.component_type, cm)
-
-    def _fill_blank_placeholders(cm, component_type):
-        """Resolve data_fields for this mapping's still-blank placeholders only.
-
-        Already-assigned placeholders are never touched, so a human's (or an
-        earlier run's) configuration is preserved. Returns how many were filled.
-        """
-        allowed = set(get_component_data_fields(component_type))
-        filled = 0
-        for pm in cm.placeholder_mappings.all():
-            if pm.data_field:
-                continue
-            ph = {
-                'name': pm.placeholder_name,
-                'type': pm.placeholder_type,
-                'idx': pm.placeholder_idx,
-            }
-            field, _via = resolve_data_field(component_type, ph, allowed)
-            if field and field in allowed:
-                pm.data_field = field
-                pm.save(update_fields=['data_field'])
-                filled += 1
-        return filled
+        existing = set(
+            PptxComponentMapping.objects
+            .filter(template=template)
+            .values_list('component_type', flat=True)
+        )
 
     plan = build_plan(layouts)
     n_created = n_ph = n_mapped = 0
@@ -752,17 +708,9 @@ def auto_match(template, layouts=None, *, only_missing=True, log=None):
 
     with transaction.atomic():
         for component_type, canonical, layout, pattern in plan:
-            if only_missing and component_type in existing_by_type:
-                # Component already mapped — keep its layout/config, but fill any
-                # placeholder that still has no data_field (e.g. a cover title
-                # left blank because the old logic couldn't resolve it).
-                cm_existing = existing_by_type[component_type]
-                if cm_existing.slide_layout_id:
-                    used_layout_ids.add(cm_existing.slide_layout_id)
-                filled = _fill_blank_placeholders(cm_existing, component_type)
-                if filled:
-                    n_mapped += filled
-                    _log(f'{component_type}: filled {filled} blank placeholder(s)')
+            if only_missing and component_type in existing:
+                if layout:
+                    used_layout_ids.add(layout.id)
                 continue
             if not layout:
                 warnings.append(
