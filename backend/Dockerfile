@@ -20,6 +20,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libgobject-2.0-0 \
     libharfbuzz0b \
     fonts-liberation \
+    # poppler-utils (pdftoppm) rasterizes WeasyPrint-rendered HTML fragments
+    # into PNGs for the PPTX generic_image slides (rich methodology rendering)
+    poppler-utils \
     # LibreOffice for PPTX thumbnail generation
     libreoffice-impress \
     libreoffice-draw \

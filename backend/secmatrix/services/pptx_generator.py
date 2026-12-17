@@ -2,6 +2,7 @@
 import base64
 import io
 import logging
+import re
 from datetime import datetime
 
 from pptx import Presentation
@@ -1706,6 +1707,194 @@ def _strip_html(text):
     return text.strip()
 
 
+def _html_to_pdf_bytes(html_doc, base_url=None):
+    """Render a full HTML document to PDF bytes with WeasyPrint.
+
+    WeasyPrint rasterizes inline ``<svg>``, data-URI images and tables exactly
+    as it does for the HTML report, so the PPTX gets the same visuals. Raises on
+    failure; callers wrap this so report generation never breaks.
+    """
+    from weasyprint import HTML
+    return HTML(string=html_doc, base_url=base_url).write_pdf()
+
+
+def _pdf_to_png_b64_pages(pdf_bytes, dpi=192):
+    """Rasterize each page of a PDF to a base64 PNG using ``pdftoppm``.
+
+    ``pdftoppm`` (poppler-utils) is a system binary — no Python dependency and
+    no copyleft Python lib pulled in. Returns one base64 PNG per page, or ``[]``
+    when poppler is unavailable or rasterization fails (logged, non-fatal).
+    """
+    import glob
+    import os
+    import shutil
+    import subprocess
+    import tempfile
+
+    if not shutil.which('pdftoppm'):
+        logger.warning('pdftoppm (poppler-utils) not found; cannot rasterize '
+                       'HTML fragments to images for generic_image slides')
+        return []
+
+    tmpdir = tempfile.mkdtemp(prefix='pptx_gi_')
+    try:
+        pdf_path = os.path.join(tmpdir, 'in.pdf')
+        with open(pdf_path, 'wb') as fh:
+            fh.write(pdf_bytes)
+        out_prefix = os.path.join(tmpdir, 'page')
+        subprocess.run(
+            ['pdftoppm', '-png', '-r', str(int(dpi)), pdf_path, out_prefix],
+            check=True, capture_output=True, timeout=120,
+        )
+        pages = []
+        for path in sorted(glob.glob(out_prefix + '*.png')):
+            with open(path, 'rb') as fh:
+                pages.append(base64.b64encode(fh.read()).decode('ascii'))
+        return pages
+    except Exception:
+        logger.exception('pdftoppm rasterization failed')
+        return []
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def _fragment_css(theme, width_px, height_px):
+    """Slide-friendly CSS for a rasterized HTML fragment.
+
+    The page size matches the target image placeholder's aspect ratio so the
+    rendered PNG drops into the slide without distortion; content taller than
+    one page paginates (→ one slide per page). Tables are painted with the
+    report theme's header colors and headings with the accent color, so the
+    look tracks the HTML report without dragging in its print-only stylesheet.
+    """
+    theme = theme or {}
+    color_text = theme.get('color_text') or '#1f2937'
+    color_accent = theme.get('color_primary') or '#4c1d95'
+    header_bg = theme.get('color_table_header_bg') or '#4c1d95'
+    header_text = theme.get('color_table_header_text') or '#ffffff'
+    return f"""
+    @page {{ size: {int(width_px)}px {int(height_px)}px; margin: 26px 34px; }}
+    html, body {{ margin: 0; padding: 0; background: #ffffff; }}
+    body {{ font-family: 'DejaVu Sans', 'Liberation Sans', Arial, sans-serif;
+            color: {color_text}; font-size: 15px; line-height: 1.5; }}
+    h1, h2, h3, h4, h5, h6 {{ color: {color_accent}; margin: 0 0 10px;
+            line-height: 1.25; }}
+    h1 {{ font-size: 24px; }} h2 {{ font-size: 21px; }} h3 {{ font-size: 18px; }}
+    h4, h5, h6 {{ font-size: 16px; }}
+    p {{ margin: 0 0 9px; }}
+    a {{ color: {color_accent}; }}
+    img, svg {{ max-width: 100%; height: auto; }}
+    ul, ol {{ margin: 0 0 9px; padding-left: 22px; }}
+    li {{ margin: 0 0 3px; }}
+    table {{ border-collapse: collapse; width: 100%; margin: 10px 0;
+             font-size: 13px; }}
+    th {{ background: {header_bg}; color: {header_text}; padding: 7px 10px;
+          text-align: left; border: 1px solid {header_bg}; }}
+    td {{ padding: 6px 10px; border: 1px solid #d1d5db; vertical-align: top; }}
+    tbody tr:nth-child(even) td {{ background: #f3f4f6; }}
+    pre, code {{ font-family: 'DejaVu Sans Mono', 'Liberation Mono', monospace;
+                 font-size: 12px; }}
+    pre {{ background: #0f172a; color: #e2e8f0; padding: 11px; border-radius: 6px;
+           white-space: pre-wrap; word-wrap: break-word; }}
+    code {{ background: #eef2ff; padding: 1px 4px; border-radius: 4px; }}
+    pre code {{ background: transparent; padding: 0; }}
+    blockquote {{ border-left: 4px solid {color_accent}; margin: 9px 0;
+                  padding: 4px 14px; color: #475569; }}
+    """
+
+
+_HEADING_RE = re.compile(r'<h([1-6])[^>]*>(.*?)</h\1>', re.DOTALL | re.IGNORECASE)
+
+
+def _split_html_by_headings(html):
+    """Split body HTML into ``[(title, body_html), …]`` at every heading.
+
+    Each heading (any level) starts a new section whose body runs until the next
+    heading; the heading text becomes the section title (→ the PPT slide title)
+    and is dropped from the body. Content before the first heading becomes a
+    leading, untitled section. Returns ``[]`` for empty input.
+    """
+    if not html or not html.strip():
+        return []
+    matches = list(_HEADING_RE.finditer(html))
+    if not matches:
+        return [('', html)]
+    sections = []
+    lead = html[:matches[0].start()]
+    if _strip_html(lead).strip():
+        sections.append(('', lead))
+    for i, m in enumerate(matches):
+        title = _strip_html(m.group(2)).strip()
+        body_end = matches[i + 1].start() if i + 1 < len(matches) else len(html)
+        sections.append((title, html[m.end():body_end]))
+    return sections
+
+
+def _body_has_visible_content(body_html):
+    """True if a fragment would render anything (text or a visual element)."""
+    if _strip_html(body_html).strip():
+        return True
+    return _html_has_rich_content(body_html)
+
+
+# HTML elements that the plain-text slide path cannot faithfully reproduce and
+# that therefore justify rasterizing the content to an image instead. Headings,
+# lists and inline emphasis are NOT here: the text placeholder renders those
+# (it parses markdown), so prose methodologies keep crisp, selectable text.
+_RICH_HTML_TAGS = ('<img', '<svg', '<table', '<pre', '<figure', '<iframe', '<canvas')
+
+
+def _html_has_rich_content(html):
+    """True if HTML holds visual content (image, SVG, table, code block, …).
+
+    Used to decide whether the methodology is worth rendering through the
+    WeasyPrint→image pipeline at all: plain prose falls back to the normal
+    text slides; only genuinely rich content triggers rasterization.
+    """
+    low = (html or '').lower()
+    return any(tag in low for tag in _RICH_HTML_TAGS)
+
+
+def _build_methodology_generic_images(data, width_px, height_px, default_title=''):
+    """Decompose the methodology HTML into rich generic-image slides.
+
+    Renders section 3.3's HTML (the same ``methodology`` body the PDF report
+    shows — markdown with tables, fenced code and inline SVG/images) to images
+    via WeasyPrint→PDF→PNG, one section per heading, so SVG diagrams, colored
+    tables and formatting survive and each heading becomes a slide title.
+    Returns ``[{'title', 'image'}, …]`` (empty on any failure, letting the
+    caller fall back to the plain-text methodology slides).
+    """
+    html = data.get('methodology') or ''
+    if not html.strip():
+        return []
+    theme = data.get('theme') or {}
+    css = _fragment_css(theme, width_px, height_px)
+    out = []
+    for title, body in _split_html_by_headings(html):
+        if not _body_has_visible_content(body):
+            continue
+        title = title or default_title
+        doc = (f'<!DOCTYPE html><html><head><meta charset="utf-8">'
+               f'<style>{css}</style></head><body>{body}</body></html>')
+        try:
+            pdf = _html_to_pdf_bytes(doc)
+        except Exception:
+            logger.exception('WeasyPrint render of a methodology section failed')
+            return []
+        pages = _pdf_to_png_b64_pages(pdf)
+        if not pages:
+            return []
+        n = len(pages)
+        for i, png in enumerate(pages):
+            if n > 1:
+                page_title = f'{title} ({i + 1}/{n})' if title else f'({i + 1}/{n})'
+            else:
+                page_title = title
+            out.append({'title': page_title, 'image': png})
+    return out
+
+
 def _fill_slide_placeholders(slide, mappings, data):
     """Fill all mapped placeholders in a slide with data."""
     image_fields = {'chart_image', 'evidence_image', 'timeline_image', 'finding_header_image', 'tool_efficacy_image', 'position_coverage_image', 'findings_list_image', 'comparison_image', 'context_scope_image', 'schedule_image', 'generic_image_image'}
@@ -2176,6 +2365,26 @@ def generate_pptx_report(report):
                 'schedule_image': data['schedule_gantt_b64'],
                 'title': t['schedule'],
             })
+
+        # When a 'generic_image' layout is mapped AND the methodology HTML
+        # actually carries rich content (images, inline SVG, tables, code) that
+        # the plain-text slides cannot reproduce, rasterize section 3.3 into rich
+        # slides — the same visuals as the HTML report, with headings → slide
+        # titles. Plain-prose methodologies skip this and keep selectable text.
+        # Best-effort: any failure (no poppler, WeasyPrint error) leaves the list
+        # empty and we fall back to the plain-text methodology below.
+        gi_cm = mappings_by_type.get('generic_image')
+        if (gi_cm and not data.get('generic_images')
+                and _html_has_rich_content(data.get('methodology'))):
+            gi_px = _placeholder_px(gi_cm, 'generic_image_image')
+            gi_w, gi_h = gi_px if gi_px else (1280, 720)
+            try:
+                data['generic_images'] = _build_methodology_generic_images(
+                    data, gi_w, gi_h, default_title=t['title_methodology'],
+                )
+            except Exception:
+                logger.exception('building methodology generic_image slides failed')
+                data['generic_images'] = []
 
         # Methodology (paginated). When a 'generic_image' layout is mapped and
         # the methodology HTML could be rasterized into rich slides (SVG
