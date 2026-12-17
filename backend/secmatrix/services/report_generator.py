@@ -19,7 +19,7 @@ from django.template.loader import render_to_string
 
 import weasyprint
 
-from secmatrix.services.pdf_safety import safe_report_url_fetcher
+from secmatrix.services.pdf_safety import make_safe_url_fetcher
 
 from secmatrix.models import (
     Activity, ActivityEvidence, CompanyMember, Framework, OwaspItem, Pentest,
@@ -1363,7 +1363,7 @@ def generate_pentest_report(report):
         pdf_bytes = weasyprint.HTML(
             string=html_content,
             base_url=settings.BASE_DIR if hasattr(settings, 'BASE_DIR') else '.',
-            url_fetcher=safe_report_url_fetcher,
+            url_fetcher=make_safe_url_fetcher(),
         ).write_pdf(custom_metadata=True)
 
         # Save PDF to report
