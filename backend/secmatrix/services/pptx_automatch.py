@@ -638,6 +638,51 @@ def resolve_data_field(component_type, ph, allowed):
     return match_placeholder_field(name, ph_type, component_type, allowed)
 
 
+def sync_placeholder_mappings(cm, *, fill_blanks=True):
+    """Reconcile a component mapping's placeholder rows with its layout.
+
+    Creates a mapping row for every placeholder physically present in the
+    component's layout that has none yet, auto-resolving its ``data_field`` — so a
+    placeholder that the layout gained after the component was first mapped (e.g. a
+    dedicated ``Titulo (title)`` on a section cover) becomes mappable in the UI and
+    fillable at generation, without re-parsing the whole template. When
+    ``fill_blanks`` is set, the still-blank ``data_field`` of existing rows is
+    resolved too. A row that already has a ``data_field`` is never overwritten.
+    Returns the number of rows created or filled.
+    """
+    from secmatrix.models import PptxPlaceholderMapping
+
+    if not cm.slide_layout_id:
+        return 0
+    allowed = set(get_component_data_fields(cm.component_type))
+    existing = {pm.placeholder_idx: pm for pm in cm.placeholder_mappings.all()}
+    changed = 0
+    for ph in (cm.slide_layout.placeholders_json or []):
+        idx = ph.get('idx')
+        if idx is None:
+            continue
+        pm = existing.get(idx)
+        if pm is None:
+            field, _via = resolve_data_field(cm.component_type, ph, allowed)
+            if field and field not in allowed:
+                field = ''
+            PptxPlaceholderMapping.objects.create(
+                component_mapping=cm,
+                placeholder_idx=idx,
+                placeholder_name=ph.get('name', ''),
+                placeholder_type=ph.get('type', ''),
+                data_field=field,
+            )
+            changed += 1
+        elif fill_blanks and not pm.data_field:
+            field, _via = resolve_data_field(cm.component_type, ph, allowed)
+            if field and field in allowed:
+                pm.data_field = field
+                pm.save(update_fields=['data_field'])
+                changed += 1
+    return changed
+
+
 def build_plan(layouts, pentest_types=None):
     """Build the component → layout plan for a set of parsed layouts.
 
@@ -717,31 +762,6 @@ def auto_match(template, layouts=None, *, only_missing=True, log=None):
         ).prefetch_related('placeholder_mappings'):
             existing_by_type.setdefault(cm.component_type, cm)
 
-    def _fill_blank_placeholders(cm, component_type):
-        """Resolve data_fields for this mapping's still-blank placeholders only.
-
-        Already-assigned placeholders are never touched, so a human's (or an
-        earlier run's) configuration is preserved. Only valid matches are
-        written — a placeholder that resolves to nothing, or to a field not
-        belonging to this component, stays blank. Returns how many were filled.
-        """
-        allowed = set(get_component_data_fields(component_type))
-        filled = 0
-        for pm in cm.placeholder_mappings.all():
-            if pm.data_field:
-                continue
-            ph = {
-                'name': pm.placeholder_name,
-                'type': pm.placeholder_type,
-                'idx': pm.placeholder_idx,
-            }
-            field, _via = resolve_data_field(component_type, ph, allowed)
-            if field and field in allowed:
-                pm.data_field = field
-                pm.save(update_fields=['data_field'])
-                filled += 1
-        return filled
-
     plan = build_plan(layouts)
     n_created = n_ph = n_mapped = 0
     warnings = []
@@ -757,10 +777,13 @@ def auto_match(template, layouts=None, *, only_missing=True, log=None):
                 cm_existing = existing_by_type[component_type]
                 if cm_existing.slide_layout_id:
                     used_layout_ids.add(cm_existing.slide_layout_id)
-                filled = _fill_blank_placeholders(cm_existing, component_type)
+                # Add rows for placeholders the layout gained since this component
+                # was first mapped (e.g. a 'Titulo (title)' on a cover) and fill
+                # any still-blank data_field; existing non-blank rows are kept.
+                filled = sync_placeholder_mappings(cm_existing)
                 if filled:
                     n_mapped += filled
-                    _log(f'{component_type}: filled {filled} blank placeholder(s)')
+                    _log(f'{component_type}: synced {filled} placeholder(s)')
                 continue
             if not layout:
                 warnings.append(
