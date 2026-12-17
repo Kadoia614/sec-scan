@@ -46,11 +46,17 @@ export default function SessionExpiredModal() {
           }
         })
         .catch(() => {
+          // The email step failed, so we cannot know whether MFA is required
+          // and the backend session has no e-mail recorded. Surface an error
+          // instead of silently dropping to the password step (which would
+          // skip MFA); the password view still exposes the "Sign out" button
+          // so the user can fall back to the full /login flow.
+          setError(t("session.startError"));
           setStep("password");
           setTimeout(() => passwordRef.current?.focus(), 100);
         });
     }
-  }, [sessionExpired, user?.email]);
+  }, [sessionExpired, user?.email, t]);
 
   // Reset state when modal opens
   useEffect(() => {

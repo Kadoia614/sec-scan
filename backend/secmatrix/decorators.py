@@ -34,7 +34,7 @@ def require_scope(required_scope='auth'):
                         {'detail': 'Token não autorizado para esta operação.'},
                         status=403,
                     )
-                if not request.user.is_admin:
+                if not getattr(request.user, 'is_admin', False):
                     return Response(
                         {'detail': 'Acesso negado.'},
                         status=403,

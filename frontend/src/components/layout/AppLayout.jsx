@@ -550,7 +550,9 @@ export default function AppLayout({ darkMode, setDarkMode }) {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />;
+    // Remember where the user was heading (e.g. a direct link opened with an
+    // expired session) so the login page can send them back there afterwards.
+    return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
   return (

@@ -20,9 +20,15 @@ export function AuthProvider({ children }) {
   const [appVersion, setAppVersion] = useState("");
   const navigate = useNavigate();
   const renewTimer = useRef(null);
+  // Mirror of `user` for event handlers, which capture state at mount time.
+  const userRef = useRef(null);
   // O idioma da sessão segue a preferência do usuário / empresa (fallback no
   // provider). resetLanguage volta ao idioma pré-login no logout.
   const { setLanguage, resetLanguage } = useI18n();
+
+  useEffect(() => {
+    userRef.current = user;
+  }, [user]);
 
   const stopRenewal = useCallback(() => {
     if (renewTimer.current) {
@@ -90,6 +96,15 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const handleExpired = () => {
       stopRenewal();
+      // With no established session (e.g. a page opened from scratch with an
+      // expired token still in localStorage), there is nothing for the re-auth
+      // modal to renew: the email step never ran, so the backend has no
+      // session. Drop the stale token and let the normal /login flow take over
+      // instead of opening a modal that cannot succeed.
+      if (!userRef.current) {
+        clearToken();
+        return;
+      }
       setSessionExpired(true);
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, handleExpired);

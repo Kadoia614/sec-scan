@@ -13,6 +13,7 @@ from rest_framework.views import APIView
 from drf_spectacular.utils import extend_schema, inline_serializer
 
 from secmatrix.decorators import require_scope
+from secmatrix.jwe_auth import OptionalJWEAuthentication
 from secmatrix.i18n import tr
 from secmatrix.dbmodels.ui_settings import UiSettings
 from secmatrix.serializers import UiSettingsSerializer
@@ -58,6 +59,10 @@ class UiSettingsView(APIView):
     GET is public so the branding renders for every viewer (including before
     login and for non-admin users). PUT is restricted to system admins."""
     permission_classes = [AllowAny]
+    # Optional auth so an expired token in the browser does not turn this public
+    # GET (called on every page load) into a 401 that looks like a dead session.
+    # A valid admin token still authenticates, so the PUT below stays protected.
+    authentication_classes = [OptionalJWEAuthentication]
 
     @extend_schema(
         summary='Obter configurações de aparência',

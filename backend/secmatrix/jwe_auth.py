@@ -98,3 +98,22 @@ class JWEAuthentication(BaseAuthentication):
 
     def authenticate_header(self, request):
         return self.keyword
+
+
+class OptionalJWEAuthentication(JWEAuthentication):
+    """Like :class:`JWEAuthentication`, but never rejects the request over a
+    missing, invalid or expired token: it simply leaves the request anonymous.
+
+    Public (``AllowAny``) endpoints that the SPA still calls on every page load
+    — e.g. the UI/branding settings — would otherwise turn an expired token
+    (kept in ``localStorage`` and sent in the ``Authorization`` header) into a
+    401, because DRF runs authentication before the permission check. That 401
+    makes the frontend believe the session expired. With this backend a valid
+    token still authenticates the user (so writes guarded by ``require_scope``
+    keep working); only an invalid/expired token falls back to anonymous."""
+
+    def authenticate(self, request):
+        try:
+            return super().authenticate(request)
+        except AuthenticationFailed:
+            return None

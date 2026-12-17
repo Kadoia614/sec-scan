@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Eye, EyeOff, Check, X } from "lucide-react";
 import { Card, CardHeader, CardContent, CardFooter } from "components/ui/card";
 import { Button } from "components/ui/button";
@@ -414,7 +414,13 @@ function ChangePasswordStep({ tempToken, onSuccess }) {
 
 export default function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, loginUser } = useAuth();
+  // Where to go after a successful login: the page the user originally tried to
+  // open (set by AppLayout when it redirected here), falling back to /dashboard.
+  const redirectTo = location.state?.from?.pathname
+    ? `${location.state.from.pathname}${location.state.from.search || ""}${location.state.from.hash || ""}`
+    : "/dashboard";
   const { t, adoptSystemDefault } = useI18n();
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState("");
@@ -430,8 +436,8 @@ export default function Login() {
   const [oidcIsMicrosoft, setOidcIsMicrosoft] = useState(false);
 
   useEffect(() => {
-    if (user) navigate("/dashboard", { replace: true });
-  }, [user, navigate]);
+    if (user) navigate(redirectTo, { replace: true });
+  }, [user, navigate, redirectTo]);
 
   useEffect(() => {
     api.get("/api/auth/config/")
@@ -515,7 +521,7 @@ export default function Login() {
       if (response.data?.user && response.data?.token) {
         loginUser(response.data.user, response.data.token);
       }
-      navigate("/dashboard");
+      navigate(redirectTo);
     } catch (err) {
       const message =
         err.response?.data?.detail ||
@@ -531,7 +537,7 @@ export default function Login() {
     if (data?.user && data?.token) {
       loginUser(data.user, data.token);
     }
-    navigate("/dashboard");
+    navigate(redirectTo);
   };
 
   const goToStep = (targetStep) => {
