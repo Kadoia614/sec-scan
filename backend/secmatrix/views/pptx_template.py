@@ -723,16 +723,6 @@ class PptxComponentMappingPlaceholdersView(APIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        # Reconcile the stored rows with the layout's actual placeholders, so a
-        # placeholder physically present in the PPTX but missing a mapping row
-        # (e.g. a dedicated 'Titulo (title)' on a section cover) becomes mappable
-        # here, auto-resolving its data_field. Existing mappings are untouched.
-        try:
-            from secmatrix.services.pptx_automatch import sync_placeholder_mappings
-            sync_placeholder_mappings(cm)
-        except Exception:
-            logger.exception('placeholder sync failed for %s', component_type)
-
         mappings = cm.placeholder_mappings.filter(enabled=True).order_by('placeholder_idx')
         return Response(PptxPlaceholderMappingSerializer(mappings, many=True).data)
 
