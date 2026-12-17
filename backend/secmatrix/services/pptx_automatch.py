@@ -693,13 +693,37 @@ def auto_match(template, layouts=None, *, only_missing=True, log=None):
         if log:
             log(msg)
 
-    existing = set()
+    existing_by_type = {}
     if only_missing:
-        existing = set(
-            PptxComponentMapping.objects
-            .filter(template=template)
-            .values_list('component_type', flat=True)
-        )
+        for cm in PptxComponentMapping.objects.filter(
+            template=template,
+        ).prefetch_related('placeholder_mappings'):
+            existing_by_type.setdefault(cm.component_type, cm)
+
+    def _fill_blank_placeholders(cm, component_type):
+        """Resolve data_fields for this mapping's still-blank placeholders only.
+
+        Already-assigned placeholders are never touched, so a human's (or an
+        earlier run's) configuration is preserved. Only valid matches are
+        written — a placeholder that resolves to nothing, or to a field not
+        belonging to this component, stays blank. Returns how many were filled.
+        """
+        allowed = set(get_component_data_fields(component_type))
+        filled = 0
+        for pm in cm.placeholder_mappings.all():
+            if pm.data_field:
+                continue
+            ph = {
+                'name': pm.placeholder_name,
+                'type': pm.placeholder_type,
+                'idx': pm.placeholder_idx,
+            }
+            field, _via = resolve_data_field(component_type, ph, allowed)
+            if field and field in allowed:
+                pm.data_field = field
+                pm.save(update_fields=['data_field'])
+                filled += 1
+        return filled
 
     plan = build_plan(layouts)
     n_created = n_ph = n_mapped = 0
@@ -708,9 +732,18 @@ def auto_match(template, layouts=None, *, only_missing=True, log=None):
 
     with transaction.atomic():
         for component_type, canonical, layout, pattern in plan:
-            if only_missing and component_type in existing:
-                if layout:
-                    used_layout_ids.add(layout.id)
+            if only_missing and component_type in existing_by_type:
+                # Component already mapped — keep its layout/config, but fill any
+                # placeholder that still has no data_field (e.g. a dedicated
+                # "Titulo (title)" placeholder added to a cover after the first
+                # import). Existing non-blank mappings are never overwritten.
+                cm_existing = existing_by_type[component_type]
+                if cm_existing.slide_layout_id:
+                    used_layout_ids.add(cm_existing.slide_layout_id)
+                filled = _fill_blank_placeholders(cm_existing, component_type)
+                if filled:
+                    n_mapped += filled
+                    _log(f'{component_type}: filled {filled} blank placeholder(s)')
                 continue
             if not layout:
                 warnings.append(
