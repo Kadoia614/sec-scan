@@ -88,7 +88,11 @@ DATA_DIR = Path("/app/data")
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-pk+@s=gxiu_v_z!a@8(b0d6l!j28amk_@)jg54f8le^ma99pfy'
+# No hardcoded fallback: a publicly known key lets anyone forge sessions and
+# JWE tokens. The real value is resolved (and validated) below, after the
+# project .env is loaded; startup is refused when it is missing or insecure
+# (see matrix.secret_key).
+SECRET_KEY = ''
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'True').lower() in ('true', '1', 'yes')
@@ -141,9 +145,27 @@ for key, val in _env.items():
         continue
     if key == "RSA_PASSPHRASE":
         continue  # consumida diretamente de _env por tools.py
+    if key == "SECRET_KEY":
+        continue  # resolvida e validada logo abaixo, nunca promovida crua
     # Keys that must remain raw strings (no smart casting)
-    _RAW_KEYS = {"SECRET_KEY", "MAILGUN_TOKEN"}
+    _RAW_KEYS = {"MAILGUN_TOKEN"}
     globals()[key] = val if key in _RAW_KEYS else _smart_cast(val)
+
+# SECRET_KEY: OS env wins over the project .env (same precedence as
+# COMPANY_NAME below). The data-dir .env holds only RSA_* material, so it is
+# deliberately not a source here. Missing/placeholder/short keys abort
+# startup instead of silently running with a publicly known secret.
+from matrix.secret_key import resolve_secret_key as _resolve_secret_key
+
+try:
+    SECRET_KEY = _resolve_secret_key(
+        os.environ.get('SECRET_KEY'),
+        (_root_env or {}).get('SECRET_KEY'),
+    )
+except ValueError as _exc:
+    from django.core.exceptions import ImproperlyConfigured
+
+    raise ImproperlyConfigured(str(_exc)) from _exc
 
 # Company / brand name shown across the product (login page, generated reports,
 # e-mails, API docs). OS env wins over .env; defaults to SecMatrix. This is the
