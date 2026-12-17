@@ -16,7 +16,10 @@ import api from "lib/api";
 export default function SessionExpiredModal() {
   const { sessionExpired, reauthenticate, logout, user } = useAuth();
   const { t } = useI18n();
-  const [step, setStep] = useState("password"); // "password" | "mfa" | "mfa_then_password"
+  // Start on "check": the pre-fill effect decides between "mfa" and "password"
+  // once it knows whether MFA is required. Starting on "password" would briefly
+  // flash the password field before that effect runs.
+  const [step, setStep] = useState("check"); // "check" | "mfa" | "password"
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -59,7 +62,13 @@ export default function SessionExpiredModal() {
     }
   }, [sessionExpired]);
 
-  if (!sessionExpired) return null;
+  // With no user loaded there is no live session to renew — this happens when a
+  // page is opened from scratch with an expired token in localStorage. The
+  // modal cannot re-authenticate (the email step never ran, so the backend has
+  // no session), and it would cover the login screen with only a password
+  // field. Render nothing and let the normal /login flow (email → MFA →
+  // password) take over.
+  if (!sessionExpired || !user) return null;
 
   const handleMfaChange = (index, value) => {
     const digit = value.replace(/\D/g, "").slice(-1);
