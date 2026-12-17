@@ -633,11 +633,22 @@ class PptxComponentMappingView(APIView):
                         placeholder_type=ph.get('type', ''),
                     )
         else:
+            # Capture the currently-assigned layout BEFORE update_or_create
+            # overwrites it: reading slide_layout_id afterwards would always see
+            # the new value, so a layout change would never be detected and the
+            # placeholder rows from the old layout would linger.
+            old_layout_id = PptxComponentMapping.objects.filter(
+                template=template, component_type=component_type,
+            ).values_list('slide_layout_id', flat=True).first()
+
             cm, created = PptxComponentMapping.objects.update_or_create(
                 template=template, component_type=component_type,
                 defaults={'slide_layout': layout, 'enabled': True, 'order': order},
             )
-            if created:
+            if created or str(old_layout_id) != str(layout_id):
+                # New component, or its layout changed: rebuild placeholder rows
+                # from the new layout, dropping any carried over from the old one.
+                cm.placeholder_mappings.all().delete()
                 for ph in layout.placeholders_json or []:
                     PptxPlaceholderMapping.objects.create(
                         component_mapping=cm,
@@ -645,19 +656,15 @@ class PptxComponentMappingView(APIView):
                         placeholder_name=ph.get('name', ''),
                         placeholder_type=ph.get('type', ''),
                     )
-            else:
-                old_layout_id = PptxComponentMapping.objects.filter(
-                    pk=cm.pk,
-                ).values_list('slide_layout_id', flat=True).first()
-                if str(old_layout_id) != str(layout_id):
-                    cm.placeholder_mappings.all().delete()
-                    for ph in layout.placeholders_json or []:
-                        PptxPlaceholderMapping.objects.create(
-                            component_mapping=cm,
-                            placeholder_idx=ph['idx'],
-                            placeholder_name=ph.get('name', ''),
-                            placeholder_type=ph.get('type', ''),
-                        )
+
+        # Reconcile with the layout and auto-resolve data_fields (prunes stale
+        # rows, adds any missing, fills blanks) so the new layout's placeholders
+        # — and only those — are mapped.
+        try:
+            from secmatrix.services.pptx_automatch import sync_placeholder_mappings
+            sync_placeholder_mappings(cm)
+        except Exception:
+            logger.exception('placeholder sync failed for %s', component_type)
 
         cm.refresh_from_db()
         return Response(PptxComponentMappingSerializer(cm).data)

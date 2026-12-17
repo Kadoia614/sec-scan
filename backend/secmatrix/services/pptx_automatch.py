@@ -638,34 +638,51 @@ def resolve_data_field(component_type, ph, allowed):
     return match_placeholder_field(name, ph_type, component_type, allowed)
 
 
-def sync_placeholder_mappings(cm, *, fill_blanks=True):
+def sync_placeholder_mappings(cm, *, fill_blanks=True, prune=True):
     """Reconcile a component mapping's placeholder rows with its layout.
 
     Creates a mapping row for every placeholder physically present in the
     component's layout that has none yet, auto-resolving its ``data_field`` — so a
     placeholder that the layout gained after the component was first mapped (e.g. a
     dedicated ``Titulo (title)`` on a section cover) becomes mappable in the UI and
-    fillable at generation, without re-parsing the whole template. When
-    ``fill_blanks`` is set, the still-blank ``data_field`` of existing rows is
-    resolved too. A row that already has a ``data_field`` is never overwritten.
-    Returns the number of rows created or filled.
+    fillable at generation, without re-parsing the whole template. When ``prune``
+    is set, rows for placeholders that are **no longer** in the layout are deleted
+    — so after the component's layout is changed, placeholders carried over from
+    the old layout disappear instead of lingering. When ``fill_blanks`` is set,
+    the still-blank ``data_field`` of existing rows is resolved too. A row that
+    already has a ``data_field`` is never overwritten. Returns the number of rows
+    created, pruned or filled.
     """
     from secmatrix.models import PptxPlaceholderMapping
 
     if not cm.slide_layout_id:
         return 0
     allowed = set(get_component_data_fields(cm.component_type))
+    layout_phs = cm.slide_layout.placeholders_json or []
     existing = {pm.placeholder_idx: pm for pm in cm.placeholder_mappings.all()}
     changed = 0
-    for ph in (cm.slide_layout.placeholders_json or []):
+
+    # Drop rows for placeholders the current layout no longer has (e.g. left over
+    # from a previously-assigned layout). Guarded by a non-empty layout so a
+    # parsing glitch can never wipe every mapping.
+    if prune and layout_phs:
+        layout_idxs = {ph.get('idx') for ph in layout_phs}
+        for idx, pm in list(existing.items()):
+            if idx not in layout_idxs:
+                pm.delete()
+                del existing[idx]
+                changed += 1
+
+    for ph in layout_phs:
         idx = ph.get('idx')
         if idx is None:
             continue
+        field, _via = resolve_data_field(cm.component_type, ph, allowed)
+        if field and field not in allowed:
+            field = ''
+
         pm = existing.get(idx)
         if pm is None:
-            field, _via = resolve_data_field(cm.component_type, ph, allowed)
-            if field and field not in allowed:
-                field = ''
             PptxPlaceholderMapping.objects.create(
                 component_mapping=cm,
                 placeholder_idx=idx,
@@ -674,12 +691,22 @@ def sync_placeholder_mappings(cm, *, fill_blanks=True):
                 data_field=field,
             )
             changed += 1
-        elif fill_blanks and not pm.data_field:
-            field, _via = resolve_data_field(cm.component_type, ph, allowed)
-            if field and field in allowed:
+            continue
+
+        if not pm.data_field:
+            if fill_blanks and field:
                 pm.data_field = field
                 pm.save(update_fields=['data_field'])
                 changed += 1
+        elif pm.data_field != field and _PAREN.search(ph.get('name', '') or ''):
+            # The placeholder's name carries an explicit "(field)" convention that
+            # disagrees with the stored mapping — e.g. a 'Tipo (pentest_type_display)'
+            # left pointing at 'title' by old logic. Honor the author's label and
+            # correct it (names without a "(field)" convention are left untouched,
+            # so alias- and human-chosen mappings are preserved).
+            pm.data_field = field
+            pm.save(update_fields=['data_field'])
+            changed += 1
     return changed
 
 
