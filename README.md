@@ -1,4 +1,24 @@
-# SecMatrix
+# SecScan
+
+> Defensive security assessment and pentest management platform, based on
+> [SecMatrix](https://github.com/helviojunior/secmatrix).
+
+SecScan preserves the SecMatrix management, evidence, retest and reporting workflow and adds an isolated,
+authorization-gated scanner runner. The runner integrates **Nikto, DIRB, Nuclei, Nmap, httpx and testssl.sh** with
+conservative defaults, exact-host scope files, rate limits and auditable raw output.
+
+```bash
+docker compose -f docker-compose.scan.yml build scanner
+docker compose -f docker-compose.scan.yml run --rm scanner \
+  https://app.example.com --authorized --scope-file scope.example.json --profile web --dry-run
+```
+
+See [scanner/README.md](scanner/README.md) for profiles, safety controls and execution instructions. Scanner output
+is intentionally kept out of Git because it may contain sensitive information.
+
+The original project is Copyright (c) 2022 Helvio Junior and remains available under the BSD 2-Clause License.
+
+## SecMatrix platform
 
 > **Penetration Test Management Platform** — plan, execute, document and report
 > offensive security engagements, with first-class **Blue/Purple Team** tracking

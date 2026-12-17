@@ -151,3 +151,6 @@ TODO.md
 tests/screenshots/out/
 # Screenshot capture local virtualenv
 tests/screenshots/.venv/
+
+# Defensive scanner output (may contain sensitive target data)
+scan-results/

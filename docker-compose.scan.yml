@@ -1,0 +1,19 @@
+services:
+  scanner:
+    build:
+      context: ./scanner
+      dockerfile: Dockerfile
+    image: sec-scan-runner:local
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 1g
+    cpus: 1.5
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+    volumes:
+      - ./scan-results:/work/scan-results
+      - ./scanner/scope.example.json:/work/scope.example.json:ro
