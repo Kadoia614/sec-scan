@@ -570,7 +570,7 @@ def _generate_scope_table_image(scope_rows, img_width_px, img_height_px,
     if not rows:
         return ''
 
-    t = report_i18n.get_pptx_strings(lang)
+    t = report_i18n.get_strings(lang)
     header_name = t.get('col_name') or ('Name' if lang == 'en' else 'Nome')
     header_desc = t.get('col_description') or ('Description' if lang == 'en' else 'Descrição')
 
@@ -2058,6 +2058,11 @@ def generate_pptx_report(report):
         # error message itself is translated.
         lang = report_i18n.get_company_language(report.pentest.company)
         t = report_i18n.get_pptx_strings(lang)
+        # Strings shared with the PDF report (scope/schedule section titles, the
+        # applied-methodology copy and its approach rows). These live in the
+        # report string map, not the PPTX-only map, so we read them from there
+        # to keep a single source of truth and avoid duplication/drift.
+        rt = report_i18n.get_strings(lang)
 
         template = report.pptx_template
         if not template or not template.parsed:
@@ -2356,14 +2361,14 @@ def generate_pptx_report(report):
             if cs_img:
                 _add_component_slide('context_scope', {
                     'context_scope_image': cs_img,
-                    'title': t['scope'],
+                    'title': rt['scope'],
                 })
 
         # Schedule / Cronograma (Gantt image, already rendered by the collector)
         if data.get('schedule_gantt_b64') and 'schedule' in mappings_by_type:
             _add_component_slide('schedule', {
                 'schedule_image': data['schedule_gantt_b64'],
-                'title': t['schedule'],
+                'title': rt['schedule'],
             })
 
         # When a 'generic_image' layout is mapped AND the methodology HTML
@@ -2422,14 +2427,14 @@ def generate_pptx_report(report):
         if applied_key and 'applied_methodology' in mappings_by_type:
             applied_label = data.get('applied_methodology_label', '')
             applied_desc = ''
-            for _row in t.get('methodology_rows', []):
+            for _row in rt.get('methodology_rows', []):
                 if _row.get('key') == applied_key:
                     applied_desc = _row.get('description', '')
                     break
             _parts = [p for p in (
                 data.get('methodology_applied_intro', ''), applied_desc,
             ) if p]
-            applied_title = t['methodology_applied_title']
+            applied_title = rt['methodology_applied_title']
             if applied_label:
                 applied_title = f"{applied_title}: {applied_label}"
             _add_paginated_text_slides(
