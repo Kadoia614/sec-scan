@@ -40,8 +40,20 @@ COMPONENT_DATA_FIELDS = {
     'scope': [
         'scope', 'title', 'start_date', 'end_date',
     ],
+    'context_scope': [
+        'context_scope_image', 'title',
+    ],
+    'schedule': [
+        'schedule_image', 'title',
+    ],
     'methodology': [
         'methodology', 'title',
+    ],
+    'applied_methodology': [
+        'applied_methodology', 'title',
+    ],
+    'generic_image': [
+        'generic_image_image', 'title',
     ],
     'severity_chart': [
         'chart_image', 'title',
@@ -146,7 +158,8 @@ COMPONENT_DATA_FIELDS = {
 
 # Order in which components are generated in the PPTX
 COMPONENT_GENERATION_ORDER = [
-    'cover', 'summary', 'scope', 'methodology',
+    'cover', 'summary', 'scope', 'context_scope', 'schedule',
+    'methodology', 'generic_image', 'applied_methodology',
     'stakeholders',
     'execution_stats',
     'detection_summary', 'detection_times', 'detection_chart', 'detection_comparison', 'detection_tool_efficacy', 'detection_position_coverage',
@@ -532,6 +545,115 @@ def _generate_timeline_images(findings, has_blue_team, img_width_px, img_height_
         images_b64.append(base64.b64encode(buf.read()).decode('utf-8'))
 
     return images_b64
+
+
+def _generate_scope_table_image(scope_rows, img_width_px, img_height_px,
+                                lang=DEFAULT_LANGUAGE, header_color='#4c1d95',
+                                header_text_color='#ffffff'):
+    """Render the Context & Scope table (Nome | Descrição) as a PNG.
+
+    Two columns, wrapping the description text. Returns a single base64-encoded
+    PNG string, or '' when there are no rows.
+    """
+    import base64 as _b64
+    import io as _io
+    import textwrap
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+
+    rows = [
+        r for r in (scope_rows or [])
+        if (r.get('name') or r.get('description'))
+    ]
+    if not rows:
+        return ''
+
+    t = report_i18n.get_pptx_strings(lang)
+    header_name = t.get('col_name') or ('Name' if lang == 'en' else 'Nome')
+    header_desc = t.get('col_description') or ('Description' if lang == 'en' else 'Descrição')
+
+    DPI = 150
+    fig_w = max(img_width_px, 1) / DPI
+    fig_h = max(img_height_px, 1) / DPI
+
+    # Column geometry (in inches)
+    pad = 0.12
+    table_w = fig_w - 2 * pad
+    col_name_w = table_w * 0.30
+    col_desc_w = table_w * 0.70
+    col_name_x = pad
+    col_desc_x = pad + col_name_w
+
+    header_h = 0.5
+    line_h = 0.26          # per wrapped line of description
+    v_pad = 0.14           # vertical padding inside a row
+    font_sz = 11
+
+    # Description strips any HTML (rows carry rendered HTML) and is word-wrapped
+    # to the description column width (~chars that fit at this font size).
+    chars_per_line = max(int(col_desc_w / (font_sz * 0.0085)), 10)
+
+    prepared = []  # (name, [desc_lines], row_height)
+    for r in rows:
+        name = _strip_html(r.get('name', '')).strip()
+        desc = _strip_html(r.get('description', '')).strip()
+        desc = ' '.join(desc.split())  # collapse whitespace/newlines
+        wrapped = textwrap.wrap(desc, width=chars_per_line) or ['']
+        name_wrapped = textwrap.wrap(name, width=max(int(col_name_w / (font_sz * 0.0095)), 8)) or ['']
+        n_lines = max(len(wrapped), len(name_wrapped))
+        row_h = max(n_lines * line_h + 2 * v_pad, 0.5)
+        prepared.append((name_wrapped, wrapped, row_h))
+
+    total_h = header_h + sum(p[2] for p in prepared)
+
+    fig, ax = plt.subplots(figsize=(fig_w, fig_h))
+    ax.set_xlim(0, fig_w)
+    ax.set_ylim(total_h, 0)
+    ax.axis('off')
+    fig.patch.set_alpha(0)
+    ax.set_facecolor('none')
+
+    # Header bar
+    ax.add_patch(plt.Rectangle(
+        (pad, 0), table_w, header_h, facecolor=header_color, edgecolor='none',
+    ))
+    ax.text(col_name_x + 0.12, header_h / 2, header_name, va='center', ha='left',
+            fontsize=font_sz + 1, fontweight='bold', color=header_text_color)
+    ax.text(col_desc_x + 0.12, header_h / 2, header_desc, va='center', ha='left',
+            fontsize=font_sz + 1, fontweight='bold', color=header_text_color)
+
+    # Rows (zebra striping)
+    y = header_h
+    for i, (name_wrapped, desc_lines, row_h) in enumerate(prepared):
+        if i % 2 == 1:
+            ax.add_patch(plt.Rectangle(
+                (pad, y), table_w, row_h, facecolor='#f5f3fb', edgecolor='none',
+            ))
+        ax.add_patch(plt.Rectangle(
+            (pad, y), table_w, row_h, facecolor='none',
+            edgecolor='#e5e7eb', linewidth=0.6,
+        ))
+        # Name (bold, purple), top-aligned
+        ty = y + v_pad
+        for ln in name_wrapped:
+            ax.text(col_name_x + 0.12, ty, ln, va='top', ha='left',
+                    fontsize=font_sz, fontweight='bold', color=header_color)
+            ty += line_h
+        # Description, top-aligned
+        ty = y + v_pad
+        for ln in desc_lines:
+            ax.text(col_desc_x + 0.12, ty, ln, va='top', ha='left',
+                    fontsize=font_sz, color='#1f2937')
+            ty += line_h
+        y += row_h
+
+    buf = _io.BytesIO()
+    fig.savefig(buf, format='png', dpi=DPI, bbox_inches='tight',
+                pad_inches=0.05, transparent=True)
+    plt.close(fig)
+    buf.seek(0)
+    return _b64.b64encode(buf.read()).decode('ascii')
 
 
 def _generate_findings_list_images(findings, img_width_px, img_height_px,
@@ -1586,7 +1708,7 @@ def _strip_html(text):
 
 def _fill_slide_placeholders(slide, mappings, data):
     """Fill all mapped placeholders in a slide with data."""
-    image_fields = {'chart_image', 'evidence_image', 'timeline_image', 'finding_header_image', 'tool_efficacy_image', 'position_coverage_image', 'findings_list_image', 'comparison_image'}
+    image_fields = {'chart_image', 'evidence_image', 'timeline_image', 'finding_header_image', 'tool_efficacy_image', 'position_coverage_image', 'findings_list_image', 'comparison_image', 'context_scope_image', 'schedule_image', 'generic_image_image'}
 
     for mapping in mappings:
         if not mapping.data_field:
@@ -2031,11 +2153,81 @@ def generate_pptx_report(report):
             extra_fields={'start_date': data['start_date'], 'end_date': data['end_date']},
         )
 
-        # Methodology (paginated)
-        _add_paginated_text_slides(
-            'methodology', 'methodology', data.get('methodology_raw', ''),
-            title_value=t['title_methodology'],
+        # Context & Scope table (Nome | Descrição), rendered as an image.
+        cs_cm = mappings_by_type.get('context_scope')
+        if cs_cm and data.get('scope_rows'):
+            cs_px = _placeholder_px(cs_cm, 'context_scope_image')
+            cs_w, cs_h = cs_px if cs_px else (1280, 720)
+            _theme = data.get('theme') or {}
+            cs_img = _generate_scope_table_image(
+                data['scope_rows'], cs_w, cs_h, lang=lang,
+                header_color=_theme.get('color_table_header_bg') or '#4c1d95',
+                header_text_color=_theme.get('color_table_header_text') or '#ffffff',
+            )
+            if cs_img:
+                _add_component_slide('context_scope', {
+                    'context_scope_image': cs_img,
+                    'title': t['scope'],
+                })
+
+        # Schedule / Cronograma (Gantt image, already rendered by the collector)
+        if data.get('schedule_gantt_b64') and 'schedule' in mappings_by_type:
+            _add_component_slide('schedule', {
+                'schedule_image': data['schedule_gantt_b64'],
+                'title': t['schedule'],
+            })
+
+        # Methodology (paginated). When a 'generic_image' layout is mapped and
+        # the methodology HTML could be rasterized into rich slides (SVG
+        # diagrams, colored tables, headings → slide titles), those generic
+        # images supersede the plain-text methodology; otherwise we fall back to
+        # the paginated plain-text rendering.
+        _methodology_as_images = bool(
+            'generic_image' in mappings_by_type and data.get('generic_images')
         )
+        if not _methodology_as_images:
+            _add_paginated_text_slides(
+                'methodology', 'methodology', data.get('methodology_raw', ''),
+                title_value=t['title_methodology'],
+            )
+
+        # Generic image slides — the vehicle for rich content rasterized from
+        # the HTML report (e.g. the methodology section's approach cards, the
+        # Kill Chain SVG diagram and colored tables). Each entry is
+        # {'title': str, 'image': base64-png}; one slide per entry, all sharing
+        # the single 'generic_image' mapping. Empty when nothing was rasterized.
+        if 'generic_image' in mappings_by_type:
+            for _gi in (data.get('generic_images') or []):
+                if not isinstance(_gi, dict):
+                    continue
+                _gi_img = _gi.get('image')
+                if not _gi_img:
+                    continue
+                _add_component_slide('generic_image', {
+                    'generic_image_image': _gi_img,
+                    'title': _gi.get('title') or '',
+                })
+
+        # Applied methodology (the chosen Black/Gray/White Box approach)
+        applied_key = data.get('applied_methodology_key')
+        if applied_key and 'applied_methodology' in mappings_by_type:
+            applied_label = data.get('applied_methodology_label', '')
+            applied_desc = ''
+            for _row in t.get('methodology_rows', []):
+                if _row.get('key') == applied_key:
+                    applied_desc = _row.get('description', '')
+                    break
+            _parts = [p for p in (
+                data.get('methodology_applied_intro', ''), applied_desc,
+            ) if p]
+            applied_title = t['methodology_applied_title']
+            if applied_label:
+                applied_title = f"{applied_title}: {applied_label}"
+            _add_paginated_text_slides(
+                'applied_methodology', 'applied_methodology',
+                '\n\n'.join(_parts),
+                title_value=applied_title,
+            )
 
         # Stakeholders
         if data['stakeholders'] and 'stakeholders' in mappings_by_type:

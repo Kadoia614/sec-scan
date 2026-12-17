@@ -39,10 +39,12 @@ LAYOUT_COMPONENTS = {
     'Divisor de Secao': ['findings_cover', 'timeline_cover', 'retest_cover'],
     'Encerramento': ['end'],
     'Conteudo - Texto': [
-        'summary', 'scope', 'methodology', 'final_considerations', 'observations',
+        'summary', 'scope', 'applied_methodology', 'methodology',
+        'final_considerations', 'observations',
     ],
     'Conteudo - Imagem': [
         'severity_chart', 'attack_chain', 'timeline', 'findings_list',
+        'context_scope', 'schedule', 'generic_image',
         'detection_chart', 'detection_comparison', 'detection_tool_efficacy',
         'detection_position_coverage',
     ],
@@ -154,6 +156,13 @@ COMPONENT_LAYOUT_ALIASES = {
         'retest cover*', 'reteste cover*', 'retest divider*',
         'retest section*', 'divisor de reteste*',
     ],
+    # The reusable generic-image slide. A dedicated layout named (or prefixed)
+    # "Generic Image" / "Imagem Genérica" wins over the shared "Conteudo -
+    # Imagem" layout, so a template can style these slides on their own master.
+    'generic_image': [
+        'generic image', 'imagem genérica', 'imagem generica', 'generic_image',
+        'generic image*', 'imagem genérica*', 'imagem generica*', 'generic_image*',
+    ],
 }
 
 
@@ -161,12 +170,15 @@ COMPONENT_LAYOUT_ALIASES = {
 # 'Conteudo (texto)' in "Conteudo - Texto"
 CONTENT_FIELD = {
     'summary': 'overview', 'scope': 'scope', 'methodology': 'methodology',
+    'applied_methodology': 'applied_methodology',
     'final_considerations': 'final_considerations', 'observations': 'observations',
 }
 # 'Imagem (chart/image)' in "Conteudo - Imagem"
 IMAGE_FIELD = {
     'severity_chart': 'chart_image', 'attack_chain': 'chart_image',
     'timeline': 'timeline_image', 'findings_list': 'findings_list_image',
+    'context_scope': 'context_scope_image', 'schedule': 'schedule_image',
+    'generic_image': 'generic_image_image',
     'detection_chart': 'chart_image', 'detection_comparison': 'comparison_image',
     'detection_tool_efficacy': 'tool_efficacy_image',
     'detection_position_coverage': 'position_coverage_image',
@@ -423,6 +435,11 @@ PLACEHOLDER_ALIASES = {
     'position_coverage_image': [
         'position coverage', 'cobertura de posicao', 'tactical coverage',
         'position coverage chart',
+    ],
+    'generic_image_image': [
+        'generic image', 'imagem generica', 'imagem genérica', 'generic_image',
+        'image', 'imagem', 'figure', 'figura', 'diagram', 'diagrama',
+        'generic image*', 'imagem generica*', 'imagem genérica*',
     ],
     # --- retest ---
     'retest_name': [
