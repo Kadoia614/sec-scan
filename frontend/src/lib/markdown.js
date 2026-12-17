@@ -42,9 +42,14 @@ export function renderMarkdown(text) {
   // snake_case identifiers are left alone.
   html = html.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
   html = html.replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s.,;:!?)])/g, "$1<em>$2</em>");
-  // Links [text](url)
+  // Links [text](url). The URL is placed inside the href attribute without
+  // further escaping, so it must not contain a character that could end the
+  // attribute and inject new ones (stored XSS). The character class therefore
+  // excludes the quotes, angle brackets and whitespace that an attacker would
+  // need to break out of href="...", on top of the ")" that ends the link.
+  // These are not valid in a real URL anyway (they must be percent-encoded).
   html = html.replace(
-    /\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g,
+    /\[([^\]]+)\]\((https?:\/\/[^)\s"'<>`]+)\)/g,
     '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-blue-400 hover:text-blue-300 underline transition-colors">$1</a>'
   );
   // Process lines for nested lists and line breaks
