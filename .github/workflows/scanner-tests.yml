@@ -38,8 +38,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build defensive scanner image
         run: docker build --tag sec-scan-runner:test --file scanner/worker.Dockerfile .
-      - name: Build integrated scan worker
-        run: docker image inspect sec-scan-runner:test
+      - name: Smoke-test integrated scanner tools
+        run: |
+          docker run --rm --entrypoint sh sec-scan-runner:test -lc '
+            for tool in zap.sh nuclei httpx trivy gitleaks semgrep nikto dirb nmap testssl.sh sec-scan; do
+              command -v "$tool"
+            done
+            nikto -Version
+            testssl.sh --version
+            python3 -m pip check
+            /opt/semgrep-venv/bin/pip check
+            sec-scan --list-tools
+          '
+          test "$(docker run --rm sec-scan-runner:test python3 -c 'import os; print(os.getuid())')" != "0"
 
   frontend-build:
     runs-on: ubuntu-latest
@@ -54,6 +65,8 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+        env:
+          CI: "false"
 
   advisory-security-analysis:
     runs-on: ubuntu-latest

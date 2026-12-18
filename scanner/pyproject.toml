@@ -7,7 +7,7 @@ name = "sec-scan-runner"
 version = "0.1.0"
 description = "Authorized, defensive security scanner orchestrator for SecScan"
 requires-python = ">=3.11"
-license = {text = "BSD-2-Clause"}
+license = "BSD-2-Clause"
 dependencies = ["PyYAML>=6.0,<7"]
 
 [project.scripts]
